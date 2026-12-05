@@ -114,7 +114,11 @@ flowchart LR
   `modules/ventas/BorradorAsistente.tsx`, que guarda con las acciones de siempre de `ventas/almacen.ts` (`abrirOrden`,
   `agregarItem`). `modules/inventario/nombres.ts` reconoce productos por nombre (plurales, tildes) para enlazar la orden
   y los enlaces de la conversación. Voz: `componentes/asistente/dictado.ts` (Web Speech API del navegador, `es-PE`).
-- **Evaluación:** `python -m ia.evaluar` mide cifras, navegación, memoria y honestidad con 29 casos fijos (también qué abre solo, qué señala y qué orden llena); decide el orden
+- **Memoria (ADR-052):** `ia/memoria.py` (reglas: `RECORDAR`, `pide_recordar`, límite y consolidación) →
+  `modules/asistente/recuerdos.py` (tabla `memorias_asistente`) → `RespuestaSalida.recordado`. El router da alias a todos
+  los clientes y proveedores antes de ocultar los recuerdos. La conversación se guarda en `stores/conversacion.ts` (Dexie
+  v6, `conversacion`); el panel es `componentes/asistente/Recuerdos.tsx`.
+- **Evaluación:** `python -m ia.evaluar` mide cifras, navegación, memoria y honestidad con casos fijos, también qué abre solo, qué señala, qué orden llena y qué recuerda (cada caso empieza sin recuerdos); decide el orden
   de modelos junto con `ia.verificar`. Vigila además que ningún nombre real salga hacia el proveedor.
 - **Design System (ADR-048, ADR-050):** todo vive en `docs/design-system/`. El frontend importa, en este orden,
   `tokens/tokens.css`, generado por el estándar desde `tokens/tokens.json` (colores, fuente y radios, con los alias del

@@ -16,8 +16,8 @@
 | [[#Fase 3 — Módulo Ventas]] | Vender de verdad | En curso | 6/7 |
 | [[#Fase 4 — Módulo Compras]] | Comprar de verdad | Hecha | 6/6 |
 | [[#Fase 5 — Offline real y sincronización]] | Que funcione sin internet | Hecha | 5/5 |
-| [[#Fase 6 — AI Companion]] | El asistente que guía | En curso | 2/6 |
-| [[#Fase 7 — Módulos de Fase 2 del producto]] | Inventario, Análisis, Gastos | En curso | 0/3 |
+| [[#Fase 6 — AI Companion]] | El asistente que guía | En curso | 4/7 |
+| [[#Fase 7 — Módulos de Fase 2 del producto]] | Inventario, Análisis, Gastos | **Terminada** | 3/3 |
 
 **Regla de orden:** la Fase 1 va antes que cualquier módulo nuevo. Sus tareas
 son baratas hoy y caras después: tocar el esquema cuando ya hay ventas reales
@@ -197,16 +197,18 @@ Meta: el asistente integrado. Ver [[AI-Companion]] y [[Orquestacion-IA]].
 - [x] Capa de abstracción agnóstica al modelo ([[Conexion-Agnostica]])
 - [ ] Orquestación con LangGraph
 - [ ] Lectura del estado de la UI vía `data-ai-id`
-- [ ] Navegación y llenado de formularios guiado *(navegación sugerida hecha, ADR-037; falta el llenado guiado)*
+- [x] Navegación y llenado de formularios guiado *(navegación ADR-037/047; llena órdenes de venta, ADR-049, y pagos de
+      fiado, gastos y mermas, D-28; el operador siempre guarda)*
 - [x] Explicación de cifras en lenguaje simple
-- [ ] Los MD de módulos como contexto en runtime
+- [ ] Los MD de módulos como contexto en runtime *(hoy, una guía compacta en el prompt)*
+- [x] Memoria: la conversación se guarda y el Asistente recuerda lo que se le pide (D-26, ADR-052)
 
 ---
 
 ## Fase 7 — Módulos de Fase 2 del producto
 
-- [ ] [[Modulo-Inventario]] — stock, vencimientos, precios *(pantalla de stock, conteo, merma y precio hecha, y Ventas
-  ya elige productos; faltan vencimientos y costo)*
+- [x] [[Modulo-Inventario]] — stock, vencimientos, precios *(stock, conteo, merma y precio; Ventas elige productos;
+  costo de la última compra, vencimientos y código de barras, D-22)*
 - [x] [[Modulo-Analisis]] — rentabilidad y reportes *(2026-11-17: semana, mes, libre, ganancia por producto)*
 - [x] [[Modulo-Gastos]] — gastos del puesto y del hogar *(2026-11-17, ADR-051)*
 

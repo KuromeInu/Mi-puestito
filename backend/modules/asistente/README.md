@@ -7,21 +7,28 @@ El endpoint del Asistente que guía al operador (`docs/04-ia/AI-Companion.md`). 
 
 ## Qué datos maneja
 
-No tiene tablas. En cada pregunta:
+Una tabla: `memorias_asistente` (`models.py`, `recuerdos.py`): lo que el operador le pidió recordar (ADR-052). En cada
+pregunta:
 
 1. Calcula el resumen de caja del proyecto del token (`modules/dashboard/servicio.py`, importado de forma perezosa: si
    falla, responde sin cifras).
-2. Seudonimiza resumen, pregunta e historial (`ia/privacidad.py`, ADR-034): el modelo ve "Cliente 1", nunca un nombre.
+2. Da alias a todos los clientes y proveedores y seudonimiza resumen, recuerdos (`lo_que_recuerdas`), pregunta e
+   historial (`ia/privacidad.py`, ADR-034): el modelo ve "Cliente 1", nunca un nombre.
 3. Pregunta al modelo (`ia/servicio.py`), en el orden verificado de `ia/configuracion.py` (ADR-036).
 4. Convierte las líneas `ACCION: ir_a <pantalla>` en botones de lista blanca (`ia/acciones.py`, ADR-037).
 5. Si el registro está activo, guarda el intercambio seudonimizado para un futuro fine-tuning (`ia/registro.py`, ADR-038).
+6. Si el operador pidió recordar algo y el modelo escribió `RECORDAR: <hecho>`, lo guarda con el nombre real, sin
+   repetidos; al pasar de 20 recuerdos, el modelo repiensa la lista en 15 (`ia/memoria.py`).
 
 ## Qué acciones permite
 
 | Endpoint | Acción |
 |---|---|
-| `POST /api/asistente/preguntar` | `{mensaje, historial?}` → `{respuesta, acciones, id_respuesta, modelo}`; `503` si no hay proveedor |
+| `POST /api/asistente/preguntar` | `{mensaje, historial?, pantalla_actual?}` → `{respuesta, acciones, borrador?, formulario?, recordado, id_respuesta, modelo}`; `503` si no hay proveedor |
 | `POST /api/asistente/valoracion` | `{id_respuesta, util}` → `204` ("Me sirvió" / "No me sirvió") |
+| `GET /api/asistente/memoria` | Lo que recuerda de este negocio, del más nuevo al más viejo |
+| `DELETE /api/asistente/memoria/{uuid}` | Olvida un recuerdo (`204`, idempotente) |
+| `DELETE /api/asistente/memoria` | Olvida todo (`204`) |
 
 ## Configuración
 
