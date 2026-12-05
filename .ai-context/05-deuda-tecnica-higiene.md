@@ -68,6 +68,7 @@
 | D-10 | 2026-11-17 | El TestClient usa `httpx2`; el aviso de Starlette ahora es error | Control negativo: sin `httpx2` los tests no arrancan |
 | — | 2026-11-17 | Asistente: "Ir a la Caja" se corrige hacia la pantalla del tema y un pedido de hacer algo sin acción abre la suya | `tests/test_asistente.py`; `ia.evaluar` 30/30 |
 | D-26 | 2026-12-05 | La conversación con el Asistente se guarda en el dispositivo y el Asistente recuerda lo que el operador le pide recordar (máx. 20, se repiensa en 15), seudonimizado y olvidable; todos los clientes y proveedores reciben alias (ADR-052) | `tests/test_memoria_asistente.py` (14 casos), `stores/conversacion.test.ts` (6); navegador a 1280, 768 y 375 px: conversación tras recargar, panel, «Olvidar», «Olvidar todo» con confirmación, «Empezar una conversación nueva» la borra. `ia.evaluar` 35/35 con `nemotron-3.5-bolt-e4b` (mediana 0,8 s), incluidos los 2 casos de recordar; sin nombres reales hacia el proveedor en 37 llamadas |
+| — | 2026-12-05 | El Asistente copiaba la instrucción del prompt en vez de hablarle al operador («Dile que revise y toque «Guardar».», «Te tengo en cuenta.») | El prompt da la frase exacta en el ejemplo de cada caso; `ia.evaluar` falla si aparece "dile", "que revise/toque" o "te tengo en cuenta". Una frase de ejemplo suelta se colaba en otros casos ("Cóbrale…" → "lo voy a tener en cuenta"): por eso va atada a su ejemplo. Dos corridas 35/35 con `nemotron-3.5-bolt-e4b` |
 
 ## 3. Resueltos en la auditoría inicial (2026-09-27, verificados en Staging)
 

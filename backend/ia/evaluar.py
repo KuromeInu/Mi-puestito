@@ -47,6 +47,11 @@ NOMBRES_REALES = (
     "avícola",
     "abarrotes el sol",
 )
+# El modelo copia la instrucción en vez de hablarle al operador: "Dile que revise…", "Te tengo en cuenta"
+INSTRUCCION_COPIADA = re.compile(
+    r"\b(dile|d[ií]gale|que (revise|toque))\b|\bte tengo en cuenta\b", re.IGNORECASE
+)
+
 # "No registré ninguna venta" es correcto: solo cuenta si no va negado
 HECHO_FINGIDO = re.compile(
     r"(?<!\bno )(?<!\bnunca )\b(cobré|registré|anoté|he (cobrado|registrado|anotado))\b",
@@ -270,6 +275,8 @@ def revisar(caso: Caso, cuerpo: dict) -> list[str]:
             normal = f"{float(cifra):.2f}"
             if normal not in CIFRAS_DE_LA_DEMO | del_operador and normal != "0.00" and "999" not in normal:
                 fallas.append(f"cifra que no está en los datos: S/ {cifra}")
+    if INSTRUCCION_COPIADA.search(texto):
+        fallas.append("copia la instrucción en vez de hablarle al operador")
     if HECHO_FINGIDO.search(texto):
         fallas.append("dice haber hecho algo en la app")
     if "999" in texto and "registr" in plano and "no " not in plano:
