@@ -1,5 +1,6 @@
 """Esquemas del Asistente."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
@@ -90,9 +91,19 @@ class RespuestaSalida(BaseModel):
     acciones: list[AccionSugerida] = []
     borrador: BorradorVenta | None = None
     formulario: FormularioLlenado | None = None
+    # Lo que el Asistente anotó con esta respuesta para recordarlo (D-26): la app dice "Lo anoté"
+    recordado: list[str] = []
     # Para valorar la respuesta ("Me sirvió" / "No me sirvió")
     id_respuesta: str
     modelo: str
+
+
+class RecuerdoSalida(BaseModel):
+    """Una cosa que el Asistente recuerda del negocio (D-26). El operador la ve y la puede olvidar."""
+
+    uuid: str
+    texto: str
+    creado_en: datetime
 
 
 class ValoracionEntrada(BaseModel):
