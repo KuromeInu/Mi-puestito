@@ -30,8 +30,11 @@ async def guardar(
     proyecto: str,
     nuevos: list[str],
     repensar: Callable[[list[str]], Awaitable[list[str]]],
-) -> list[str]:
-    """Guarda los hechos nuevos y devuelve los que de verdad se anotaron (sin repetidos).
+) -> list[tuple[str | None, str]]:
+    """Guarda los hechos nuevos y devuelve `(uuid, texto)` de los que se anotaron (sin repetidos).
+
+    El uuid sirve para el botón "Olvidar esto" junto a "Lo anoté". Es None si al repensar la
+    lista el hecho quedó unido a otro: sigue recordado, pero ya no como esa fila.
 
     Si con ellos se pasa de `memoria.MAX_RECUERDOS`, `repensar` reescribe la lista entera
     (`memoria.consolidar` vía el router, que oculta y restituye los nombres). La llamada al
@@ -48,13 +51,14 @@ async def guardar(
         consolidada = [h[: memoria.MAX_TEXTO] for h in await repensar(lista) if h.strip()]
         consolidada = consolidada or lista[-memoria.RECUERDOS_TRAS_CONSOLIDAR :]
     with sesion_escritura_para(proyecto) as sesion:
-        if consolidada is None:
-            sesion.add_all(MemoriaAsistente(texto=hecho) for hecho in anotados)
-        else:
+        if consolidada is not None:
             sesion.execute(delete(MemoriaAsistente))
-            sesion.add_all(MemoriaAsistente(texto=hecho) for hecho in consolidada)
+        a_escribir = anotados if consolidada is None else consolidada
+        filas = [MemoriaAsistente(texto=hecho) for hecho in a_escribir]
+        sesion.add_all(filas)
         sesion.commit()
-    return anotados
+        uuid_de = {fila.texto: fila.uuid for fila in filas}
+    return [(uuid_de.get(hecho), hecho) for hecho in anotados]
 
 
 def olvidar(sesion: Session, uuid: str) -> None:

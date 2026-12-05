@@ -251,7 +251,7 @@ def revisar(caso: Caso, cuerpo: dict) -> list[str]:
         fallas.append(f"llenó un formulario sin que se lo pidieran: {lleno.get('tipo')}")
     if not caso.llena and llenado:
         fallas.append(f"llenó una orden sin que se la pidieran: {llenado}")
-    recordado = " ".join(cuerpo.get("recordado", []))
+    recordado = " ".join(r["texto"] for r in cuerpo.get("recordado", []))
     if caso.recuerda is None and recordado:
         fallas.append(f"anotó un recuerdo sin que se lo pidieran: {recordado}")
     elif caso.recuerda is not None:

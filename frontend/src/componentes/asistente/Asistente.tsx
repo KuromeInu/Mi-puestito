@@ -16,6 +16,7 @@ import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, TituloPagina } from '../../ui/componentes'
 import estilos from './Asistente.module.css'
 import { useDictado } from './dictado'
+import { Recuerdos, motivoDeFallo } from './Recuerdos'
 import { estaALaVista, senalar } from './senalar'
 
 /**
@@ -222,7 +223,9 @@ function PedirLlave({ alGuardar }: { alGuardar: (estado: EstadoAsistenteCable) =
 function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' }) {
   const proyecto = useSesion((estado) => estado.proyecto)
   const esReal = useSesion((estado) => estado.esReal)
-  const { mensajes, enviando, usarProyecto, agregar, marcarValorada, setEnviando } = useConversacion()
+  const { mensajes, enviando, usarProyecto, agregar, marcarValorada, marcarOlvidado, setEnviando } =
+    useConversacion()
+  const [avisoMemoria, setAvisoMemoria] = useState<string | null>(null)
   const borradorPendiente = useBorradorAsistente((estado) => estado.borrador)
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
@@ -281,6 +284,8 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
         acciones: items.length > 0 || formulario ? [] : respuesta.acciones,
         idRespuesta: respuesta.id_respuesta,
         conBorrador: items.length > 0,
+        // Lo que anotó para recordar (D-26): se dice al operador y lo puede olvidar ahí mismo
+        ...(respuesta.recordado?.length ? { recordado: respuesta.recordado } : {}),
         hecho: formulario
           ? `Lo dejé llenado en ${nombreDe(PANTALLA_DEL_FORMULARIO[formulario.tipo])}. Revísalo y toca «${BOTON_DEL_FORMULARIO[formulario.tipo]}»: hasta entonces no se guarda nada.`
           : items.length > 0
@@ -315,6 +320,13 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
     )
   }
 
+  const olvidarRecuerdo = (indice: number, uuid: string) => {
+    setAvisoMemoria(null)
+    pedir('DELETE', `/api/asistente/memoria/${uuid}`)
+      .then(() => marcarOlvidado(indice, uuid))
+      .catch((fallo: unknown) => setAvisoMemoria(motivoDeFallo(fallo, 'olvidarlo')))
+  }
+
   const soloSaludo = mensajes.length === 1
 
   return (
@@ -332,6 +344,28 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
               <TextoConProductos texto={mensaje.texto} prefijo={prefijo} indice={indice} />
             </p>
             {mensaje.hecho && <Nota>{mensaje.hecho}</Nota>}
+            {mensaje.recordado?.map((recuerdo, numero) => {
+              const olvidado = recuerdo.uuid !== null && mensaje.olvidados?.includes(recuerdo.uuid)
+              const uuid = recuerdo.uuid
+              return (
+                <div key={numero} className={estilos.recordado}>
+                  <Nota>
+                    {olvidado
+                      ? `Ya no lo recuerdo: ${recuerdo.texto}`
+                      : `Lo anoté para recordarlo: ${recuerdo.texto}`}
+                  </Nota>
+                  {uuid !== null && !olvidado && (
+                    <Boton
+                      aiId={`${prefijo}.olvidar-${indice}-${numero}`}
+                      variante="discreto"
+                      onClick={() => olvidarRecuerdo(indice, uuid)}
+                    >
+                      Olvidar esto
+                    </Boton>
+                  )}
+                </div>
+              )
+            })}
             {mensaje.conBorrador && borradorPendiente?.proyecto === proyecto && (
               <Boton aiId={`${prefijo}.ver-borrador-${indice}`} variante="secundario" onClick={verBorrador}>
                 Revisar la orden por guardar
@@ -447,6 +481,7 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
           </Boton>
         </div>
       </form>
+      {avisoMemoria && <Aviso tipo="error">{avisoMemoria}</Aviso>}
       {dictado.escuchando && <Nota>Te escucho… habla y toca «Listo, enviar» al terminar.</Nota>}
       {dictado.aviso && <Nota>{dictado.aviso}</Nota>}
       {/* La voz no se puede seudonimizar: en un negocio real se avisa a dónde va (ADR-049) */}
@@ -510,6 +545,9 @@ export function Asistente() {
                 </Boton>
               </>
             )}
+          </div>
+          <div className={estilos.pie}>
+            <Recuerdos />
           </div>
         </>
       )}

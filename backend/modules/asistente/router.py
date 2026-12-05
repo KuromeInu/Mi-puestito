@@ -35,6 +35,7 @@ from .schemas import (
     EstadoAsistente,
     LlaveEntrada,
     PreguntaEntrada,
+    RecuerdoAnotado,
     RecuerdoSalida,
     RespuestaSalida,
     ValoracionEntrada,
@@ -220,7 +221,7 @@ async def preguntar_endpoint(
             formulario = {**formulario, "cliente": alias.reidentificar(formulario["cliente"])}
     # Recuerdos (D-26): solo si el operador pidió recordar algo o contó algo que dura. Se guardan
     # con los nombres reales; si hay que repensar la lista, el modelo la ve seudonimizada
-    recordado: list[str] = []
+    recordado: list[RecuerdoAnotado] = []
     if respuesta.recuerdos and memoria.pide_recordar(datos.mensaje):
 
         async def repensar(lista: list[str]) -> list[str]:
@@ -228,9 +229,10 @@ async def preguntar_endpoint(
             return [alias.reidentificar(t) for t in consolidados]
 
         try:
-            recordado = await recuerdos.guardar(
+            anotados = await recuerdos.guardar(
                 proyecto, [alias.reidentificar(hecho) for hecho in respuesta.recuerdos], repensar
             )
+            recordado = [RecuerdoAnotado(uuid=uuid, texto=texto) for uuid, texto in anotados]
         except Exception:  # noqa: BLE001 — no poder anotar no debe quitarle la respuesta al operador
             registro_de_errores.exception("No se pudo guardar lo que el Asistente debía recordar")
     texto = alias.reidentificar(respuesta.texto)

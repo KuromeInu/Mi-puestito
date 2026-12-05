@@ -151,6 +151,44 @@
   padding-bottom: var(--esp-4);
 }
 
+/* ---- Lo que el Asistente recuerda (D-26, ADR-052) ---- */
+
+.recordado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.recuerdos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  width: 100%;
+}
+
+.listaRecuerdos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.recuerdo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  overflow-wrap: anywhere;
+}
+
 /* ---- Ventana: el mismo Asistente junto a la pantalla de trabajo (ADR-046, ADR-047) ----
    Teléfono y tablet: hoja abajo, a todo lo ancho, que se achica a su barra para llenar los
    datos de atrás. Pantalla ancha (o tablet/teléfono acostado): columna a la derecha que no

@@ -73,8 +73,10 @@ def test_recuerda_lo_que_le_piden_y_la_linea_no_llega_al_operador(cliente, cabec
     datos = preguntar(cliente, cabeceras_demo, "Acuérdate que los sábados vendo menú")
 
     assert datos["respuesta"] == "Lo tendré en cuenta."
-    assert datos["recordado"] == ["Los sábados vendo menú"]
-    assert [r["texto"] for r in recuerdos(cliente, cabeceras_demo)] == ["Los sábados vendo menú"]
+    guardado = recuerdos(cliente, cabeceras_demo)
+    assert [r["texto"] for r in guardado] == ["Los sábados vendo menú"]
+    # Con su uuid, para que "Olvidar esto" borre justo ese
+    assert datos["recordado"] == [{"uuid": guardado[0]["uuid"], "texto": "Los sábados vendo menú"}]
 
 
 def test_sin_pedido_de_recordar_no_se_guarda_nada(cliente, cabeceras_demo, proveedor):
@@ -91,7 +93,7 @@ def test_si_solo_escribe_la_linea_el_operador_lee_una_frase(cliente, cabeceras_d
     proveedor["responder"] = lambda _m: "RECORDAR: Prefiero que me hables de usted"
     datos = preguntar(cliente, cabeceras_demo, "Prefiero que me hables de usted")
     assert datos["respuesta"] == "Listo, lo voy a tener en cuenta."
-    assert datos["recordado"] == ["Prefiero que me hables de usted"]
+    assert [r["texto"] for r in datos["recordado"]] == ["Prefiero que me hables de usted"]
 
 
 def test_no_guarda_repetidos(cliente, cabeceras_demo, proveedor):
@@ -113,7 +115,7 @@ def test_el_nombre_se_guarda_real_y_viaja_seudonimizado(cliente, cabeceras_demo,
 
     proveedor["responder"] = responder
     datos = preguntar(cliente, cabeceras_demo, "Acuérdate que la Sra. Rosa paga los viernes por Yape")
-    assert datos["recordado"] == ["Sra. Rosa paga los viernes por Yape"]
+    assert [r["texto"] for r in datos["recordado"]] == ["Sra. Rosa paga los viernes por Yape"]
 
     # En la pregunta siguiente el recuerdo viaja en el contexto, también seudonimizado
     proveedor["responder"] = lambda _m: "Paga los viernes."
@@ -151,11 +153,25 @@ def test_al_pasar_el_limite_se_repiensa_la_lista(cliente, cabeceras_demo, provee
         return f"Anotado.\nRECORDAR: {alias} paga los viernes"
 
     proveedor["responder"] = responder
-    preguntar(cliente, cabeceras_demo, "Acuérdate que la Sra. Rosa paga los viernes")
+    datos = preguntar(cliente, cabeceras_demo, "Acuérdate que la Sra. Rosa paga los viernes")
 
     assert "rosa" not in vistos["prompt"].lower()
+    # El hecho nuevo sobrevivió tal cual a la consolidación: conserva su uuid
+    assert datos["recordado"][0]["uuid"] is not None
     textos = [r["texto"] for r in recuerdos(cliente, cabeceras_demo)]
     assert sorted(textos) == ["Costumbres del 0 al 19 del puesto", "Sra. Rosa paga los viernes"]
+
+
+def test_un_hecho_unido_a_otro_al_repensar_queda_sin_uuid(cliente, cabeceras_demo, proveedor):
+    for i in range(memoria.MAX_RECUERDOS):
+        proveedor["responder"] = lambda _m, i=i: f"Anotado.\nRECORDAR: Costumbre número {i}"
+        preguntar(cliente, cabeceras_demo, f"Acuérdate de la costumbre {i}")
+    proveedor["consolidar"] = lambda _p: "Tiene 21 costumbres del puesto"
+    proveedor["responder"] = lambda _m: "Anotado.\nRECORDAR: Costumbre número 20"
+    datos = preguntar(cliente, cabeceras_demo, "Acuérdate de la costumbre 20")
+
+    assert datos["recordado"] == [{"uuid": None, "texto": "Costumbre número 20"}]
+    assert [r["texto"] for r in recuerdos(cliente, cabeceras_demo)] == ["Tiene 21 costumbres del puesto"]
 
 
 def test_si_no_puede_repensar_se_quedan_los_mas_nuevos(cliente, cabeceras_demo, proveedor):

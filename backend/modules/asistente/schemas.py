@@ -92,7 +92,7 @@ class RespuestaSalida(BaseModel):
     borrador: BorradorVenta | None = None
     formulario: FormularioLlenado | None = None
     # Lo que el Asistente anotó con esta respuesta para recordarlo (D-26): la app dice "Lo anoté"
-    recordado: list[str] = []
+    recordado: list["RecuerdoAnotado"] = []
     # Para valorar la respuesta ("Me sirvió" / "No me sirvió")
     id_respuesta: str
     modelo: str
@@ -104,6 +104,13 @@ class RecuerdoSalida(BaseModel):
     uuid: str
     texto: str
     creado_en: datetime
+
+
+class RecuerdoAnotado(BaseModel):
+    """Lo que se anotó con una respuesta. `uuid` es None si al repensar la lista quedó unido a otro."""
+
+    uuid: str | None
+    texto: str
 
 
 class ValoracionEntrada(BaseModel):
