@@ -173,7 +173,7 @@ abre una pantalla o marca una parte de ella, nunca llena ni guarda datos (ADR-03
 El Asistente tiene dos formas (ADR-046): **apartado propio** (pantalla `asistente` en el menú, `#asistente`) y **ventana
 flotante** (botón de la barra), que queda sobre la pantalla actual y sigue abierta al navegar: si sugiere "Ir a Fiados" y
 el operador lo toca, Fiados aparece detrás de la ventana. Ambas comparten la conversación de `stores/conversacion.ts`,
-separada por negocio y solo en memoria: nunca se guarda en el dispositivo. Al empezar ofrece preguntas sugeridas.
+separada por negocio y guardada en el dispositivo desde ADR-052 (ver §13). Al empezar ofrece preguntas sugeridas.
 
 **Trabajar con el Asistente a la vista (ADR-047).** La ventana va junto a la pantalla, no encima: en pantalla ancha (o
 teléfono acostado) es una columna a la derecha; en teléfono y tablet de pie, una hoja abajo que se **achica** a su barra,
@@ -350,3 +350,39 @@ Código: `backend/modules/analisis/`, `frontend/src/modules/analisis/`. Solo lec
 - La frase de arriba dice el resultado en palabras: "te quedó S/ X libre", "el negocio dejó S/ X pero la casa gastó
   más" o "gastaste más de lo que vendiste".
 - El Asistente recibe la semana y el mes: deja de responder "solo tengo las cifras de hoy".
+
+## 13. Memoria del Asistente y conversación guardada (D-26, ADR-052)
+
+**La conversación** se guarda en la base local del negocio (IndexedDB, tabla `conversacion`): recargar o actualizar la app
+no corta el hilo. Se guardan los últimos 40 mensajes; al modelo siguen yendo solo los últimos 6 turnos. "Empezar una
+conversación nueva" y "Reiniciar datos de práctica" la borran. Si el navegador no puede guardar, sigue en memoria.
+
+**Lo que recuerda del negocio** (`memorias_asistente`):
+
+```mermaid
+sequenceDiagram
+    participant O as Operador
+    participant R as /api/asistente/preguntar
+    participant M as Modelo
+    O->>R: "Acuérdate que la Sra. Rosa paga los viernes"
+    R->>R: alias para TODOS los clientes y proveedores · recuerdos → lo_que_recuerdas (seudonimizados)
+    R->>M: contexto + pregunta ("… Cliente 3 paga los viernes")
+    M-->>R: "Lo tendré en cuenta." + RECORDAR: Cliente 3 paga los viernes
+    R->>R: ¿pidió recordar? (regla fija) · reidentificar · sin repetidos
+    alt pasa de 20
+        R->>M: repensar la lista (seudonimizada) en 15
+        M-->>R: lista nueva (si falla: los 15 más nuevos)
+    end
+    R->>R: escribir (BEGIN IMMEDIATE, después de la red)
+    R-->>O: "Lo tendré en cuenta." + "Lo anoté para recordarlo: Sra. Rosa paga los viernes" [Olvidar esto]
+```
+
+Invariantes:
+
+- Se guarda **solo** si el mensaje del operador pide recordar o cuenta algo que dura ("acuérdate", "siempre", "prefiero",
+  "cada sábado"…, `ia/memoria.py`). Una pregunta de cifras nunca deja recuerdos aunque el modelo los proponga.
+- La línea `RECORDAR` nunca llega al operador (se separa antes del verificador de cifras y la red final de
+  `ia/acciones.py` la borra si viene mal escrita). Si el modelo solo escribió esa línea, el operador lee "Listo, lo voy a
+  tener en cuenta."
+- Se guarda con el nombre real (solo en la base del negocio); hacia el proveedor siempre viaja con alias.
+- Máximo 20, de 160 caracteres. El operador ve todo en el panel "Lo que el Asistente recuerda" y olvida uno o todos.

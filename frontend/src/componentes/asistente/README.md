@@ -10,8 +10,11 @@ Si el operador pide ir o hacer algo, abre la pantalla solo; si pregunta dónde e
 
 ## Qué datos maneja
 
-- La conversación vive en `stores/conversacion.ts`: no se pierde al cambiar de pantalla, se borra al cerrar la app o al
-  cambiar de negocio, y nunca se guarda en el dispositivo.
+- La conversación vive en `stores/conversacion.ts` y se guarda en la base local del negocio (IndexedDB, tabla
+  `conversacion`, últimos 40 mensajes): no se pierde al cambiar de pantalla, al recargar ni al actualizar la app. Cada
+  negocio tiene la suya (ADR-052).
+- Lo que el Asistente recuerda del negocio vive en el servidor (`/api/asistente/memoria`); el panel `Recuerdos.tsx` lo
+  pide al abrirse.
 - Envía los últimos 6 turnos como historial, para que el Asistente recuerde de qué se habla, y la pantalla abierta
   (`pantalla_actual`), para que diga "toca este botón" donde el operador está.
 - En un negocio real muestra un aviso: los nombres de clientes y proveedores se cambian por códigos antes de salir.
@@ -30,6 +33,9 @@ Si el operador pide ir o hacer algo, abre la pantalla solo; si pregunta dónde e
 | Ver un producto que se nombra              | Tocar su nombre subrayado: lleva a su tarjeta en Inventario                      |
 | Ir a la orden que llenó                    | **Revisar la orden por guardar**                                                 |
 | Valorar una respuesta                      | **Me sirvió** / **No me sirvió** (ayuda a entrenar un modelo local, ADR-038)     |
+| Olvidar lo que acaba de anotar             | **Olvidar esto**, junto a "Lo anoté para recordarlo: …"                          |
+| Ver lo que recuerda (solo en el apartado)  | **Ver lo que el Asistente recuerda** / **Cerrar lo que recuerda**                |
+| Olvidar un recuerdo o todos                | **Olvidar** por recuerdo; **Olvidar todo** → **Sí, olvidar todo** / **No…**      |
 
 Sin internet dice que necesita conexión y que lo demás de la app sigue funcionando.
 
@@ -37,7 +43,10 @@ Sin internet dice que necesita conexión y que lo demás de la app sigue funcion
 
 Es la cara de la IA. `data-ai-id`: `asistente`, `asistente.privacidad`, `asistente.conversacion`, `asistente.pregunta`,
 `asistente.enviar`, `asistente.sugerencia-<n>`, `asistente.empezar-de-nuevo`, `asistente.accion-<n>-<pantalla>`,
-`asistente.sirvio-<n>`, `asistente.no-sirvio-<n>`, `asistente.a-ventana`.
+`asistente.sirvio-<n>`, `asistente.no-sirvio-<n>`, `asistente.a-ventana`, `asistente.ver-recuerdos`,
+`asistente.recuerdos`, `asistente.olvidar-<n>`, `asistente.olvidar-todo`, `asistente.confirmar-olvidar-todo`,
+`asistente.olvidar-todo-si`, `asistente.olvidar-todo-no`, `asistente.cerrar-recuerdos` y `<prefijo>.olvidar-<n>-<m>`
+(«Olvidar esto» en el mensaje `n`).
 
 Lo que hace solo (ADR-047): con una acción `automatica` abre la pantalla (`llevarConAsistente`) y, si es `resaltar`,
 marca el `data-ai-id` indicado con `senalar.ts` (atributo `data-resaltado`, estilo en `estilos-base.css`). Debajo de la

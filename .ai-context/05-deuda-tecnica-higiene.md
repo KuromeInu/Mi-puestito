@@ -1,6 +1,6 @@
 # 05 · Deuda técnica e higiene del repositorio
 
-> Última revisión: 2026-11-01 · rama `chore/auditoria-arquitectura-higiene`.
+> Última revisión: 2026-12-05 · rama `feat/d26-memoria-asistente`.
 > Prioridad: **P1** antes de usar el negocio real · **P2** antes de la nube · **P3** mejora continua.
 
 ## 1. Pendientes
@@ -14,7 +14,7 @@
 | D-21 | P3 | El RUC se escribe a mano | Un RUC válido en forma pero inexistente pasa | Búsqueda en SUNAT: requiere elegir un servicio externo. **Pospuesto por el owner (2026-11-17)** | `Modulo-Compras.md` |
 | D-30 | P3 | El código de barras se lee con un lector o se escribe | Sin lector, hay que tipear el código | Escanear con la cámara (`BarcodeDetector`, Chrome en Android) en el buscador y al crear el producto | D-22 |
 | D-23 | P2 | La copia de respaldo va sin cifrar | Quien tenga el archivo ve clientes, fiados y ventas | Cifrar con una contraseña que elija el vendedor. **Decidido (owner, 2026-11-17):** si la olvida, se le envía un enlace a su Gmail mediante una conexión con Google Cloud. Falta que el owner cree el proyecto de Google Cloud (credenciales OAuth / API de Gmail) | ADR-044 |
-| D-26 | P3 | La conversación con el Asistente se borra al recargar o al actualizar la app | Se pierde el hilo si la app se recarga a mitad de una tarea | **Decidido (owner, 2026-11-17):** la conversación se guarda y, como en los asistentes grandes, hay una memoria que se alimenta de los datos del usuario, con un límite que obliga a repensar qué conservar para mejorar con el tiempo. En desarrollo: hecho el modelo `memorias_asistente` (migración 0008) y las reglas de `ia/memoria.py`; falta conectarlo al Asistente, la persistencia en el dispositivo, el panel "Lo que el Asistente recuerda" y el ADR-052 | ADR-046 |
+
 
 ## 2. Hechos
 
@@ -67,6 +67,8 @@
 | — | 2026-11-17 | Módulo Gastos (Fase 7): del puesto o de la casa, por medio de pago, offline | `almacen.test.ts`; navegador |
 | D-10 | 2026-11-17 | El TestClient usa `httpx2`; el aviso de Starlette ahora es error | Control negativo: sin `httpx2` los tests no arrancan |
 | — | 2026-11-17 | Asistente: "Ir a la Caja" se corrige hacia la pantalla del tema y un pedido de hacer algo sin acción abre la suya | `tests/test_asistente.py`; `ia.evaluar` 30/30 |
+| D-26 | 2026-12-05 | La conversación con el Asistente se guarda en el dispositivo y el Asistente recuerda lo que el operador le pide recordar (máx. 20, se repiensa en 15), seudonimizado y olvidable; todos los clientes y proveedores reciben alias (ADR-052) | `tests/test_memoria_asistente.py` (14 casos), `stores/conversacion.test.ts` (6); navegador a 1280, 768 y 375 px: conversación tras recargar, panel, «Olvidar», «Olvidar todo» con confirmación, «Empezar una conversación nueva» la borra. `ia.evaluar` 35/35 con `nemotron-3.5-bolt-e4b` (mediana 0,8 s), incluidos los 2 casos de recordar; sin nombres reales hacia el proveedor en 37 llamadas |
+| — | 2026-12-05 | El Asistente copiaba la instrucción del prompt en vez de hablarle al operador («Dile que revise y toque «Guardar».», «Te tengo en cuenta.») | El prompt da la frase exacta en el ejemplo de cada caso; `ia.evaluar` falla si aparece "dile", "que revise/toque" o "te tengo en cuenta". Una frase de ejemplo suelta se colaba en otros casos ("Cóbrale…" → "lo voy a tener en cuenta"): por eso va atada a su ejemplo. Dos corridas 35/35 con `nemotron-3.5-bolt-e4b` |
 
 ## 3. Resueltos en la auditoría inicial (2026-09-27, verificados en Staging)
 

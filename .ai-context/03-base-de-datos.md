@@ -158,7 +158,8 @@ erDiagram
 | Usuarios | `usuarios.json` en la carpeta de datos | `{usuario: {proyecto, sal, pin_hash}}` | `.gitignore` + `test_higiene_repo.py` |
 | Orden de modelos de IA | `ia_modelos.json` en la carpeta de datos | Nombres de modelos, latencias, fecha. **Nunca la llave** | Se regenera con `python -m ia.verificar` |
 | Registro para fine-tuning | `ia_registro_<proyecto>.jsonl` en la carpeta de datos | Intercambios en formato chat, seudonimizados, y valoraciones (ADR-038) | Opt-in; `*.jsonl` ignorado y vigilado |
-| Cola offline | IndexedDB `mi-puestito-<proyecto>` en el navegador | `operaciones`, `ventasAbiertas`, `clientes`, `instantaneas`, `ordenesCompra`, `proveedores`, `productos` | Por proyecto; vive en el dispositivo |
+| Cola offline | IndexedDB `mi-puestito-<proyecto>` en el navegador | `operaciones`, `ventasAbiertas`, `clientes`, `instantaneas`, `ordenesCompra`, `proveedores`, `productos`, `cajas`, `gastos`, `analisis` | Por proyecto; vive en el dispositivo |
+| Conversación con el Asistente | IndexedDB `mi-puestito-<proyecto>`, tabla `conversacion` (v6, clave `actual`) | Los últimos 40 mensajes, con nombres reales (ADR-052) | Por proyecto; se borra con "Empezar una conversación nueva" y al reiniciar la práctica |
 | Secreto de sesión | `sesion.key` en la carpeta de datos | Firma los tokens en modo local | `*.key` en `.gitignore` y en el test de higiene |
 | Llave de IA | `ia_llave.dpapi` en la carpeta de datos | Cifrada con DPAPI, ligada a la cuenta de Windows (ADR-043) | `*.dpapi` en `.gitignore` y en el test de higiene |
 | Copias automáticas | `respaldos/antes-de-restaurar-<proyecto>-<momento>.db` en la carpeta de datos | Lo que había antes de cada restauración (ADR-044) | `*.db` y `respaldos/` en `.gitignore`. No se borran solas |
@@ -230,10 +231,11 @@ En IndexedDB (versión 4): `cajas` (por día) y `gastos` (con su día), para ver
 En IndexedDB (versión 5): `analisis` (el último análisis de cada período, para verlo sin red). Análisis no tiene tablas
 en el servidor: solo lee `ventas`, `items_venta`, `gastos` y `productos`.
 
-## memorias_asistente (migración 0008, D-26 en curso)
+## memorias_asistente (migración 0008, ADR-052)
 
 Lo que el Asistente recuerda del negocio: hechos cortos que el operador le pidió recordar. Vive en la base del
-proyecto; hacia el proveedor de IA viajará seudonimizado (ADR-034). Límite de 20; al pasarlo se consolida en 15.
+proyecto; hacia el proveedor de IA viaja seudonimizado (ADR-034). Límite de 20; al pasarlo se consolida en 15 (si el
+modelo falla, quedan los 15 más nuevos). Al consolidar se reemplaza la tabla entera en una sola transacción.
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -242,4 +244,6 @@ proyecto; hacia el proveedor de IA viajará seudonimizado (ADR-034). Límite de 
 | `texto` | texto(160) | el hecho, con nombres reales (solo en el dispositivo) |
 | `creado_en` | fecha y hora UTC | |
 
-Todavía no la usa ninguna ruta: falta conectarla al Asistente (ver D-26 en 05).
+La usan `POST /api/asistente/preguntar` (lee y guarda), `GET /api/asistente/memoria` y los dos `DELETE` (ver 06). Sin
+claves foráneas: un recuerdo es texto libre, no apunta a un cliente. Entra en el respaldo (misma base) y el reinicio de
+la demo la vacía.

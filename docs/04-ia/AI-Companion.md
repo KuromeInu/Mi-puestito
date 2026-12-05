@@ -43,3 +43,8 @@ La orquestación del companion corre sobre LangGraph → [[Orquestacion-IA]]. El
   toca «Guardar orden»; los precios solo salen de lo que dijo el operador o del inventario. Se le puede hablar
   (dictado del navegador). Compras y pagos: pendientes (D-28).
 - Capacidad 5 (ayuda proactiva): pendiente; exigirá una decisión formal nueva.
+- Memoria (2026-12-05, ADR-052): la conversación se guarda en el dispositivo y no se pierde al recargar. Cuando el
+  operador dice "acuérdate…", "siempre…" o "prefiero…", el Asistente lo anota ("Lo anoté para recordarlo: …", con
+  «Olvidar esto») y lo tiene en cuenta en las preguntas siguientes. Recuerda hasta 20 cosas: al pasarlas, repiensa la lista
+  en 15. Todo viaja con alias hacia el proveedor de IA. El panel "Lo que el Asistente recuerda" del apartado las muestra y
+  permite olvidar una o todas.

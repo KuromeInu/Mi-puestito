@@ -139,11 +139,14 @@ publica `compra.pagada` y Gastos anota el pago.
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
-| POST | `/api/asistente/preguntar` | `PreguntaEntrada {mensaje (1–500), historial? [{rol: operador\|asistente, texto}] (≤ 12), pantalla_actual? (caja\|ventas\|fiados\|compras\|gastos\|inventario\|asistente)}` | `RespuestaSalida {respuesta, acciones [{tipo: ir_a\|resaltar, pantalla, etiqueta, automatica, apartado}], borrador? {items [{nombre, cantidad, precio?}], para?}, id_respuesta, modelo}` | Responde con el mismo resumen que ve el operador. Seudonimiza resumen, pregunta e historial antes de salir al proveedor y restituye los nombres en la respuesta (ADR-034). `acciones` solo trae pantallas de la lista blanca (ADR-037). `503` si no hay proveedor configurado |
+| POST | `/api/asistente/preguntar` | `PreguntaEntrada {mensaje (1–500), historial? [{rol: operador\|asistente, texto}] (≤ 12), pantalla_actual? (caja\|ventas\|fiados\|compras\|gastos\|inventario\|asistente)}` | `RespuestaSalida {respuesta, acciones [{tipo: ir_a\|resaltar, pantalla, etiqueta, automatica, apartado}], borrador? {items [{nombre, cantidad, precio?}], para?}, formulario?, recordado [{uuid?, texto}], id_respuesta, modelo}` | Responde con el mismo resumen que ve el operador y con lo que recuerda del negocio (`lo_que_recuerdas`, ADR-052). Seudonimiza resumen, recuerdos, pregunta e historial antes de salir al proveedor (alias para todos los clientes y proveedores) y restituye los nombres en la respuesta (ADR-034). `acciones` solo trae pantallas de la lista blanca (ADR-037). `recordado`: lo que anotó si el operador pidió recordar; `uuid` null si al repensar quedó unido a otro. `503` si no hay proveedor configurado |
 | POST | `/api/asistente/valoracion` | `ValoracionEntrada {id_respuesta, util}` | `204` | "Me sirvió" / "No me sirvió". Se guarda solo si el registro está activo (ADR-038) |
 | GET | `/api/asistente/estado` | — | `EstadoAsistente {listo, puede_guardar_llave, llave_guardada}` | Nunca incluye la llave |
 | POST | `/api/asistente/llave` | `LlaveEntrada {llave}` | `EstadoAsistente` | Solo modo local, Windows y desde el mismo equipo (`403`); mal copiada o rechazada → `400`, sin repetirla (ADR-043) |
 | DELETE | `/api/asistente/llave` | — | `EstadoAsistente` | Mismas condiciones |
+| GET | `/api/asistente/memoria` | — | `[RecuerdoSalida {uuid, texto, creado_en}]` | Lo que recuerda de este negocio, del más nuevo al más viejo (ADR-052) |
+| DELETE | `/api/asistente/memoria/{uuid}` | — | `204` | Olvida un recuerdo. Idempotente: un uuid que no existe también da `204` |
+| DELETE | `/api/asistente/memoria` | — | `204` | Olvida todo lo que recuerda de este negocio |
 
 ## 4. Proveedor de IA (salida del backend)
 

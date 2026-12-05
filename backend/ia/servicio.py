@@ -13,7 +13,7 @@ cualquier API compatible con OpenAI a través de `compatible_openai.py`.
 import logging
 from dataclasses import dataclass, field
 
-from . import borrador, configuracion, formularios
+from . import borrador, configuracion, formularios, memoria
 from .acciones import APARTADOS, PANTALLAS, extraer, texto_si_solo_hubo_accion
 from .cifras import cifras_no_respaldadas
 from .compatible_openai import ProveedorCompatibleOpenAI, es_transitorio, motivo_error
@@ -70,9 +70,17 @@ efectivo y en Yape (caja_abierta false = aún no se abrió la caja hoy). product
 nombres de los productos registrados (sin stock ni precios). semana y mes = vendido, \
 pagado_a_proveedores, gastos_del_puesto, gastos_de_la_casa, resultado_del_negocio (lo que ganó el \
 negocio: "¿cuánto gané?") y libre (lo que quedó después de los gastos de la casa) de esta semana y \
-de este mes.
+de este mes. lo_que_recuerdas = cosas que el operador te contó antes para que las tengas en cuenta; \
+úsalas al responder, pero las cifras salen siempre de los otros datos.
 
 Reglas:
+- Si el operador te pide recordar algo o te cuenta algo que dura (una costumbre, una preferencia, \
+cómo paga un cliente, qué vende qué día), agrega al final UNA línea exacta con el hecho, corto:
+RECORDAR: <hecho>
+Ejemplo: "acuérdate que Cliente 3 paga los viernes" → responde «Lo tendré en cuenta.» y agrega:
+RECORDAR: Cliente 3 paga los viernes
+Nunca recuerdes cifras del día ni lo que ya está en los datos; si no te contó nada que dure, no \
+agregues esa línea.
 - Copia las cifras tal como están en los datos: no las sumes, no las redondees ni calcules \
 totales. Solo si el operador te da sus propias cifras puedes hacer esa cuenta.
 - No inventes cifras ni nombres. Si algo no está en los datos (por ejemplo, lo vendido en el mes), \
@@ -93,7 +101,8 @@ Ejemplos: "quiero registrar 2 fideos anita a 4.80 cada uno" → VENTA: 2 x Fideo
 "una venta para la señora Lucía, 1 kilo de arroz" → estas dos líneas:
 VENTA: 1 x Arroz Costeño
 PARA: Sra. Lucía
-La app abre Ventas con la orden llenada. Dile en una frase que la revise y toque «Guardar orden». \
+La app abre Ventas con la orden llenada. Háblale de tú, con una frase como «Te dejé la orden llenada. \
+Revísala y toca «Guardar orden».». \
 En ese caso no agregues ACCION.
 - Si pide anotar que un cliente PAGÓ lo que debía, un GASTO o una MERMA (algo que se perdió o \
 venció), llénalo con UNA línea al final (el monto solo si el operador lo dijo; si no, déjalo vacío):
@@ -104,7 +113,8 @@ MERMA: <cantidad> x <producto> | <qué pasó>
 Ejemplos: "anota que Cliente 9 me pagó 10 soles" → ABONO: Cliente 9 | 10.00 | efectivo
 "anota un gasto de 5 soles de pasaje" → GASTO: 5.00 | transporte | efectivo | puesto | pasaje
 "se vencieron 2 leches gloria" → MERMA: 2 x Leche Gloria | vencido
-Dile que lo revise y toque «Guardar». En ese caso no agregues ACCION.
+Háblale de tú, con una frase como «Te lo dejé llenado. Revísalo y toca «Guardar».». En ese caso no \
+agregues ACCION.
 - Si preguntan CÓMO hacer algo, explica los pasos con los nombres exactos de los botones, en 2 o \
 3 frases, y ofrece hacerlo por él. Ejemplo para una venta: toca «Nueva orden», agrega lo que \
 lleva y toca «Cobrar en efectivo», «Cobrar con Yape o Plin» o «Fiar a un cliente»; o dime qué \
@@ -144,8 +154,11 @@ class RespuestaIA:
     para: str | None = None
     # Un pago de fiado, un gasto o una merma llenados para que el operador los confirme (D-28)
     formulario: dict | None = None
+    # Hechos que el modelo propone recordar (líneas RECORDAR, D-26); el router decide si se guardan
+    recuerdos: list[str] = field(default_factory=list)
 
 
+TEXTO_SI_SOLO_HUBO_RECUERDO = "Listo, lo voy a tener en cuenta."
 TEXTO_SI_SOLO_HUBO_FORMULARIO = (
     "Te lo dejé llenado. Revísalo y toca «Guardar»: hasta entonces no se guarda nada."
 )
@@ -205,7 +218,9 @@ async def preguntar(
         sin_borrador, items = borrador.separar(texto)
         sin_para, para = borrador.separar_para(sin_borrador)
         sin_formulario, formulario = formularios.separar(sin_para)
-        limpio, acciones = extraer(sin_formulario)
+        # Lo que propone recordar (D-26) sale antes del verificador: no es una respuesta al operador
+        sin_recuerdos, recuerdos = memoria.separar(sin_formulario)
+        limpio, acciones = extraer(sin_recuerdos)
         # Un monto inventado nunca llega al operador (ADR-042)
         if cifras_no_respaldadas(limpio, contexto_json, dicho_por_el_operador):
             alguna_cifra_rechazada = True
@@ -215,6 +230,8 @@ async def preguntar(
             limpio = TEXTO_SI_SOLO_HUBO_BORRADOR if items else TEXTO_SI_SOLO_HUBO_FORMULARIO
         elif not limpio and acciones:
             limpio = texto_si_solo_hubo_accion(acciones)
+        elif not limpio and recuerdos:
+            limpio = TEXTO_SI_SOLO_HUBO_RECUERDO
         return RespuestaIA(
             texto=limpio or texto,
             modelo=modelo,
@@ -222,6 +239,7 @@ async def preguntar(
             borrador=items,
             para=para if items else None,
             formulario=formulario,
+            recuerdos=recuerdos,
         )
 
     if alguna_cifra_rechazada:
@@ -235,3 +253,16 @@ async def preguntar(
     raise AsistenteNoDisponible(
         "El Asistente no pudo responder ahora mismo. Intenta de nuevo en un momento."
     ) from ultimo_error
+
+
+async def consolidar_recuerdos(recuerdos: list[str]) -> list[str]:
+    """Repiensa qué recordar al pasar el límite (D-26), con el primer modelo de la lista.
+
+    Recibe y devuelve textos seudonimizados: quien llama oculta y restituye los nombres.
+    Sin Asistente configurado se quedan los más nuevos (`memoria.consolidar` hace lo mismo si falla).
+    """
+    config = configuracion.leer()
+    if not config.lista or not config.modelos:
+        return recuerdos[-memoria.RECUERDOS_TRAS_CONSOLIDAR :]
+    proveedor = ProveedorCompatibleOpenAI(config.url_base, config.api_key)
+    return await memoria.consolidar(recuerdos, proveedor, config.modelos[0], config.tiempo_limite)

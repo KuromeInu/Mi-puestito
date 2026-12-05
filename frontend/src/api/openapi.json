@@ -745,6 +745,28 @@
       "ocurrido_en"
     ]
   },
+  "RecuerdoAnotado": {
+    "required": [
+      "texto",
+      "uuid"
+    ],
+    "properties": [
+      "texto",
+      "uuid"
+    ]
+  },
+  "RecuerdoSalida": {
+    "required": [
+      "creado_en",
+      "texto",
+      "uuid"
+    ],
+    "properties": [
+      "creado_en",
+      "texto",
+      "uuid"
+    ]
+  },
   "RespuestaSalida": {
     "required": [
       "id_respuesta",
@@ -757,6 +779,7 @@
       "formulario",
       "id_respuesta",
       "modelo",
+      "recordado",
       "respuesta"
     ]
   },

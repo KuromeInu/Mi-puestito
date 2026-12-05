@@ -351,3 +351,32 @@
 - **Consecuencias**: la caja dice cuánto hay de verdad en la gaveta y en el Yape; un egreso a proveedor ya no queda
   fuera. Análisis (Fase 7) podrá separar la rentabilidad del negocio de los gastos de la casa con estos datos. Ventas,
   Compras y Gastos siguen sin claves foráneas entre sí. Migración 0006. `ia.evaluar` 30/30 con el caso de gastos.
+
+## ADR-052 · Memoria del Asistente y conversación guardada en el dispositivo — Aceptada
+
+- **Fecha**: 2026-12-05.
+- **Contexto**: la conversación con el Asistente vivía solo en memoria (ADR-046): recargar o actualizar la PWA a mitad de
+  una tarea perdía el hilo (D-26). El owner decidió el 2026-11-17 que la conversación se guarde y que, como en los
+  asistentes grandes, haya una memoria que se alimente de lo que cuenta el vendedor, con un límite que obligue a repensar
+  qué conservar. La base (tabla `memorias_asistente`, migración 0008, y las reglas de `ia/memoria.py`) ya estaba en `main`.
+- **Decisión**:
+  1. **Conversación en el dispositivo**: `stores/conversacion.ts` guarda los últimos 40 mensajes en la base local del
+     negocio (IndexedDB v6, tabla `conversacion`, una fila). Cada negocio tiene la suya; "Empezar una conversación nueva" y
+     "Reiniciar datos de práctica" la borran. Al modelo siguen yendo solo los últimos 6 turnos.
+  2. **Memoria del negocio en el servidor del negocio**: el modelo propone un hecho con una línea `RECORDAR: <hecho>`. Se
+     guarda solo si el mensaje del operador pide recordar o cuenta algo que dura (`memoria.pide_recordar`, regla fija, no
+     el modelo), sin repetidos, con el nombre real restituido. Los recuerdos viajan en cada pregunta como
+     `lo_que_recuerdas` dentro del contexto (así el verificador de cifras los conoce).
+  3. **Límite**: 20 recuerdos. Al pasarlo, el primer modelo de la lista reescribe la lista en 15 (une repetidos, deja lo
+     más nuevo si se contradicen); si falla, quedan los 15 más nuevos. La llamada al modelo va antes de abrir la escritura:
+     el candado de SQLite nunca espera a la red.
+  4. **Privacidad (ADR-034)**: un recuerdo viaja en cada pregunta, así que antes de ocultar se da alias a **todos** los
+     clientes y proveedores del negocio, no solo a los del resumen. La consolidación también ve solo alias.
+  5. **Control del operador**: "Lo anoté para recordarlo: …" con «Olvidar esto» debajo de la respuesta, y en el apartado
+     el panel "Lo que el Asistente recuerda" con «Olvidar» por recuerdo y «Olvidar todo» con confirmación en dos pasos.
+     Rutas `GET/DELETE /api/asistente/memoria` y `DELETE /api/asistente/memoria/{uuid}` (idempotente).
+- **Consecuencias**: el hilo sobrevive a una recarga y el Asistente atiende mejor con el tiempo sin crecer sin límite. La
+  conversación queda en la tablet como el resto de datos del negocio (mismo nivel de protección que ventas y fiados). La
+  memoria vive en la base del negocio, así que entra en el respaldo y se restaura con él; el reinicio de la demo la borra.
+  El panel necesita red (como el Asistente, D-15). Cada pregunta hace una consulta más de nombres de clientes y
+  proveedores: barata en SQLite para los volúmenes de un puesto.

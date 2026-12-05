@@ -45,6 +45,8 @@ export function ReiniciarPractica() {
         base.ordenesCompra.clear(),
         base.proveedores.clear(),
         base.productos.clear(),
+        // La conversación con el Asistente también era práctica (D-26)
+        base.conversacion.clear(),
       ])
       window.location.reload()
     } catch (fallo) {

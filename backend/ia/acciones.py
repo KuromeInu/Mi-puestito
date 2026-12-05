@@ -67,7 +67,9 @@ _LINEA = re.compile(
 )
 
 # Red final: ninguna línea de control llega al operador, aunque venga mal escrita
-_LINEA_DE_CONTROL = re.compile(r"^[ \t]*(?:ACCI[OÓ]N|VENTA|PARA)[ \t]*:.*$", re.IGNORECASE | re.MULTILINE)
+_LINEA_DE_CONTROL = re.compile(
+    r"^[ \t]*(?:ACCI[OÓ]N|VENTA|PARA|RECORDAR)[ \t]*:.*$", re.IGNORECASE | re.MULTILINE
+)
 
 
 # El operador pide ir a algún lado o hacer algo ("quiero registrar una compra", "llévame a

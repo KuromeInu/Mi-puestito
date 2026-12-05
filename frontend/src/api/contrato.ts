@@ -331,8 +331,23 @@ export interface RespuestaAsistenteCable {
   acciones: AccionSugeridaCable[]
   borrador: BorradorVentaCable | null
   formulario: FormularioLlenadoCable | null
+  /** Lo que anotó para recordarlo con esta respuesta (D-26): la app dice "Lo anoté" */
+  recordado: RecuerdoAnotadoCable[]
   id_respuesta: string
   modelo: string
+}
+
+/** Un hecho anotado con una respuesta. `uuid` es null si al repensar la lista quedó unido a otro. */
+export interface RecuerdoAnotadoCable {
+  uuid: string | null
+  texto: string
+}
+
+/** Una cosa que el Asistente recuerda del negocio (D-26, ADR-052) */
+export interface RecuerdoCable {
+  uuid: string
+  texto: string
+  creado_en: string
 }
 
 // ------------------------------------------------------------------ listas exactas de campos
@@ -656,9 +671,12 @@ export const CAMPOS_DEL_CONTRATO = {
     'acciones',
     'borrador',
     'formulario',
+    'recordado',
     'id_respuesta',
     'modelo',
   ]),
+  RecuerdoAnotado: camposDe<RecuerdoAnotadoCable>()(['uuid', 'texto']),
+  RecuerdoSalida: camposDe<RecuerdoCable>()(['uuid', 'texto', 'creado_en']),
   BorradorVenta: camposDe<BorradorVentaCable>()(['items', 'para']),
   ItemBorrador: camposDe<ItemBorradorCable>()(['nombre', 'cantidad', 'precio']),
   FormularioLlenado: camposDe<FormularioLlenadoCable>()([

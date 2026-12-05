@@ -8,28 +8,41 @@
 - Las acciones que propone son botones que el operador decide tocar (ADR-037); si el
   operador pidió ir o hacer algo, la primera se abre sola (ADR-047). Solo navegar.
 - Puede LLENAR una orden (`borrador`) que el operador revisa y guarda (ADR-049); nunca la guarda.
+- Recuerda lo que el operador le pide recordar (D-26, ADR-052): los recuerdos viajan en el
+  contexto, seudonimizados, y el operador los ve y los olvida en `/memoria`.
 - No depende del router del Dashboard (D-06): usa su servicio de cálculo y,
   si no está disponible, responde igual pero sin cifras.
 """
 
 import json
+import logging
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 import seguridad
-from database import obtener_sesion
+from database import obtener_sesion, obtener_sesion_escritura
 from fechas import dia_peruano
-from ia import borrador, configuracion, formularios, llave_local, registro
+from ia import borrador, configuracion, formularios, llave_local, memoria, registro
 from ia.acciones import accion_por_tema, corregir_destino, marcar_automatica, pide_ir_o_hacer
-from ia.privacidad import seudonimizar_resumen
-from ia.servicio import AsistenteNoDisponible, armar_mensajes, preguntar
+from ia.privacidad import Seudonimos, seudonimizar_resumen
+from ia.servicio import AsistenteNoDisponible, armar_mensajes, consolidar_recuerdos, preguntar
 from seguridad import proyecto_autenticado
 
-from .schemas import EstadoAsistente, LlaveEntrada, PreguntaEntrada, RespuestaSalida, ValoracionEntrada
+from . import recuerdos
+from .schemas import (
+    EstadoAsistente,
+    LlaveEntrada,
+    PreguntaEntrada,
+    RecuerdoAnotado,
+    RecuerdoSalida,
+    RespuestaSalida,
+    ValoracionEntrada,
+)
 
 router = APIRouter(prefix="/api/asistente", tags=["asistente"])
+registro_de_errores = logging.getLogger("mi_puestito.asistente")
 
 SIN_CIFRAS = {"aviso": "Las cifras de la caja no están disponibles en este momento."}
 
@@ -123,6 +136,38 @@ def _nombres_de_productos(sesion: Session) -> list[str]:
     )
 
 
+def _conocer_todos_los_nombres(sesion: Session, alias: Seudonimos) -> None:
+    """Da alias a TODOS los clientes y proveedores, no solo a los que salen en el resumen.
+
+    Un recuerdo ("la Sra. Rosa paga los viernes") viaja en cada pregunta: sin esto, el nombre de
+    un cliente que hoy no debe nada saldría tal cual hacia el proveedor de IA (D-26, ADR-034).
+    """
+    from sqlalchemy import select
+
+    try:
+        from modules.ventas.models import Cliente
+
+        for nombre in sesion.scalars(select(Cliente.nombre).order_by(Cliente.id)):
+            alias.cliente(nombre)
+    except Exception:  # noqa: BLE001 — sin Ventas, se ocultan los nombres del resumen
+        sesion.rollback()
+    try:
+        from modules.compras.models import Proveedor
+
+        for nombre in sesion.scalars(select(Proveedor.nombre).order_by(Proveedor.id)):
+            alias.proveedor(nombre)
+    except Exception:  # noqa: BLE001 — sin Compras, igual
+        sesion.rollback()
+
+
+def _lo_que_recuerda(sesion: Session) -> list[str]:
+    try:
+        return recuerdos.textos(sesion)
+    except Exception:  # noqa: BLE001 — sin memoria, el Asistente responde igual
+        sesion.rollback()
+        return []
+
+
 @router.post("/preguntar", response_model=RespuestaSalida)
 async def preguntar_endpoint(
     datos: PreguntaEntrada,
@@ -134,6 +179,10 @@ async def preguntar_endpoint(
     if datos.pantalla_actual:
         resumen["pantalla_actual"] = datos.pantalla_actual
     anonimo, alias = seudonimizar_resumen(resumen)
+    _conocer_todos_los_nombres(sesion, alias)
+    lo_que_recuerda = _lo_que_recuerda(sesion)
+    if lo_que_recuerda:
+        anonimo["lo_que_recuerdas"] = [alias.ocultar_en_texto(texto) for texto in lo_que_recuerda]
     contexto = json.dumps(anonimo, ensure_ascii=False)
     pregunta = alias.ocultar_en_texto(datos.mensaje)
     historial = [(turno.rol, alias.ocultar_en_texto(turno.texto)) for turno in datos.historial]
@@ -170,6 +219,22 @@ async def preguntar_endpoint(
         formulario = formularios.validar(respuesta.formulario, dicho)
         if formulario.get("cliente"):
             formulario = {**formulario, "cliente": alias.reidentificar(formulario["cliente"])}
+    # Recuerdos (D-26): solo si el operador pidió recordar algo o contó algo que dura. Se guardan
+    # con los nombres reales; si hay que repensar la lista, el modelo la ve seudonimizada
+    recordado: list[RecuerdoAnotado] = []
+    if respuesta.recuerdos and memoria.pide_recordar(datos.mensaje):
+
+        async def repensar(lista: list[str]) -> list[str]:
+            consolidados = await consolidar_recuerdos([alias.ocultar_en_texto(t) for t in lista])
+            return [alias.reidentificar(t) for t in consolidados]
+
+        try:
+            anotados = await recuerdos.guardar(
+                proyecto, [alias.reidentificar(hecho) for hecho in respuesta.recuerdos], repensar
+            )
+            recordado = [RecuerdoAnotado(uuid=uuid, texto=texto) for uuid, texto in anotados]
+        except Exception:  # noqa: BLE001 — no poder anotar no debe quitarle la respuesta al operador
+            registro_de_errores.exception("No se pudo guardar lo que el Asistente debía recordar")
     texto = alias.reidentificar(respuesta.texto)
     # Nunca "revisa la orden" si no hay orden llenada: el operador la buscaría y no estaría
     if not items and not formulario and borrador.HABLA_DE_UNA_ORDEN_LLENADA.search(texto):
@@ -186,9 +251,34 @@ async def preguntar_endpoint(
             else None
         ),
         formulario=formulario,
+        recordado=recordado,
         id_respuesta=id_respuesta,
         modelo=respuesta.modelo,
     )
+
+
+# ---------------------------------------------------------------- memoria (D-26)
+
+
+@router.get("/memoria", response_model=list[RecuerdoSalida])
+def lo_que_recuerda(sesion: Session = Depends(obtener_sesion)) -> list[RecuerdoSalida]:
+    """Lo que el Asistente recuerda de este negocio, del más nuevo al más viejo."""
+    return [
+        RecuerdoSalida(uuid=r.uuid, texto=r.texto, creado_en=r.creado_en)
+        for r in reversed(recuerdos.todos(sesion))
+    ]
+
+
+@router.delete("/memoria/{uuid}", status_code=status.HTTP_204_NO_CONTENT)
+def olvidar(uuid: str, sesion: Session = Depends(obtener_sesion_escritura)) -> None:
+    """Olvida un recuerdo (idempotente: olvidarlo dos veces no da error)."""
+    recuerdos.olvidar(sesion, uuid)
+
+
+@router.delete("/memoria", status_code=status.HTTP_204_NO_CONTENT)
+def olvidar_todo(sesion: Session = Depends(obtener_sesion_escritura)) -> None:
+    """Olvida todo lo que el Asistente recuerda de este negocio."""
+    recuerdos.olvidar_todo(sesion)
 
 
 @router.post("/valoracion", status_code=status.HTTP_204_NO_CONTENT)
