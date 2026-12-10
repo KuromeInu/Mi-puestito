@@ -229,3 +229,12 @@ Los demás avisos los crean los módulos por el evento `aviso.nuevo` (pérdida, 
 `origen_ref` único que evita duplicados.
 
 `VentaEntrada` y `VentaSalida` suman `puesto_uuid?`: el puesto del celular. Las ventas son de cualquier rol.
+
+### Equipos del puesto (token, ADR-057 · rama `feat/equipos-conectados`)
+
+| Método | Ruta | Entrada | Respuesta | Notas |
+|---|---|---|---|---|
+| GET | `/api/perifericos/estado` | — | `EstadoPerifericos {balanza, impresora_tickets, impresora_etiquetas: {conectada, tipo}, error_de_configuracion}` | Cualquier rol; decide qué botones se ven |
+| GET | `/api/perifericos/balanza/peso` | — | `PesoSalida {kilos, estable}` | Sugerencia; sin balanza o sin respuesta → `503` |
+| POST | `/api/perifericos/tickets/{venta_uuid}` | — | `ImpresionSalida {impreso, mensaje}` | Venta abierta → `409`; aún no llega → `404`; sin impresora → `503`. Repetir reimprime |
+| POST | `/api/perifericos/etiquetas` | `EtiquetasEntrada {ubicaciones (1–100), copias (1–5)}` | `ImpresionSalida` | [gestor]. TSPL con el código fijo en el QR |

@@ -42,6 +42,9 @@ interface EstadoVentas {
   seleccionada: string | null
   clientes: ClienteCable[]
   avisos: string[]
+  /** La última orden cobrada o fiada en este aparato: para «Imprimir ticket» (D-47) */
+  ultimaCerrada: { uuid: string; descripcion: string } | null
+  olvidarUltimaCerrada: () => void
   cargando: boolean
   /** true cuando lo mostrado viene del dispositivo y no del servidor */
   desdeDispositivo: boolean
@@ -150,6 +153,8 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
     abiertas: [],
     rapidas: [],
     seleccionada: null,
+    ultimaCerrada: null,
+    olvidarUltimaCerrada: () => set({ ultimaCerrada: null }),
     clientes: [],
     avisos: [],
     cargando: false,
@@ -157,7 +162,7 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
 
     iniciar: async (proyecto) => {
       if (get().proyecto === proyecto) return
-      set({ proyecto, abiertas: [], rapidas: [], seleccionada: null, avisos: [] })
+      set({ proyecto, abiertas: [], rapidas: [], seleccionada: null, avisos: [], ultimaCerrada: null })
       // La respuesta del servidor manda, salvo que aún haya cambios de esa
       // venta por enviar (si no, se borrarían de la pantalla un momento)
       dejarDeEscuchar?.()
@@ -284,6 +289,7 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
       // El nombre se toma ANTES de sacar la venta del panel (cambia la posición)
       const descripcion = `Cobrar ${nombreDe(get().abiertas.find((v) => v.uuid === ventaUuid))}`
       cambiarLocal(ventaUuid, (v) => ({ ...v, estado: 'pagada_cerrada', metodo_pago: metodo }))
+      set({ ultimaCerrada: { uuid: ventaUuid, descripcion: descripcion.replace(/^Cobrar /, '') } })
       await enviar('POST', `/api/ventas/${ventaUuid}/cobrar`, descripcion, {
         metodo_pago: metodo,
       })
@@ -292,6 +298,7 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
     fiar: async (ventaUuid, cliente) => {
       const descripcion = `Fiar a ${cliente?.nombre ?? nombreDe(get().abiertas.find((v) => v.uuid === ventaUuid))}`
       cambiarLocal(ventaUuid, (v) => ({ ...v, estado: 'fiada', tipo: 'fiado' }))
+      set({ ultimaCerrada: { uuid: ventaUuid, descripcion: descripcion.replace(/^Fiar a /, 'Fiado a ') } })
       await enviar('POST', `/api/ventas/${ventaUuid}/fiar`, descripcion, {
         cliente_uuid: cliente?.uuid,
       })

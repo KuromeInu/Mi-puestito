@@ -421,6 +421,13 @@
   reciben ESC/POS (tickets) o TSPL (etiquetas) directo por USB.
 - **Implicaciones**: si falta la balanza o la impresora, el peso se escribe a mano y el ticket queda en "Reimprimir".
   El peso se sugiere y el operador lo confirma (patrón de ADR-049); el monto sigue calculado en el servidor (D-11).
+- **Implementado en la rama `feat/equipos-conectados`** (2026-12-10, todavía no en `main`), con dos cambios sobre el
+  plan:
+  - El peso se pide cuando la vendedora toca «Usar el peso de la balanza» (`GET /api/perifericos/balanza/peso`), no por
+    SSE. Es más simple, funciona sin canal abierto y la sugerencia se ve antes de confirmarla. El servidor espera hasta
+    `espera_segundos` un peso estable; si la balanza se sigue moviendo, lo dice.
+  - `perifericos.json` en la carpeta de datos dice qué hay y en qué puerto (`ninguna`, `simulada`/`archivo` para Staging,
+    `serial`/`dispositivo` en el puesto). El nombre fijo `/dev/balanza` por regla `udev` queda para la instalación (D-48).
 
 ## ADR-058 · Modo LAN con HTTPS — Propuesta
 

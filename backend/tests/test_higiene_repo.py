@@ -19,7 +19,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 PATRONES_PROHIBIDOS = [
     ".env", "*/.env", ".env.*", "*/.env.*", "*.env",
     "*.pem", "*.key", "*.dpapi", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*",
-    "*usuarios.json",
+    "*usuarios.json", "*perifericos.json", "impresiones/*", "*/impresiones/*",
     "respaldos/*", "*/respaldos/*",
     "*.db", "*.db-journal", "*.db-wal", "*.sqlite", "*.sqlite3", "*.dump",
     "docs/meetings/*", "docs/privado/*", "docs/acuerdos/*", ".ai-context/privado/*",

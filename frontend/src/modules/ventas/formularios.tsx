@@ -16,6 +16,7 @@ import {
   montoPorCantidad,
   useInventario,
 } from '../inventario/almacen'
+import { kilosParaEscribir, usePerifericos } from '../perifericos/almacen'
 import { useVentas } from './almacen'
 import estilos from './Ventas.module.css'
 
@@ -55,6 +56,25 @@ export function FormularioProducto({
   const [monto, setMonto] = useState('')
   const [montoEscrito, setMontoEscrito] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Balanza del puesto (ADR-057): el peso llega como sugerencia y se puede corregir
+  const hayBalanza = usePerifericos((estado) => estado.estado?.balanza.conectada ?? false)
+  const leerPeso = usePerifericos((estado) => estado.leerPeso)
+  const [notaPeso, setNotaPeso] = useState<string | null>(null)
+  const pesar = () => {
+    setNotaPeso('Leyendo la balanza…')
+    leerPeso()
+      .then(({ kilos, estable }) => {
+        const escrito = kilosParaEscribir(kilos)
+        // Sin producto elegido la cantidad es texto libre: se dice la unidad
+        cambiarCantidad(elegido ? escrito : `${escrito} kg`)
+        setNotaPeso(
+          estable
+            ? `La balanza marcó ${escrito} kg. Revisa y corrige si hace falta.`
+            : `La balanza todavía se movía (${escrito} kg): espera que se quede quieta y vuelve a pesar.`,
+        )
+      })
+      .catch((fallo: Error) => setNotaPeso(`${fallo.message} Escribe el peso a mano.`))
+  }
 
   useEffect(() => {
     // Sin red se usa lo guardado en el dispositivo; si falla, se vende con texto libre
@@ -78,6 +98,7 @@ export function FormularioProducto({
     setElegido(producto)
     setNombre(producto.nombre)
     setCantidad('')
+    setNotaPeso(null)
     setMonto('')
     setMontoEscrito(false)
     setError(null)
@@ -86,6 +107,7 @@ export function FormularioProducto({
   const soltar = () => {
     setElegido(null)
     setCantidad('')
+    setNotaPeso(null)
     setMonto('')
     setMontoEscrito(false)
   }
@@ -181,6 +203,14 @@ export function FormularioProducto({
           error={error}
         />
       </div>
+      {hayBalanza && (!elegido || elegido.unidad === 'kg') && (
+        <div className={estilos.sugerencias}>
+          <Boton aiId={`${prefijo}.usar-balanza`} variante="secundario" onClick={pesar}>
+            Usar el peso de la balanza
+          </Boton>
+          {notaPeso && <Nota>{notaPeso}</Nota>}
+        </div>
+      )}
       <Boton tipo="submit" aiId={`${prefijo}.agregar`} variante="secundario">
         Agregar producto
       </Boton>

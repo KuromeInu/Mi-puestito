@@ -3,6 +3,7 @@ import { ErrorApi, SinConexion } from '../../api/cliente'
 import type { UbicacionCable } from '../../api/contrato'
 import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { usePerifericos } from '../perifericos/almacen'
 import { useGestion } from './almacen'
 import { CodigoQR } from './piezas'
 import estilos from './Gestion.module.css'
@@ -201,6 +202,9 @@ export function Puestos() {
   const [nuevoPuesto, setNuevoPuesto] = useState(false)
   const [verEtiquetas, setVerEtiquetas] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [enviadas, setEnviadas] = useState<string | null>(null)
+  const etiquetadora = usePerifericos((estado) => estado.estado?.impresora_etiquetas.conectada ?? false)
+  const imprimirEtiquetas = usePerifericos((estado) => estado.imprimirEtiquetas)
 
   useEffect(() => {
     if (proyecto) void iniciar(proyecto)
@@ -226,14 +230,40 @@ export function Puestos() {
       {verEtiquetas ? (
         <>
           <div className={`${estilos.acciones} ${estilos.noImprimir}`}>
-            <Boton aiId="puestos.imprimir" onClick={() => window.print()}>
-              Imprimir etiquetas
+            {etiquetadora && (
+              <Boton
+                aiId="puestos.imprimir-etiquetadora"
+                onClick={() => {
+                  setError(null)
+                  imprimirEtiquetas(activas.map((u) => u.uuid))
+                    .then(setEnviadas)
+                    .catch((fallo: Error) => setError(fallo.message))
+                }}
+              >
+                Imprimir en la etiquetadora
+              </Boton>
+            )}
+            <Boton
+              aiId="puestos.imprimir"
+              variante={etiquetadora ? 'secundario' : 'primario'}
+              onClick={() => window.print()}
+            >
+              {etiquetadora ? 'Imprimir en hoja' : 'Imprimir etiquetas'}
             </Boton>
             <Boton aiId="puestos.cerrar-etiquetas" variante="discreto" onClick={() => setVerEtiquetas(false)}>
               Volver a la lista
             </Boton>
           </div>
-          <Nota>Recorta cada etiqueta y pégala en su estante o en la entrada del puesto.</Nota>
+          {enviadas && (
+            <Aviso tipo="exito" aiId="puestos.etiquetas-enviadas">
+              {enviadas}
+            </Aviso>
+          )}
+          <Nota>
+            {etiquetadora
+              ? 'En la etiquetadora salen listas para pegar: antes, pon el rollo de etiquetas. En hoja, hay que recortarlas.'
+              : 'Recorta cada etiqueta y pégala en su estante o en la entrada del puesto.'}
+          </Nota>
           <div className={estilos.etiquetas} data-ai-id="puestos.etiquetas">
             {activas.map((u) => (
               <CodigoQR key={u.uuid} ubicacion={u} todas={ubicaciones} />

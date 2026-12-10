@@ -315,6 +315,38 @@
       "puede_guardar_llave"
     ]
   },
+  "EstadoEquipo": {
+    "required": [
+      "conectada",
+      "tipo"
+    ],
+    "properties": [
+      "conectada",
+      "tipo"
+    ]
+  },
+  "EstadoPerifericos": {
+    "required": [
+      "balanza",
+      "impresora_etiquetas",
+      "impresora_tickets"
+    ],
+    "properties": [
+      "balanza",
+      "error_de_configuracion",
+      "impresora_etiquetas",
+      "impresora_tickets"
+    ]
+  },
+  "EtiquetasEntrada": {
+    "required": [
+      "ubicaciones"
+    ],
+    "properties": [
+      "copias",
+      "ubicaciones"
+    ]
+  },
   "FiarEntrada": {
     "required": [],
     "properties": [
@@ -408,6 +440,16 @@
     "required": [],
     "properties": [
       "detail"
+    ]
+  },
+  "ImpresionSalida": {
+    "required": [
+      "impreso",
+      "mensaje"
+    ],
+    "properties": [
+      "impreso",
+      "mensaje"
     ]
   },
   "IngresoSalida": {
@@ -666,6 +708,16 @@
     ],
     "properties": [
       "sin_leer"
+    ]
+  },
+  "PesoSalida": {
+    "required": [
+      "estable",
+      "kilos"
+    ],
+    "properties": [
+      "estable",
+      "kilos"
     ]
   },
   "PreguntaEntrada": {

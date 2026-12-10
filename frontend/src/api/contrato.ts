@@ -515,6 +515,31 @@ export interface AvisoCable {
   leido: boolean
 }
 
+// ------------------------------------------------------------------ equipos del puesto (ADR-057)
+
+export interface EstadoEquipoCable {
+  conectada: boolean
+  tipo: string
+}
+
+export interface EstadoPerifericosCable {
+  balanza: EstadoEquipoCable
+  impresora_tickets: EstadoEquipoCable
+  impresora_etiquetas: EstadoEquipoCable
+  error_de_configuracion: string | null
+}
+
+/** Kilos con 3 decimales, como string ("1.250"): es una sugerencia, la vendedora la confirma */
+export interface PesoCable {
+  kilos: string
+  estable: boolean
+}
+
+export interface ImpresionCable {
+  impreso: boolean
+  mensaje: string
+}
+
 // ------------------------------------------------------------------ asistente
 
 export interface EstadoAsistenteCable {
@@ -688,6 +713,15 @@ export const CAMPOS_DEL_CONTRATO = {
     'creado_en',
     'leido',
   ]),
+  EstadoPerifericos: camposDe<EstadoPerifericosCable>()([
+    'balanza',
+    'impresora_tickets',
+    'impresora_etiquetas',
+    'error_de_configuracion',
+  ]),
+  EstadoEquipo: camposDe<EstadoEquipoCable>()(['conectada', 'tipo']),
+  PesoSalida: camposDe<PesoCable>()(['kilos', 'estable']),
+  ImpresionSalida: camposDe<ImpresionCable>()(['impreso', 'mensaje']),
   ResumenDashboard: camposDe<ResumenDashboardCable>()([
     'ventas_hoy',
     'ventas_cerradas',

@@ -9,6 +9,8 @@ httpx>=0.28
 # Windows no trae la base de zonas horarias IANA: sin esto
 # ZoneInfo("America/Lima") falla y el Dashboard y el Asistente quedan degradados
 tzdata>=2024.1
+# Balanza por puerto serie RS-232 (módulo perifericos, ADR-057). Pura Python, BSD
+pyserial>=3.5
 
 # tests
 pytest>=8.3

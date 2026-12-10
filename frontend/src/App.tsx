@@ -14,6 +14,7 @@ import { Inventario } from './modules/inventario/Inventario'
 import { Ventas } from './modules/ventas/Ventas'
 import { Avisos } from './modules/avisos/Avisos'
 import { useAvisos } from './modules/avisos/almacen'
+import { usePerifericos } from './modules/perifericos/almacen'
 import { usePuesto } from './stores/puesto'
 import { Puestos } from './modules/gestion/Puestos'
 import { Ingresos, Salidas, Traslados } from './modules/gestion/Movimientos'
@@ -47,6 +48,8 @@ export function App() {
   useEffect(() => {
     if (!autenticado || !proyecto) return
     usePuesto.getState().activar(proyecto)
+    // ¿Hay balanza o impresora en este puesto? Decide qué botones se muestran (ADR-057)
+    void usePerifericos.getState().cargarEstado()
     return iniciarSincronizacion(proyecto)
     // Cambia la persona → se liberan sus operaciones retenidas
   }, [autenticado, proyecto, usuario])

@@ -17,6 +17,7 @@
 config/*
 !config/.env.example
 !config/README.md
+!config/perifericos.example.json
 secrets/
 *.secret
 *.secrets
@@ -38,6 +39,11 @@ id_ed25519*
 # En desarrollo se crean junto al backend (rutas.directorio_datos)
 usuarios.json
 backend/usuarios.json
+
+# ---- Equipos del puesto: puertos y salidas de la balanza e impresoras (ADR-057) ----
+# Dicen qué hay conectado en el puesto real; la plantilla es perifericos.example.json
+perifericos.json
+impresiones/
 
 # ---- Base de datos local (datos reales del vendedor) ----
 *.db

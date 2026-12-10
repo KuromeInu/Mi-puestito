@@ -1,0 +1,24 @@
+{
+  "nombre_en_ticket": "Nombre del negocio",
+  "balanza": {
+    "tipo": "ninguna",
+    "puerto": "/dev/ttyUSB0",
+    "baudios": 9600,
+    "pedir": null,
+    "patron": "(-?\\d+[.,]\\d+)\\s*(kg|KG|Kg)?",
+    "marca_inestable": "US",
+    "espera_segundos": 1.5,
+    "peso_simulado": "0.750"
+  },
+  "impresora_tickets": {
+    "tipo": "ninguna",
+    "ruta": "/dev/usb/lp0",
+    "ancho_mm": 80
+  },
+  "impresora_etiquetas": {
+    "tipo": "ninguna",
+    "ruta": "/dev/usb/lp0",
+    "ancho_mm": 50,
+    "alto_mm": 25
+  }
+}

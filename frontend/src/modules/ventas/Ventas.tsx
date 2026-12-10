@@ -8,6 +8,7 @@ import { useVentas } from './almacen'
 import { BorradorAsistente } from './BorradorAsistente'
 import { DetalleOrden, nombreVisible } from './DetalleOrden'
 import { FormularioNuevaOrden, FormularioVentaRapida, SelectorCliente } from './formularios'
+import { usePerifericos } from '../perifericos/almacen'
 import estilos from './Ventas.module.css'
 import { VentasRapidas } from './VentasRapidas'
 
@@ -17,6 +18,38 @@ import { VentasRapidas } from './VentasRapidas'
  */
 
 type Formulario = 'ninguno' | 'orden' | 'rapida' | 'fiado'
+
+/** «Imprimir ticket» de lo último que se cobró, si hay impresora en el puesto (D-47) */
+function TicketDeLaUltima() {
+  const ultima = useVentas((estado) => estado.ultimaCerrada)
+  const olvidar = useVentas((estado) => estado.olvidarUltimaCerrada)
+  const hayImpresora = usePerifericos((estado) => estado.estado?.impresora_tickets.conectada ?? false)
+  const imprimir = usePerifericos((estado) => estado.imprimirTicket)
+  const [resultado, setResultado] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
+
+  useEffect(() => setResultado(null), [ultima?.uuid])
+  if (!ultima || !hayImpresora) return null
+  return (
+    <div className={estilos.avisoConBoton} data-ai-id="ventas.ticket">
+      <Aviso tipo={resultado?.tipo ?? 'info'} aiId="ventas.ticket-estado">
+        {resultado?.texto ?? `Listo: ${ultima.descripcion}.`}
+      </Aviso>
+      <Boton
+        aiId="ventas.imprimir-ticket"
+        onClick={() =>
+          imprimir(ultima.uuid)
+            .then((texto) => setResultado({ tipo: 'exito', texto }))
+            .catch((fallo: Error) => setResultado({ tipo: 'error', texto: fallo.message }))
+        }
+      >
+        {resultado?.tipo === 'exito' ? 'Imprimir otra vez' : 'Imprimir ticket'}
+      </Boton>
+      <Boton aiId="ventas.ticket-cerrar" variante="discreto" onClick={olvidar}>
+        Sin ticket
+      </Boton>
+    </div>
+  )
+}
 
 export function Ventas() {
   const proyecto = useSesion((estado) => estado.proyecto)
@@ -72,6 +105,7 @@ export function Ventas() {
       {/* La orden que llenó el Asistente, arriba de todo hasta guardarla o descartarla (ADR-049) */}
       <BorradorAsistente />
       <OperacionesRechazadas alDescartar={() => void cargar()} />
+      <TicketDeLaUltima />
       {avisos.length > 0 && (
         <div className={estilos.avisos} data-ai-id="ventas.avisos">
           {avisos.map((aviso, indice) => (
