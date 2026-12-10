@@ -30,6 +30,22 @@
 | 049 | 2026-11-08 | Aceptada | El Asistente llena órdenes de venta que el operador revisa y guarda; voz por dictado del navegador |
 | 050 | 2026-11-17 | Aceptada | `docs/06-diseno/` pasa a `docs/design-system/producto/`; los colores salen solo de `tokens.json` |
 | 051 | 2026-11-17 | Aceptada | Caja con saldo inicial en efectivo y en Yape; Gastos como módulo propio que recibe los pagos a proveedores |
+| 052 | — | Reservada | Memoria del Asistente (D-26, en curso) |
+| 053 | 2026-12-09 | Propuesta | Tres topologías según el hardware del vendedor: PC con el `.exe`, servidor en la red del puesto, nube |
+| 054 | 2026-12-09 | Propuesta | Staging en la nube con Render free y solo la demo; Vercel descartado (su plan gratis no admite uso comercial) |
+| 055 | 2026-12-09 | Propuesta | Base de datos de una nube futura: Neon, un esquema por negocio |
+| 056 | 2026-12-09 | Aceptada | Piloto: laptop Linux cerrada como servidor del puesto y celular como caja |
+| 057 | 2026-12-09 | Propuesta | Balanza e impresoras se manejan desde el backend, no desde el navegador |
+| 058 | 2026-12-09 | Propuesta | Modo LAN explícito y siempre con HTTPS (certificado según ADR-067) |
+| 059 | 2026-12-10 | Aceptada | Roles dueño, gestor y vendedor en el token, validados en el servidor |
+| 060 | 2026-12-10 | Aceptada | Puestos intercambiables (vende / almacena), estantes con código QR y traslados |
+| 061 | 2026-12-09 | Propuesta | Avisos: SSE en la red local, voz en el celular, push solo con internet |
+| 062 | 2026-12-10 | Aceptada | Impresoras por fases: una XP-365B para tickets y etiquetas, luego una impresora de tickets dedicada |
+| 063 | 2026-12-10 | Aceptada | Internet del puesto por 4G con chip en un router propio; opcional gracias a offline-first |
+| 064 | 2026-12-10 | Aceptada | Dos puestos cercanos, una sola red y un solo servidor |
+| 065 | 2026-12-10 | Propuesta | Pedidos de PedidosYa con preparación en el puesto (futuro) |
+| 066 | 2026-12-10 | Aceptada | Dos zonas en la app: **Vender** (uso diario) y **Gestionar** (inventario, ingresos, salidas sin venta, traslados), según el rol |
+| 067 | 2026-12-10 | Propuesta | Certificado HTTPS de la red local: dominio propio + Let's Encrypt por DNS-01 + DNS en la laptop; mkcert solo para desarrollo |
 
 ---
 
@@ -351,3 +367,198 @@
 - **Consecuencias**: la caja dice cuánto hay de verdad en la gaveta y en el Yape; un egreso a proveedor ya no queda
   fuera. Análisis (Fase 7) podrá separar la rentabilidad del negocio de los gastos de la casa con estos datos. Ventas,
   Compras y Gastos siguen sin claves foráneas entre sí. Migración 0006. `ia.evaluar` 30/30 con el caso de gastos.
+
+---
+
+> ADR-053 a 067 nacen de la revisión de hardware, red y despliegue del 2026-12-09/10 con el owner. Las **Aceptadas**
+> las pidió o aprobó el owner; las **Propuestas** esperan aprobación antes de tocar código. Ninguna tiene código todavía.
+
+## ADR-053 · Topologías según el hardware del vendedor — Propuesta
+
+- **Fecha**: 2026-12-09.
+- **Contexto**: el público usa lo que tiene: una PC con Windows, un celular Android de gama baja o una laptop vieja.
+- **Decisión**: tres topologías. **A**: PC Windows con `MiPuestito.exe` en `127.0.0.1` (hoy). **D**: un equipo del puesto
+  hace de servidor en la red local con HTTPS y el celular es la caja (ADR-056, ADR-058). **B**: servidor en la nube, hoy
+  solo para Staging (ADR-054).
+- **Implicaciones**: el mismo código sirve las tres; cambia la configuración (`MI_PUESTITO_RED`, dirección de escucha).
+  En D el celular necesita una sesión larga (D-31).
+
+## ADR-054 · Staging en la nube con Render free y solo la demo — Propuesta
+
+- **Fecha**: 2026-12-09 (Vercel revisado el 2026-12-10).
+- **Contexto**: hace falta un Staging público para probar la PWA en celulares reales sin datos del negocio.
+- **Decisión**: un servicio web gratuito de Render con el backend y el build del frontend en el mismo origen, solo con el
+  proyecto demo (`MI_PUESTITO_SOLO_DEMO=1`) y el Asistente apagado o con límite. Se descarta **Vercel**: su plan Hobby
+  es solo para uso personal no comercial, y separar el frontend del backend tampoco resuelve el certificado del puesto
+  (ADR-067).
+- **Implicaciones**: Render free se duerme tras 15 minutos sin uso y borra el disco al dormirse: `sesion.key` debe ir en
+  una variable secreta y la base de la demo se vuelve a sembrar. Dockerfile y humo en CI (D-33 a D-35).
+
+## ADR-055 · Base de datos de una nube futura: Neon, un esquema por negocio — Propuesta
+
+- **Fecha**: 2026-12-09.
+- **Decisión**: cuando exista sincronización con la nube, PostgreSQL en Neon con un esquema por negocio, para que la
+  separación de datos sea la misma que hoy da un SQLite por proyecto.
+- **Implicaciones**: no se usa hasta la fase de sincronización (D-32).
+
+## ADR-056 · Piloto: laptop Linux cerrada como servidor del puesto, celular como caja — Aceptada (owner)
+
+- **Fecha**: 2026-12-09.
+- **Contexto**: el owner dedica a Linux una laptop (i3 de 10.ª generación, 12 GB, SSD). La vendedora solo quiere usar el
+  celular.
+- **Decisión**: la laptop queda cerrada en el puesto con el backend como servicio `systemd` (`HandleLidSwitch=ignore`),
+  disco cifrado y respaldo automático cifrado. Balanza e impresora van por USB a la laptop. El celular abre la PWA por
+  la red local.
+- **Implicaciones**: cambia la regla de escuchar solo en `127.0.0.1` de [Distribucion-Escritorio](../docs/02-arquitectura/Distribucion-Escritorio.md):
+  el modo LAN es explícito (ADR-058). Los datos sensibles viven en la laptop: cifrado y respaldo son P1 (D-51, Ley 29733).
+
+## ADR-057 · Los periféricos se manejan desde el backend — Propuesta
+
+- **Fecha**: 2026-12-09.
+- **Contexto**: Web Serial en Android recién llega con Chrome 150 y Android 17, y no en todos los equipos.
+- **Decisión**: módulo opcional `perifericos` en el backend. La balanza se lee con `pyserial` (nombre fijo `/dev/balanza`
+  por regla `udev`) y solo se acepta un peso estable de los últimos 2 s, que llega al celular por SSE. Las impresoras
+  reciben ESC/POS (tickets) o TSPL (etiquetas) directo por USB.
+- **Implicaciones**: si falta la balanza o la impresora, el peso se escribe a mano y el ticket queda en "Reimprimir".
+  El peso se sugiere y el operador lo confirma (patrón de ADR-049); el monto sigue calculado en el servidor (D-11).
+
+## ADR-058 · Modo LAN con HTTPS — Propuesta
+
+- **Fecha**: 2026-12-09.
+- **Contexto**: el service worker, la instalación de la PWA y la cámara (para leer QR) exigen un contexto seguro;
+  `http://192.168.x.x` no lo es.
+- **Decisión**: `MI_PUESTITO_RED=lan` hace que el servidor escuche en la red local, siempre con TLS. Sin certificado, no
+  arranca en modo LAN. El certificado se obtiene según ADR-067.
+- **Implicaciones**: hay que actualizar `Distribucion-Escritorio.md` (decisiones 24–26) cuando se implemente (D-40).
+
+## ADR-059 · Roles: dueño, gestor y vendedor — Aceptada (owner)
+
+- **Fecha**: 2026-12-09, renombrado el 2026-12-10 ("almacén" pasa a **gestor**, como lo llama el owner).
+- **Contexto**: el owner pidió que las pérdidas lleguen a un solo usuario y que la gestión del inventario no aparezca a
+  quien solo vende.
+- **Decisión**: el rol va en `usuarios.json` y dentro del token firmado. Cada router valida el permiso en el servidor;
+  la pantalla solo esconde lo que el servidor ya niega. Permisos por zona en ADR-066. A futuro, rol `preparador`
+  (ADR-065).
+- **Implicaciones**: cambia el formato del token (`proyecto:vence:HMAC` pasa a llevar usuario y rol): las sesiones
+  abiertas se cierran una vez. El Asistente respeta el rol: no lee cifras ni abre pantallas que el rol no ve.
+
+## ADR-060 · Puestos intercambiables, estantes con código y traslados — Aceptada (owner)
+
+- **Fecha**: 2026-12-10.
+- **Contexto**: el negocio tiene dos puestos a menos de 20 m. Hoy uno vende y el otro almacena, pero pueden cambiar o
+  hacer las dos cosas. Inventario no sabe a qué puesto pertenece cada estante ni registra traslados.
+- **Decisión**:
+  1. Tabla `ubicaciones` con dos niveles: **puesto** (interruptores `vende` y `almacena`, pueden estar los dos) y
+     **estante** (hijo de un puesto). Solo el dueño cambia los interruptores.
+  2. El QR lleva un código fijo que no depende del puesto ni de la red (`MP-UB-0007`); la etiqueta imprime un texto para
+     personas (`P2-E03 · Arroces`).
+  3. Cada movimiento de inventario y cada venta guardan su ubicación. El celular sabe su puesto porque escanea el QR del
+     puesto al empezar el día.
+  4. Un traslado son dos movimientos (`traslado_salida` en el origen y `traslado_entrada` en el destino) con el mismo
+     `origen_ref`; respeta `uq_movimiento_origen`.
+  5. Una venta nunca se bloquea por el stock del puesto: se guarda, el puesto puede quedar en negativo y se avisa al
+     gestor y al dueño con el traslado sugerido.
+  6. Reposición por listas es un módulo propio que publica eventos; Inventario los registra como traslados.
+- **Implicaciones**: migración que asigna el puesto principal a todo lo anterior; el stock total
+  (`productos.stock_actual`) no cambia. Cambiar los roles de un puesto no toca la historia.
+
+## ADR-061 · Avisos: SSE en la red local, voz en el celular, push solo con internet — Propuesta
+
+- **Fecha**: 2026-12-09.
+- **Decisión**: módulo `avisos` suscrito a `eventos.py`. Con la PWA abierta, el aviso llega por SSE en la red local con
+  vibración y voz (`speechSynthesis`, es-PE). Con la PWA cerrada, Web Push, que necesita internet. Los avisos se filtran
+  por rol y usuario en el servidor; las pérdidas solo le llegan al dueño.
+- **Implicaciones**: sin internet, un aviso con la app cerrada se ve al abrirla.
+
+## ADR-062 · Impresoras por fases — Aceptada (owner)
+
+- **Fecha**: 2026-12-10.
+- **Contexto**: el owner quiere equipos que no fallen, con presupuesto ajustado. Una impresora 2 en 1 obliga a cambiar el
+  rollo y recalibrar, un error esperable para una usuaria sin experiencia técnica.
+- **Decisión**: **Fase 1**: una Xprinter XP-365B para tickets (ESC/POS, sin cortador). Las etiquetas (TSPL) se imprimen
+  por tandas, solo el dueño, con un asistente en la app que pide el cambio de rollo y al final imprime un ticket de
+  prueba (D-55). **Fase 2**: una impresora de tickets dedicada con cortador (hoy, Epson TM-T20IV-L) y la XP-365B queda
+  solo para etiquetas. `perifericos.json` dice qué impresora hace cada cosa. La tabla `impresiones` evita duplicados.
+  El ticket dice "No es comprobante de pago" hasta confirmar la situación tributaria (D-50).
+- **Implicaciones**: pasar de fase cambia la configuración, no el código.
+
+## ADR-063 · Internet del puesto: 4G con chip en un router propio — Aceptada (owner, sujeta a la prueba D-53)
+
+- **Fecha**: 2026-12-10.
+- **Contexto**: el mercado no tiene Wi-Fi. Lo esencial funciona sin internet; internet solo suma el Asistente en la
+  nube, los respaldos fuera del puesto y PedidosYa.
+- **Decisión**: un router 4G propio (TP-Link TL-MR6400) con un chip de datos de un operador móvil (hoy Entel). La laptop
+  va por cable con IP reservada. La fibra (WIN) se evalúa cuando llegue PedidosYa: fibra como principal y el 4G como
+  respaldo automático en el mismo router (D-61).
+- **Implicaciones**: el router es del negocio, así que cambiar de proveedor no cambia la red del puesto. Hay que cuidar
+  el consumo de datos (D-54).
+
+## ADR-064 · Dos puestos, una sola red y un solo servidor — Aceptada (owner)
+
+- **Fecha**: 2026-12-10.
+- **Decisión**: los dos puestos (a 20 m o menos) comparten la red del router y la laptop. Si la prueba D-53 muestra que el
+  Wi-Fi no llega, se suma un punto de acceso en malla (por ejemplo, TP-Link Deco) o un cable UTP.
+- **Implicaciones**: si cae internet, los dos puestos siguen trabajando. Si cae la red entre puestos, el segundo puesto
+  espera. Puestos en otros mercados son la fase de sincronización en la nube (ADR-055).
+
+## ADR-065 · PedidosYa con preparación en el puesto — Propuesta (futura)
+
+- **Fecha**: 2026-12-10.
+- **Contexto**: el owner quiere publicar el inventario en PedidosYa; una persona prepara el pedido y un repartidor lo
+  recoge.
+- **Decisión**: módulo propio `pedidos_externos`, independiente de Ventas: al entregar publica un evento y Ventas
+  registra la venta con `canal = pedidosya`. Se publica el stock de los puestos que venden menos un colchón y se reserva
+  al recibir el pedido. Preparación con lista por estante, QR y balanza para lo que va a granel. Rol `preparador`. Los
+  webhooks llegan a un buzón en la nube que la laptop revisa.
+- **Implicaciones**: exige internet confiable (D-61), RUC y probablemente comprobantes electrónicos (D-50), acceso de
+  socio a la API o un conector de pago. Falta saber cómo PedidosYa vende por peso (D-60).
+
+## ADR-066 · Dos zonas: Vender y Gestionar — Aceptada (owner)
+
+- **Fecha**: 2026-12-10.
+- **Contexto**: el owner pidió que los traslados y todo lo de inventario estén en un apartado distinto del que la
+  vendedora usa a diario, y que aparezca según el rol. También pidió la lógica de ingresos por proveedor y salidas sin
+  venta.
+- **Decisión**:
+  1. **Zona Vender** (vendedor y dueño): Ventas, Fiados, Caja del día y Gastos (salen de la gaveta). Ve el stock del
+     producto al vender, sin poder cambiarlo.
+  2. **Zona Gestionar** (gestor y dueño), agrupada en una sola entrada del menú:
+     - **Productos**: alta, precio, mínimo, vencimiento (lo que hoy es Inventario).
+     - **Ingresos**: recibir compras de un proveedor ([Modulo-Compras](../docs/03-modulos/Modulo-Compras.md)) eligiendo
+       el puesto o estante que recibe, e ingresos sin compra con causa: `bonificacion`, `devolucion_cliente`,
+       `stock_inicial`.
+     - **Salidas sin venta**: la merma de hoy pasa a llevar causa: `vencido`, `danado`, `regalado`, `consumo_casa`,
+       `perdida`. Una pérdida avisa solo al dueño.
+     - **Traslados** y **Conteos** por puesto o estante (ADR-060).
+     - **Puestos y estantes**: alta, interruptores y etiquetas QR.
+     - **Reposición** y **Compras** (pedidos a proveedores y "Ya le pagué").
+  3. **Solo el dueño**: ¿Cómo me va? (Análisis), usuarios y roles, interruptores de los puestos, datos del negocio.
+  4. La agrupación es de **navegación y permisos**: los módulos del backend siguen independientes (Compras avisa a
+     Inventario por evento, como hoy). En el frontend, una zona `gestionar` muestra las pantallas de esos módulos según
+     el rol.
+- **Implicaciones**: `motivo` de `movimientos_inventario` suma `ingreso` y `traslado`, y la tabla suma `ubicacion_id` y
+  `causa` (migración). El menú cambia para quien hoy ve todo: el dueño ve las dos zonas; la vendedora solo Vender. El
+  Asistente ofrece pantallas según el rol (lista blanca de ADR-047 por rol).
+
+## ADR-067 · Certificado HTTPS de la red local — Propuesta
+
+- **Fecha**: 2026-12-10.
+- **Contexto**: el modo LAN necesita HTTPS (ADR-058). Se revisaron tres caminos:
+  - **CA propia (mkcert)** instalada en cada celular: no necesita internet, pero hay que instalarla en cada equipo, Android
+    muestra un aviso de "red supervisada", y si se roba la llave de esa CA se puede suplantar cualquier sitio en esos
+    celulares. Falta probar que Chrome Android registre el service worker con una CA del usuario.
+  - **Alojar la PWA en la nube (Vercel, Cloudflare Pages)**: no resuelve nada. Una página pública que llama a la laptop
+    necesita igual un certificado válido en la laptop (contenido mixto), dispara el permiso de Acceso a la Red Local de
+    Chrome 142+, y la app dependería de la nube para instalarse. Además, Vercel Hobby no admite uso comercial.
+  - **Dominio propio + Let's Encrypt por DNS-01**: certificado de confianza pública sin instalar nada en los celulares.
+- **Decisión**:
+  1. Un subdominio del negocio (por ejemplo, `puesto.<dominio>`) con certificado de Let's Encrypt emitido en la laptop
+     por DNS-01 (ACME con la API del DNS). La llave privada nunca sale de la laptop.
+  2. La laptop corre un DNS local (`dnsmasq`) que resuelve ese nombre a su IP; el router entrega la laptop como DNS por
+     DHCP. Así funciona sin internet. El registro público apunta a la misma IP privada como respaldo.
+  3. Renovación automática a dos tercios de la vida del certificado (Let's Encrypt baja de 90 a 64 días el 2027-02-10 y a
+     45 días el 2028-02-16). Aviso al dueño si faltan 10 días y no renovó.
+  4. mkcert queda para desarrollo y Staging local, y como respaldo de emergencia documentado.
+- **Implicaciones**: el puesto necesita internet al menos para renovar (ADR-063). El token de la API del DNS es un
+  secreto fuera del repo, limitado a esa zona (D-37). El celular debe tener "DNS privado" en automático. Costo: el
+  dominio (≈ USD 10 al año). Los QR no llevan el nombre ni la IP, así que no se reimprimen (ADR-060).

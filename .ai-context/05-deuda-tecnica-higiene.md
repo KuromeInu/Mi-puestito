@@ -1,6 +1,6 @@
 # 05 · Deuda técnica e higiene del repositorio
 
-> Última revisión: 2026-11-01 · rama `chore/auditoria-arquitectura-higiene`.
+> Última revisión: 2026-12-10 (pendientes D-31 a D-66 del piloto en el puesto) · antes: 2026-11-01.
 > Prioridad: **P1** antes de usar el negocio real · **P2** antes de la nube · **P3** mejora continua.
 
 ## 1. Pendientes
@@ -15,6 +15,51 @@
 | D-30 | P3 | El código de barras se lee con un lector o se escribe | Sin lector, hay que tipear el código | Escanear con la cámara (`BarcodeDetector`, Chrome en Android) en el buscador y al crear el producto | D-22 |
 | D-23 | P2 | La copia de respaldo va sin cifrar | Quien tenga el archivo ve clientes, fiados y ventas | Cifrar con una contraseña que elija el vendedor. **Decidido (owner, 2026-11-17):** si la olvida, se le envía un enlace a su Gmail mediante una conexión con Google Cloud. Falta que el owner cree el proyecto de Google Cloud (credenciales OAuth / API de Gmail) | ADR-044 |
 | D-26 | P3 | La conversación con el Asistente se borra al recargar o al actualizar la app | Se pierde el hilo si la app se recarga a mitad de una tarea | **Decidido (owner, 2026-11-17):** la conversación se guarda y, como en los asistentes grandes, hay una memoria que se alimenta de los datos del usuario, con un límite que obliga a repensar qué conservar para mejorar con el tiempo. En desarrollo: hecho el modelo `memorias_asistente` (migración 0008) y las reglas de `ia/memoria.py`; falta conectarlo al Asistente, la persistencia en el dispositivo, el panel "Lo que el Asistente recuerda" y el ADR-052 | ADR-046 |
+| D-48 | P1 | La laptop cerrada se suspende y la app no arranca sola | El puesto se queda sin servidor | `HandleLidSwitch=ignore`, servicio `systemd`, revisar la temperatura con la tapa cerrada | ADR-056 |
+| D-51 | P1 | Los datos sensibles viven solo en la laptop del puesto | Un robo los expone y los pierde (Ley 29733) | Disco cifrado con TPM + respaldo automático cifrado (USB o nube), junto con D-23 | ADR-056 |
+| D-40 | P1 | No hay modo LAN | El celular no puede ser la caja | `MI_PUESTITO_RED=lan`, TLS obligatorio, nombre del puesto en vez de IP | ADR-058, ADR-067 |
+| D-65 | P1 | No hay certificado para la red local | Sin HTTPS no hay service worker, instalación ni cámara | Subdominio + Let's Encrypt DNS-01 + `dnsmasq` en la laptop; renovación y aviso al dueño; probar Chrome Android con mkcert solo como respaldo | ADR-067 |
+| D-31 | P1 | La sesión vive en `sessionStorage`: cada vez que se abre, pide el PIN | La vendedora deja de usar la app | Sesión larga en el celular de confianza, desbloqueo con PIN, revalidación en la red local | ADR-053 |
+| D-43 | P1 | No hay roles | La vendedora vería pérdidas, análisis y gestión | Usuario y rol (`dueno`, `gestor`, `vendedor`) en el token; permiso por router | ADR-059 |
+| D-62 | P1 | Todo el menú se ve igual para todos | Confusión de la vendedora; acciones de gestión por error | Zonas **Vender** y **Gestionar**; el menú y la lista blanca del Asistente según el rol | ADR-066 |
+| D-56 | P1 | Inventario no sabe a qué puesto pertenece cada estante, y los puestos tienen roles fijos | Stock por puesto imposible | `ubicaciones` (puesto/estante, `vende`, `almacena`, códigos `MP-UB-` y `P1-E01`), migración al puesto principal | ADR-060 |
+| D-57 | P1 | No hay traslados entre puestos | El stock de cada puesto no cuadra | Pantalla Trasladar: escanear origen, producto, cantidad y destino; dos movimientos | ADR-060, ADR-066 |
+| D-63 | P1 | Los ingresos solo vienen de Compras y sin destino | No se sabe en qué puesto entró la mercadería; bonificaciones y devoluciones quedan fuera | Recepción con puesto o estante destino; ingresos sin compra con causa (`bonificacion`, `devolucion_cliente`, `stock_inicial`) | ADR-066 |
+| D-64 | P2 | La merma no dice por qué salió el producto | No se distingue vencido de robo ni del consumo de la casa | Columna `causa` (`vencido`, `danado`, `regalado`, `consumo_casa`, `perdida`); la pérdida avisa solo al dueño | ADR-066, ADR-061 |
+| D-58 | P2 | Una venta puede dejar el puesto sin stock | Stock por puesto negativo sin que nadie lo sepa | Guardar igual, avisar al gestor y al dueño, y sugerir el traslado ya llenado | ADR-060 |
+| D-39 | P1 | No hay módulo de periféricos | Sin peso sugerido ni ticket | Balanza (`pyserial`, peso estable por SSE) e impresora (ESC/POS y TSPL) | ADR-057 |
+| D-47 | P1 | No hay ticket | La venta no se puede entregar con comprobante interno | Plantilla de ticket, tabla `impresiones`, "Reimprimir" | ADR-062 |
+| D-55 | P2 | En la fase 1 una sola impresora hace tickets y etiquetas | Olvidar volver al rollo de tickets | Asistente "Imprimir etiquetas por tanda", solo para el dueño, con ticket de prueba al final | ADR-062 |
+| D-53 | P1 | No se midió la señal 4G ni el alcance del Wi-Fi entre puestos | Comprar equipo que no sirve | Test de velocidad en cada puesto y prueba del Wi-Fi del router en el segundo puesto | ADR-063, ADR-064 |
+| D-41 | P2 | La IA local no está medida en la laptop | No se sabe si sirve sin internet | `llama-bench` + `ia.evaluar` con Ollama en la i3 | D-15 |
+| D-44 | P2 | No hay etiquetas de estante | Sin QR no hay traslados rápidos | Generar y reimprimir etiquetas QR por ubicación | ADR-060 |
+| D-45 | P2 | No hay reposición por listas | El puesto que vende no sabe qué llega | Módulo `reposicion` que publica eventos; Inventario registra traslados | ADR-060 |
+| D-46 | P2 | No hay avisos | Pedidos de reposición y pérdidas pasan sin verse | Módulo `avisos`, SSE, voz y vibración | ADR-061 |
+| D-66 | P3 | La vendedora no puede reportar un producto dañado | Se entera el dueño tarde | Botón "Avisar al dueño" en Vender: crea un aviso, no mueve stock | ADR-066 |
+| D-37 | P2 | En Linux no hay DPAPI | La llave de IA y el token del DNS quedarían en claro | `libsecret` o archivo `0600` | ADR-056, ADR-067 |
+| D-50 | P2 | Situación tributaria del ticket | Entregar algo que parezca boleta | Confirmar con un contador (Nuevo RUS y boletas); hasta entonces "No es comprobante de pago" | ADR-062 |
+| D-54 | P2 | Los celulares pueden gastar los datos del plan 4G | Plan agotado a mitad de mes | Red de invitados sin acceso a la laptop o clave solo del negocio | ADR-063 |
+| D-52 | P3 | Las etiquetas térmicas directas se borran en ~5 meses con sol, grasa o calor | QR ilegibles | "Reimprimir etiquetas de estante" y aviso al dueño cada 4 meses | D-44 |
+| D-33 | P2 | En la nube se crearía la cuenta del negocio real | Datos reales en Staging | `MI_PUESTITO_SOLO_DEMO=1` | ADR-054 |
+| D-34 | P2 | No hay Dockerfile | No se puede desplegar Staging | Dockerfile + humo en CI | ADR-054 |
+| D-35 | P2 | La demo pública usaría la llave de IA del owner | Consumo y costo por terceros | Asistente apagado o con límite en Staging | ADR-054 |
+| D-38 | P3 | La búsqueda por código es exacta | Etiquetas de peso variable no se reconocen | Decodificar el prefijo 2 si se llegan a usar | ADR-057 |
+| D-36 | P3 | Mac y Linux no están en el CI del ejecutable | Linux es ahora el servidor del piloto | Añadirlos | ADR-053 |
+| D-49 | P3 | PedidosYa (paraguas) | — | Se divide en D-59 a D-61 | ADR-065 |
+| D-59 | P3 | No hay catálogo en línea | — | Marca `publicar_online`, precio en línea opcional, stock publicado con colchón y reservas | ADR-065 |
+| D-60 | P3 | No hay preparación de pedidos | — | Módulo `pedidos_externos`, rol `preparador`, lista por estante, pesaje, faltantes; investigar cómo PedidosYa vende por peso | ADR-065 |
+| D-61 | P3 | El 4G puede no bastar con pedidos en línea | Pedidos perdidos | Fibra como principal y el router 4G como respaldo automático; probar desconectando el cable | ADR-063, ADR-065 |
+| D-32 | P3 | Multi-negocio en la nube | — | Neon, un esquema por negocio | ADR-055 |
+
+**Orden sugerido para el piloto en el puesto (2026-12-10, Staging primero con el proyecto demo):**
+0. Prueba de campo sin costo: D-53.
+1. Preparar la laptop: D-48, D-51, D-41.
+2. Conectar el celular: D-65, D-40, D-31. Prueba: una venta sin internet desde el celular.
+3. Roles y zonas: D-43 y D-62, antes de que el negocio real use el sistema.
+4. Puestos, ingresos, salidas y traslados: D-56, D-63, D-64, D-57, D-58.
+5. Balanza e impresora: D-39, D-47, D-55, cuando estén los equipos y su manual.
+6. Etiquetas, reposición y avisos: D-44, D-45, D-46.
+7. Después: Staging en la nube (D-33 a D-35) y PedidosYa (D-59 a D-61).
 
 ## 2. Hechos
 

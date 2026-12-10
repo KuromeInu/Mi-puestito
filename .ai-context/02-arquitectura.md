@@ -1,6 +1,6 @@
 # 02 · Arquitectura
 
-> Entornos, dependencias, capa de IA y seguridad. Última revisión: 2026-10-08.
+> Entornos, dependencias, capa de IA y seguridad. Última revisión: 2026-12-10 (sección 5: piloto en el puesto).
 > Stack oficial en `AGENTS.md` y `docs/02-arquitectura/Stack-Tecnologico.md`.
 
 ## 1. Entornos: Staging y Producción
@@ -137,3 +137,39 @@ flowchart LR
 | Llave de IA | Variable de entorno, o guardada desde la pantalla con DPAPI (cuenta de Windows, solo desde el mismo equipo, ADR-043). Ningún endpoint la devuelve | `scripts/staging-con-ia.ps1`, `backend/ia/llave_local.py` |
 | Copias de datos | Identifican su negocio; lo recibido se revisa antes de tocar nada y lo anterior se conserva (ADR-044) | `backend/modules/respaldo/servicio.py` |
 | Repo público | `.gitignore` + `backend/tests/test_higiene_repo.py` + gitleaks sobre todo el historial en CI; permisos de Claude Code niegan leer `.env`, bases y registros | `.gitignore`, `.claude/settings.json` |
+
+## 5. Piloto en el puesto: red local, certificado y zonas **[Propuesto/Aceptado, sin código]**
+
+Revisión del 2026-12-09/10 (ADR-053 a 067). La topología **D**: una laptop Linux cerrada es el servidor y los celulares
+son la caja y la gestión.
+
+```mermaid
+flowchart LR
+  ENT(("Torre 4G")) -. "opcional: IA en la nube, respaldo, PedidosYa" .-> RT
+  subgraph P1["Puesto 1"]
+    RT["Router 4G propio · DHCP entrega la laptop como DNS"] -- "cable" --> LAP
+    subgraph LAP["Laptop Linux cerrada (systemd)"]
+      DNS["dnsmasq: puesto.dominio → IP local"]
+      API["FastAPI · MI_PUESTITO_RED=lan · TLS Let's Encrypt"]
+      PER["perifericos: balanza RS-232, impresora ESC/POS/TSPL"]
+      SQL[("SQLite por proyecto · disco cifrado")]
+      API --> PER & SQL
+    end
+    CEL1["Celular vendedor · zona Vender"] -. "Wi-Fi + HTTPS" .-> API
+  end
+  subgraph P2["Puesto 2 (≤ 20 m)"]
+    CEL2["Celular gestor · zona Gestionar"] -. "Wi-Fi + HTTPS" .-> API
+  end
+```
+
+| Tema | Decisión | ADR |
+|---|---|---|
+| Servidor | Laptop cerrada, `systemd`, disco cifrado, respaldo automático cifrado | 056 |
+| Red | Router 4G propio; los dos puestos en la misma red | 063, 064 |
+| HTTPS | Subdominio + Let's Encrypt por DNS-01 + `dnsmasq` en la laptop; mkcert solo en desarrollo | 058, 067 |
+| Nube para Staging | Render free con la demo; Vercel descartado (Hobby no admite uso comercial y no resuelve el certificado) | 054 |
+| Periféricos | En el backend, no en el navegador | 057 |
+| Roles y zonas | `dueno`, `gestor`, `vendedor`; zonas Vender y Gestionar; permisos en el servidor | 059, 066 |
+
+Seguridad que cambia cuando se implemente (tabla de la sección 4): la capa **Red** pasa de "solo `127.0.0.1`" a "LAN
+explícita y siempre con TLS"; la capa **Sesión** suma usuario y rol al token.

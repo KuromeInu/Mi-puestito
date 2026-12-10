@@ -28,6 +28,11 @@ Al llegar la orden, se abre el checklist:
 
 `Borrador → Pendiente → En camino → Recibida (checklist) → Cerrada`
 
+## Destino de lo recibido (decidido 2026-12-10, sin código)
+
+Al recibir, el gestor o el dueño eligen en qué puesto o estante entra la mercadería ([[Modulo-Inventario]]). La
+recepción vive en la zona **Gestionar**, junto a los demás ingresos y salidas.
+
 ## Independencia
 
 Funciona **sin** [[Modulo-Inventario]]. Cuando el inventario se active, las compras alimentarán el costo de los productos automáticamente.

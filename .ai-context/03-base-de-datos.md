@@ -1,6 +1,6 @@
 # 03 · Base de datos
 
-> Modelo entidad-relación y diccionario de datos. Última revisión: 2026-11-01.
+> Modelo entidad-relación y diccionario de datos. Última revisión: 2026-12-10 (esquema propuesto al final).
 > Fuente de verdad del esquema: `backend/modules/*/models.py`; historial en `backend/migraciones/versions/` (0001–0007).
 > Un archivo SQLite **por proyecto** (`mi_puestito_demo.db`, `mi_puestito_<real>.db`), mismo esquema en cada uno.
 > `backend/tests/test_migraciones.py` falla si un modelo cambia sin su migración.
@@ -243,3 +243,68 @@ proyecto; hacia el proveedor de IA viajará seudonimizado (ADR-034). Límite de 
 | `creado_en` | fecha y hora UTC | |
 
 Todavía no la usa ninguna ruta: falta conectarla al Asistente (ver D-26 en 05).
+
+## Propuesto: puestos, estantes, gestión de inventario y pedidos externos (ADR-060, 062, 065, 066)
+
+Aceptado el diseño de puestos y zonas (2026-12-10); **sin migración todavía**. Pedidos externos es futuro.
+
+```mermaid
+erDiagram
+  UBICACIONES ||--o{ UBICACIONES : "un puesto contiene estantes"
+  UBICACIONES ||--o{ MOVIMIENTOS_INVENTARIO : "dónde se mueve"
+  UBICACIONES ||--o{ VENTAS : "puesto de la venta"
+  PRODUCTOS ||--o{ MOVIMIENTOS_INVENTARIO : "libro mayor"
+  PEDIDOS_EXTERNOS ||--o{ ITEMS_PEDIDO_EXTERNO : "cascade delete"
+  PRODUCTOS ||--o{ ITEMS_PEDIDO_EXTERNO : "qué se pidió"
+  UBICACIONES {
+    int id PK
+    string uuid UK
+    string codigo UK "MP-UB-0007, va en el QR, nunca cambia"
+    string corto "P2-E03, va impreso"
+    string nombre
+    string nivel "puesto o estante"
+    int padre_id FK "estante: su puesto"
+    bool vende "solo puestos"
+    bool almacena "solo puestos"
+    bool activa
+  }
+  MOVIMIENTOS_INVENTARIO {
+    int ubicacion_id FK "NUEVO"
+    string motivo "+ ingreso, traslado"
+    string causa "NUEVO, nullable"
+  }
+  VENTAS {
+    int ubicacion_id FK "NUEVO: puesto"
+    string canal "NUEVO: puesto o pedidosya"
+  }
+  PEDIDOS_EXTERNOS {
+    int id PK
+    string uuid UK
+    string plataforma
+    string ref_externa UK
+    string estado "recibido, preparando, listo, entregado, cancelado"
+    int venta_id "sin FK: lo une un evento"
+  }
+  ITEMS_PEDIDO_EXTERNO {
+    int id PK
+    int pedido_id FK
+    int producto_id FK
+    decimal pedido "milésimas"
+    decimal preparado "nullable"
+    string estado "pendiente, listo, faltante, reemplazado"
+  }
+```
+
+| Campo | Regla |
+|---|---|
+| `ubicaciones.codigo` | Lo que lleva el QR. Sin IP ni puesto: la etiqueta sigue valiendo si cambia la red o el estante pasa a otro puesto |
+| `ubicaciones.vende`, `almacena` | Solo en `nivel = puesto`; pueden ser los dos `true`; al menos un puesto vende. Solo el dueño los cambia |
+| `movimientos_inventario.ubicacion_id` | La migración pone el puesto principal a todo lo anterior. `productos.stock_actual` sigue siendo el total |
+| `movimientos_inventario.causa` | `ingreso`: `bonificacion`, `devolucion_cliente`, `stock_inicial`. `merma`: `vencido`, `danado`, `regalado`, `consumo_casa`, `perdida` |
+| traslado | Dos movimientos (`traslado_salida` −, `traslado_entrada` +) con el mismo `origen_ref`; respeta `uq_movimiento_origen` |
+| `ventas.ubicacion_id` | El puesto que el celular escaneó al empezar el día |
+| `pedidos_externos.ref_externa` | Único: un webhook repetido no duplica el pedido |
+| `pedidos_externos.venta_id` | Sin clave foránea: Ventas y pedidos externos siguen independientes y se unen por evento |
+
+Fuera de la base: `usuarios.json` suma `rol`; `perifericos.json` (puertos y protocolos de balanza e impresoras, modo de
+la XP-365B en la fase 1); certificado TLS y token de la API del DNS en la carpeta de datos (ignorados por git).

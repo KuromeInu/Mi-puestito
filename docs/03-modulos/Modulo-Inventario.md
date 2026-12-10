@@ -21,6 +21,33 @@
 - **Por peso:** se registra el precio por kg una vez; en [[Modulo-Ventas]] solo se digita el peso.
 - **Cambio de precio:** se edita y se confirma como "precio nuevo" → todas las ventas futuras lo usan. Historial de precios guardado.
 
+## Puestos, estantes y traslados (decidido 2026-12-10, sin código)
+
+- El negocio puede tener varios **puestos**. Cada uno tiene dos interruptores: **vende** y **almacena** (pueden estar los
+  dos). Solo el dueño los cambia, y cambiarlos no altera la historia.
+- Cada **estante** pertenece a un puesto y lleva una etiqueta con QR (código fijo) y un texto como `P2-E03 · Arroces`.
+- Cada movimiento de stock dice en qué puesto o estante ocurrió. El stock total del producto sigue igual; el de un
+  puesto es la suma de sus movimientos.
+- **Traslado:** sale de un puesto o estante y entra en otro (dos movimientos).
+- Una venta nunca se bloquea: si el puesto no tenía stock suficiente, queda en negativo y se avisa al gestor y al
+  dueño con el traslado ya sugerido.
+
+## Zona Gestionar (decidido 2026-12-10, sin código)
+
+Todo lo que cambia el stock sin vender va en una zona aparte de la que usa la vendedora, visible solo para los roles
+**gestor** y **dueño** (decisiones 59 y 66 de [[Decisiones-Tecnicas]]):
+
+| Apartado | Qué hace |
+|---|---|
+| Productos | Alta, precio, mínimo, vencimiento |
+| Ingresos | Recibir compras de un proveedor ([[Modulo-Compras]]) eligiendo dónde entra; ingresos sin compra: bonificación, devolución de un cliente, stock inicial |
+| Salidas sin venta | Merma con causa: vencido, dañado, regalado, consumo de la casa, pérdida (la pérdida avisa solo al dueño) |
+| Traslados y conteos | Por puesto o estante, escaneando el QR |
+| Puestos y estantes | Alta, interruptores (solo dueño) y etiquetas |
+
+La vendedora ve el stock al vender, pero no lo cambia; puede usar "Avisar al dueño" si algo se dañó. Ver
+[[Despliegue-En-El-Puesto]].
+
 ## Relación con proveedores
 
 - Un producto ↔ uno o más proveedores.

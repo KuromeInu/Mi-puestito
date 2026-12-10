@@ -9,7 +9,7 @@ Reglas no negociables: offline-first; nunca acoplar a un proveedor de IA (todo p
 - [Lógica del sistema](01-logica-sistema.md): ciclo de venta, cobro offline idempotente, inventario como libro mayor, recepción de compras, flujo del Asistente
 - [Arquitectura](02-arquitectura.md): Staging vs Producción, dependencias de módulos, capa de IA, seguridad por capas
 - [Base de datos](03-base-de-datos.md): diagrama ER y diccionario de datos (implementado y propuesto)
-- [Decisiones (ADR)](04-decisiones.md): ADR-028 a ADR-051, con estado Aceptada/Propuesta
+- [Decisiones (ADR)](04-decisiones.md): ADR-028 a ADR-067, con estado Aceptada/Propuesta (053–067: piloto en el puesto, roles, puestos y gestión de inventario)
 - [Deuda técnica e higiene](05-deuda-tecnica-higiene.md): deuda priorizada y estado de `.gitignore`
 - [API y MCP](06-api-mcp.md): endpoints REST por módulo, autenticación por proyecto, idempotencia y estado de MCP
 

@@ -18,6 +18,7 @@
 | [[#Fase 5 — Offline real y sincronización]] | Que funcione sin internet | Hecha | 5/5 |
 | [[#Fase 6 — AI Companion]] | El asistente que guía | En curso | 2/6 |
 | [[#Fase 7 — Módulos de Fase 2 del producto]] | Inventario, Análisis, Gastos | En curso | 0/3 |
+| [[#Fase 8 — Piloto en el puesto]] | Laptop servidor, celulares, roles, puestos y gestión | Planificada | 0/7 |
 
 **Regla de orden:** la Fase 1 va antes que cualquier módulo nuevo. Sus tareas
 son baratas hoy y caras después: tocar el esquema cuando ya hay ventas reales
@@ -209,6 +210,21 @@ Meta: el asistente integrado. Ver [[AI-Companion]] y [[Orquestacion-IA]].
   ya elige productos; faltan vencimientos y costo)*
 - [x] [[Modulo-Analisis]] — rentabilidad y reportes *(2026-11-17: semana, mes, libre, ganancia por producto)*
 - [x] [[Modulo-Gastos]] — gastos del puesto y del hogar *(2026-11-17, ADR-051)*
+
+---
+
+## Fase 8 — Piloto en el puesto
+
+Decidida el 2026-12-10 con el owner (ADR-053 a 067 en `.ai-context/04-decisiones.md`). Ver
+[[Despliegue-En-El-Puesto]]. Todo se prueba primero en Staging con el proyecto demo.
+
+- [ ] Prueba de campo: señal 4G y Wi-Fi entre puestos (D-53)
+- [ ] Laptop: servicio, tapa cerrada, disco cifrado, respaldo automático (D-48, D-51)
+- [ ] Celular: certificado, modo LAN y sesión larga (D-65, D-40, D-31)
+- [ ] Roles y zonas Vender / Gestionar (D-43, D-62)
+- [ ] Puestos, estantes, ingresos, salidas sin venta y traslados (D-56, D-63, D-64, D-57, D-58) en [[Modulo-Inventario]]
+- [ ] Balanza e impresora (D-39, D-47, D-55)
+- [ ] Etiquetas QR, reposición y avisos (D-44, D-45, D-46)
 
 ---
 

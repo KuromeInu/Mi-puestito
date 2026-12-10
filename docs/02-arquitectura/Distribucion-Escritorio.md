@@ -73,4 +73,7 @@ descargable (o adjunto a la Release al publicar una etiqueta `v*`).
 - **Tablet:** se sigue usando la PWA instalable, que es el destino principal
   del [[Publico-Objetivo]].
 
-Decisiones registradas en [[Decisiones-Tecnicas]] (entradas 24–26).
+- **Puesto con laptop y celulares:** modo LAN con HTTPS, decidido y sin código; ver
+  [[Despliegue-En-El-Puesto]]. El modo de una sola PC (`127.0.0.1`) no cambia.
+
+Decisiones registradas en [[Decisiones-Tecnicas]] (entradas 24–26 y 56).

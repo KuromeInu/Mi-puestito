@@ -12,6 +12,10 @@ Registra ventas al contado, cuentas corrientes del día, fiado y ventas rápidas
 | **Fiado** | Cliente registrado que paga después. Acumula deuda. Límite de crédito **opcional** por cliente (libre por defecto). |
 | **Venta rápida** | Solo monto, sin detalle. Se formaliza después, cuando hay pausa. |
 
+> **Decidido (2026-12-10, sin código):** cada venta guarda el puesto desde donde se vendió (el celular escanea el QR
+> del puesto al empezar el día). Si al puesto no le alcanza el stock, la venta se guarda igual y se avisa para
+> trasladar mercadería ([[Modulo-Inventario]]). Ventas, Fiados, Caja y Gastos forman la zona **Vender**.
+
 ## Panel de órdenes activas
 
 - Todas las órdenes abiertas visibles como cards/pestañas: Orden 1, Orden 2, Orden 3...
