@@ -16,26 +16,26 @@ la vista; en la angosta entra desde la izquierda con el botón **Menú** de la b
 Las opciones van en grupos con título. Los roles son escalonados: el gestor puede todo lo del vendedor, y el dueño
 todo lo del gestor.
 
-| Zona | Pantallas | Quién la ve |
-|---|---|---|
-| **Vender** | Caja de hoy, Ventas, Fiados, Gastos, Avisos | todos |
+| Zona          | Pantallas                                                                      | Quién la ve    |
+| ------------- | ------------------------------------------------------------------------------ | -------------- |
+| **Vender**    | Caja de hoy, Ventas, Fiados, Gastos, Avisos                                    | todos          |
 | **Gestionar** | Productos, Compras, Ingresos, Salidas sin venta, Traslados, Puestos y estantes | gestor y dueño |
-| **Del dueño** | Análisis, Usuarios | dueño |
-| Asistente | Asistente | todos |
+| **Del dueño** | Análisis, Usuarios                                                             | dueño          |
+| Asistente     | Asistente                                                                      | todos          |
 
 Esconder la opción no es la seguridad: el servidor revisa el rol en cada acción (403). Si alguien abre una pantalla que
 no le toca escribiendo la dirección, la app lo lleva a la Caja de hoy. Junto a Avisos aparece «N sin leer».
 
 ## Qué acciones permite
 
-| Acción                | Control                                                        |
-| --------------------- | -------------------------------------------------------------- |
-| Ir a una pantalla     | Una opción grande por pantalla: ícono, nombre y para qué sirve |
-| Saber dónde estoy     | La opción actual va en color fuerte y dice "Aquí estás"        |
+| Acción                | Control                                                              |
+| --------------------- | -------------------------------------------------------------------- |
+| Ir a una pantalla     | Una opción grande por pantalla: ícono, nombre y para qué sirve       |
+| Saber dónde estoy     | La opción actual va en color fuerte y dice "Aquí estás"              |
 | Copia de los datos    | **Guardar una copia de mis datos** / **Recuperar una copia** (dueño) |
-| Reiniciar la práctica | Solo en demo, con confirmación en dos pasos                    |
-| Salir                 | **Salir de este negocio**                                      |
-| Cerrar (teléfono)     | **Cerrar menú**, tocar fuera, Escape o elegir una pantalla     |
+| Reiniciar la práctica | Solo en demo, con confirmación en dos pasos                          |
+| Salir                 | **Salir de este negocio**                                            |
+| Cerrar (teléfono)     | **Cerrar menú**, tocar fuera, Escape o elegir una pantalla           |
 
 ## Cómo interactúa la IA
 
