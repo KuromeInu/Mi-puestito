@@ -37,14 +37,14 @@
 | 056 | 2026-12-09 | Aceptada | Piloto: laptop Linux cerrada como servidor del puesto y celular como caja |
 | 057 | 2026-12-09 | Propuesta | Balanza e impresoras se manejan desde el backend, no desde el navegador |
 | 058 | 2026-12-09 | Propuesta | Modo LAN explícito y siempre con HTTPS (certificado según ADR-067) |
-| 059 | 2026-12-10 | Aceptada | Roles dueño, gestor y vendedor en el token, validados en el servidor |
-| 060 | 2026-12-10 | Aceptada | Puestos intercambiables (vende / almacena), estantes con código QR y traslados |
+| 059 | 2026-12-10 | Aceptada | Roles dueño, gestor y vendedor (escalonados) en el token, validados en el servidor. Implementada |
+| 060 | 2026-12-10 | Aceptada | Puestos intercambiables (vende / almacena), estantes con código QR y traslados. Implementada |
 | 061 | 2026-12-09 | Propuesta | Avisos: SSE en la red local, voz en el celular, push solo con internet |
 | 062 | 2026-12-10 | Aceptada | Impresoras por fases: una XP-365B para tickets y etiquetas, luego una impresora de tickets dedicada |
 | 063 | 2026-12-10 | Aceptada | Internet del puesto por 4G con chip en un router propio; opcional gracias a offline-first |
 | 064 | 2026-12-10 | Aceptada | Dos puestos cercanos, una sola red y un solo servidor |
 | 065 | 2026-12-10 | Propuesta | Pedidos de PedidosYa con preparación en el puesto (futuro) |
-| 066 | 2026-12-10 | Aceptada | Dos zonas en la app: **Vender** (uso diario) y **Gestionar** (inventario, ingresos, salidas sin venta, traslados), según el rol |
+| 066 | 2026-12-10 | Aceptada | Dos zonas en la app: **Vender** (uso diario) y **Gestionar** (inventario, ingresos, salidas sin venta, traslados), según el rol. Implementada |
 | 067 | 2026-12-10 | Propuesta | Certificado HTTPS de la red local: dominio propio + Let's Encrypt por DNS-01 + DNS en la laptop; mkcert solo para desarrollo |
 
 ---
@@ -441,6 +441,21 @@
   (ADR-065).
 - **Implicaciones**: cambia el formato del token (`proyecto:vence:HMAC` pasa a llevar usuario y rol): las sesiones
   abiertas se cierran una vez. El Asistente respeta el rol: no lee cifras ni abre pantallas que el rol no ve.
+- **Implementado** (2026-12-10, migración 0009):
+  - Token `proyecto:usuario:rol:vence:firma`. El rol se vuelve a leer de `usuarios.json` al verificar, así que un
+    cambio de rol vale desde la siguiente acción. Un token con el formato anterior recibe 401 «la sesión cambió de
+    formato».
+  - Los roles son **escalonados**: vendedor < gestor < dueño. El gestor también puede vender y el dueño puede todo.
+    Dependencias `exigir_rol`, `solo_gestor`, `solo_dueno` en `seguridad.py`.
+  - Las cuentas sin `rol` son dueño, así los negocios que ya existen no pierden nada.
+  - En la demo hay cuentas de práctica `demo-gestor` y `demo-vende`. En la demo las cuentas **no se pueden cambiar**
+    (403): el PIN 0000 es público y, si no, cualquiera podría crear cuentas que salen en la pantalla de ingreso de todos
+    o cambiarle el PIN a `demo`. Un negocio tiene como máximo 20 personas. `usuarios.json` se escribe en un archivo
+    aparte y después reemplaza al anterior.
+  - La cola sin red guarda quién anotó cada operación y la envía con la sesión de esa persona. Si en la tablet entró
+    otra, la operación espera ("retenida") hasta que su autor vuelva a entrar. Los avisos guardados en el aparato
+    también son por usuario.
+  - Quien solo vende no recibe `costo_ultimo`.
 
 ## ADR-060 · Puestos intercambiables, estantes con código y traslados — Aceptada (owner)
 
@@ -461,6 +476,13 @@
   6. Reposición por listas es un módulo propio que publica eventos; Inventario los registra como traslados.
 - **Implicaciones**: migración que asigna el puesto principal a todo lo anterior; el stock total
   (`productos.stock_actual`) no cambia. Cambiar los roles de un puesto no toca la historia.
+- **Implementado** (2026-12-10, migración 0009), con dos ajustes:
+  - **Punto 3**: el celular elige su puesto al empezar el día, tocándolo o escribiendo el código que está bajo el QR.
+    Si el negocio tiene un solo puesto que vende, lo elige solo. Escanear el QR con la cámara queda en D-67.
+  - **Punto 5**: el aviso de que falta stock en el puesto va al **gestor**. Como los roles son escalonados, el dueño
+    también lo ve.
+  - El traslado se registra en un solo paso, cuando ya se hizo. Los pasos enviado / recibido van con Reposición (punto
+    6).
 
 ## ADR-061 · Avisos: SSE en la red local, voz en el celular, push solo con internet — Propuesta
 
@@ -520,7 +542,7 @@
   vendedora usa a diario, y que aparezca según el rol. También pidió la lógica de ingresos por proveedor y salidas sin
   venta.
 - **Decisión**:
-  1. **Zona Vender** (vendedor y dueño): Ventas, Fiados, Caja del día y Gastos (salen de la gaveta). Ve el stock del
+  1. **Zona Vender** (todos los roles; son escalonados, ver ADR-059): Ventas, Fiados, Caja del día y Gastos (salen de la gaveta). Ve el stock del
      producto al vender, sin poder cambiarlo.
   2. **Zona Gestionar** (gestor y dueño), agrupada en una sola entrada del menú:
      - **Productos**: alta, precio, mínimo, vencimiento (lo que hoy es Inventario).
@@ -539,6 +561,19 @@
 - **Implicaciones**: `motivo` de `movimientos_inventario` suma `ingreso` y `traslado`, y la tabla suma `ubicacion_id` y
   `causa` (migración). El menú cambia para quien hoy ve todo: el dueño ve las dos zonas; la vendedora solo Vender. El
   Asistente ofrece pantallas según el rol (lista blanca de ADR-047 por rol).
+- **Implementado** (2026-12-10), con estos cambios sobre el plan:
+  - El menú tiene tres grupos con título:
+    - **Vender**: Caja de hoy, Ventas, Fiados, Gastos y Avisos.
+    - **Gestionar**: Productos, Compras, Ingresos, Salidas sin venta, Traslados, y Puestos y estantes.
+    - **Del dueño**: Análisis y Usuarios.
+  - No hay una sola entrada "Gestionar" que se despliega: con dos niveles, a una persona con poca práctica le costaría
+    más encontrar las cosas.
+  - **Conteos** está dentro de Productos («Contar lo que hay»), por puesto.
+  - Compras sigue en su propia pantalla y elige qué puesto recibe con `destino_uuid`. Si no se indica, la recibe el
+    primer puesto que almacena.
+  - Reposición queda pendiente.
+  - El Asistente filtra las pantallas que ofrece con `ROL_DE_PANTALLA` (`ia/acciones.py`). Si quien pide no puede hacer
+    algo, le sugiere «Avisar al dueño».
 
 ## ADR-067 · Certificado HTTPS de la red local — Propuesta
 

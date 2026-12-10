@@ -35,8 +35,10 @@ Fechas en UTC (tipo `FechaHoraUTC`, siempre con zona); la zona horaria
 | `GET /api/compras/ordenes?estado=` | Órdenes con items, paginada, sin N+1 |
 | `POST /api/compras/ordenes` | Nuevo pedido; el total lo calcula el servidor |
 | `PATCH /api/compras/ordenes/{uuid}/estado` | Borrador → Pendiente → En camino, solo hacia adelante |
-| `POST /api/compras/ordenes/{uuid}/recepcion` | Checklist: recalcula `monto_real` y publica `compra.item_recibido` (con `monto`, `cantidad` y `vence_el` del lote: Inventario guarda el costo y el vencimiento, D-22) |
+| `POST /api/compras/ordenes/{uuid}/recepcion` | Checklist: recalcula `monto_real` y publica `compra.item_recibido` (con `monto`, `cantidad`, `vence_el` del lote y `destino_uuid`, el puesto que recibe: Inventario guarda el costo, el vencimiento y en qué puesto entró, D-22, D-63) |
 | `POST /api/compras/ordenes/{uuid}/cerrar` | De Recibida a Cerrada. Con `{medio}` publica `compra.pagada` y Gastos lo anota (D-24) |
+
+**Permisos** (ADR-059, ADR-066): todo el módulo es de la zona Gestionar, para gestor o dueño (`solo_gestor` en el router).
 
 Toda escritura admite reenvío de la cola offline (ADR-032). Una recepción ya confirmada
 no se reescribe: reenviarla igual no hace nada y cambiarla da `409`, porque ya movió stock.

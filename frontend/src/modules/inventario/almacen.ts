@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { SinConexion, pedir } from '../../api/cliente'
-import type { ProductoCable, Unidad } from '../../api/contrato'
+import type { CausaIngreso, CausaSalida, ProductoCable, Unidad } from '../../api/contrato'
 import { baseDe } from '../../sincronizacion/base-local'
 import { alAplicarOperacion, encolar, useSincronizacion } from '../../sincronizacion/cola'
+import { usePuesto } from '../../stores/puesto'
 
 /**
  * Estado del módulo Inventario, offline-first como Ventas y Compras (ADR-032). El stock
@@ -83,6 +84,18 @@ export function conEstado(producto: ProductoCable): ProductoCable {
   }
 }
 
+/**
+ * Cuánto hay de un producto en un puesto (milésimas). Sin puesto elegido, o si el
+ * negocio tiene un solo puesto, es el total: lo mismo que antes de los puestos.
+ */
+export function stockEnPuesto(producto: ProductoCable, puestoUuid: string | null | undefined): number {
+  const puestos = producto.stock_por_puesto ?? []
+  if (!puestoUuid || puestos.length === 0) return aMilesimas(producto.stock_actual)
+  const enEse = puestos.find((s) => s.puesto_uuid === puestoUuid)
+  if (puestos.length === 1 && !enEse) return 0
+  return enEse ? aMilesimas(enEse.stock) : 0
+}
+
 let dejarDeEscuchar: (() => void) | null = null
 
 interface EstadoInventario {
@@ -108,8 +121,24 @@ interface EstadoInventario {
     uuid: string,
     cambios: { precioVenta?: string; stockMinimo?: number; venceEl?: string | null },
   ) => Promise<void>
-  contar: (uuid: string, contado: number) => Promise<void>
-  merma: (uuid: string, cantidad: number, nota?: string) => Promise<void>
+  /** Conteo en un puesto (por defecto, el de este dispositivo): el servidor calcula la diferencia */
+  contar: (uuid: string, contado: number, ubicacionUuid?: string | null) => Promise<void>
+  /** Salida sin venta (D-64), con su causa y dónde ocurrió */
+  merma: (
+    uuid: string,
+    cantidad: number,
+    nota?: string,
+    causa?: CausaSalida,
+    ubicacionUuid?: string | null,
+  ) => Promise<void>
+  /** Entrada sin compra (D-63) */
+  ingreso: (
+    uuid: string,
+    cantidad: number,
+    causa: CausaIngreso,
+    ubicacionUuid?: string | null,
+    nota?: string,
+  ) => Promise<void>
   /**
    * Refleja al instante lo que movió OTRO módulo (una venta). No encola nada: el
    * movimiento real lo hace el servidor por evento al recibir la venta (ADR-031).
@@ -167,9 +196,13 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
         dejarDeEscuchar?.()
         dejarDeEscuchar = alAplicarOperacion(async (operacion, respuesta) => {
           if (!operacion.ruta.startsWith('/api/inventario/')) return
-          // Ajuste responde {producto, diferencia}; lo demás, el producto
+          // Un traslado cambia el stock de dos puestos y no responde productos: se releen
+          if (operacion.ruta === '/api/inventario/traslados') return void get().cargar()
+          // Ajuste responde {producto, diferencia}; lo demás, el producto. Un traslado
+          // responde el traslado (no un producto): se reconoce porque no trae stock
           const datos = respuesta as { producto?: ProductoCable } & Partial<ProductoCable>
-          const producto = datos?.producto ?? (datos?.uuid ? (datos as ProductoCable) : undefined)
+          const producto =
+            datos?.producto ?? (datos && 'stock_actual' in datos ? (datos as ProductoCable) : undefined)
           if (!producto) return
           const pendientes = await baseDe(proyecto)
             .operaciones.where('estado')
@@ -226,6 +259,7 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
           descuadre: false,
           vence_pronto: false,
           vencido: false,
+          stock_por_puesto: [],
         }),
       )
       await enviar('POST', '/api/inventario/productos', `Registrar ${nombre}`, {
@@ -260,27 +294,50 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
       )
     },
 
-    contar: async (uuid, contado) => {
-      // El servidor calcula la diferencia contra el stock de ESE momento (ADR-031)
-      const producto = cambiarLocal(uuid, (p) => ({ ...p, stock_actual: aCantidad(contado) }))
+    contar: async (uuid, contado, ubicacionUuid) => {
+      // El servidor calcula la diferencia contra el stock de ESE puesto en ESE momento (ADR-031, ADR-060)
+      const donde = ubicacionUuid ?? usePuesto.getState().puestoUuid
+      const producto = cambiarLocal(uuid, (p) => {
+        const enElPuesto = stockEnPuesto(p, donde)
+        return { ...p, stock_actual: aCantidad(aMilesimas(p.stock_actual) - enElPuesto + contado) }
+      })
       if (!producto) return
       await enviar('POST', '/api/inventario/ajustes', `Conteo de ${producto.nombre}`, {
         uuid: crypto.randomUUID(),
         producto_uuid: uuid,
         contado: aCantidad(contado),
+        ubicacion_uuid: donde ?? null,
       })
     },
 
-    merma: async (uuid, cantidad, nota) => {
+    merma: async (uuid, cantidad, nota, causa = 'otro', ubicacionUuid) => {
       const producto = cambiarLocal(uuid, (p) => ({
         ...p,
         stock_actual: aCantidad(aMilesimas(p.stock_actual) - cantidad),
       }))
       if (!producto) return
-      await enviar('POST', '/api/inventario/mermas', `Merma de ${producto.nombre}`, {
+      await enviar('POST', '/api/inventario/mermas', `Salida sin venta de ${producto.nombre}`, {
         uuid: crypto.randomUUID(),
         producto_uuid: uuid,
         cantidad: aCantidad(cantidad),
+        causa,
+        ubicacion_uuid: ubicacionUuid ?? usePuesto.getState().puestoUuid ?? null,
+        nota: nota || null,
+      })
+    },
+
+    ingreso: async (uuid, cantidad, causa, ubicacionUuid, nota) => {
+      const producto = cambiarLocal(uuid, (p) => ({
+        ...p,
+        stock_actual: aCantidad(aMilesimas(p.stock_actual) + cantidad),
+      }))
+      if (!producto) return
+      await enviar('POST', '/api/inventario/ingresos', `Ingreso de ${producto.nombre}`, {
+        uuid: crypto.randomUUID(),
+        producto_uuid: uuid,
+        cantidad: aCantidad(cantidad),
+        causa,
+        ubicacion_uuid: ubicacionUuid ?? usePuesto.getState().puestoUuid ?? null,
         nota: nota || null,
       })
     },

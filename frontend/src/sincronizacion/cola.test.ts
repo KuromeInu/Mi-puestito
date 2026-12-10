@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ErrorApi, SinConexion } from '../api/cliente'
 import { baseDe, cerrarBases, type Operacion } from './base-local'
-import { alAplicarOperacion, encolar, esperarCola, procesarCola, useSincronizacion } from './cola'
+import { useSesion } from '../stores/sesion'
+import {
+  alAplicarOperacion,
+  encolar,
+  esperarCola,
+  liberarRetenidas,
+  procesarCola,
+  useSincronizacion,
+} from './cola'
 
 const PROYECTO = 'prueba'
 
@@ -101,5 +109,31 @@ describe('cola offline', () => {
     await esperarCola()
     expect(await baseDe('otro').operaciones.count()).toBe(0)
     await baseDe('otro').delete()
+  })
+
+  it('lo que anotó otra persona espera a que ella vuelva a entrar', async () => {
+    const sinRed = async () => {
+      throw new SinConexion()
+    }
+    useSesion.setState({ usuario: 'gestor1' })
+    await encolar(PROYECTO, operacion('/traslado'), sinRed)
+    await esperarCola()
+
+    // Entra la vendedora: lo suyo sale, el traslado del gestor no se envía con su sesión
+    useSesion.setState({ usuario: 'rosa' })
+    const enviadas: string[] = []
+    const enviar = async (op: Operacion) => void enviadas.push(op.ruta)
+    await encolar(PROYECTO, operacion('/venta'), enviar)
+    await esperarCola()
+    expect(enviadas).toEqual(['/venta'])
+    expect(useSincronizacion.getState().retenidas.map((r) => r.autor)).toEqual(['gestor1'])
+
+    // Vuelve el gestor: su traslado sale
+    useSesion.setState({ usuario: 'gestor1' })
+    await liberarRetenidas(PROYECTO)
+    await procesarCola(PROYECTO, enviar)
+    expect(enviadas).toEqual(['/venta', '/traslado'])
+    expect(useSincronizacion.getState()).toMatchObject({ pendientes: 0, retenidas: [] })
+    useSesion.setState({ usuario: null })
   })
 })

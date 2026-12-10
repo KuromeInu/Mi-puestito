@@ -351,31 +351,35 @@ Código: `backend/modules/analisis/`, `frontend/src/modules/analisis/`. Solo lec
   más" o "gastaste más de lo que vendiste".
 - El Asistente recibe la semana y el mes: deja de responder "solo tengo las cifras de hoy".
 
-## 13. Puestos, gestión de inventario y zonas por rol **[Pendiente: ADR-059, 060, 066]**
+## 13. Puestos, gestión de inventario y zonas por rol (ADR-059, 060, 066)
 
-Aceptado por el owner el 2026-12-10; todavía sin código. Orden de trabajo en `05-deuda-tecnica-higiene.md`.
+Implementado el 2026-12-10 (migración 0009). Tests en `backend/tests/test_puestos.py`.
 
 ### Zonas según el rol (ADR-066)
 
 ```mermaid
 flowchart LR
   LOGIN(["Ingreso con usuario y PIN"]) --> ROL{"Rol en el token"}
-  ROL -- "vendedor" --> V["Vender: Ventas · Fiados · Caja del día · Gastos"]
-  ROL -- "gestor" --> G["Gestionar: Productos · Ingresos · Salidas sin venta<br/>Traslados · Conteos · Puestos y estantes · Reposición · Compras"]
-  ROL -- "dueño" --> D["Vender + Gestionar + ¿Cómo me va? + usuarios y puestos"]
-  G & V & D --> SRV["Cada router valida el rol en el servidor"]
+  ROL -- "vendedor" --> V["Vender: Caja de hoy · Ventas · Fiados · Gastos · Avisos"]
+  ROL -- "gestor" --> G["Vender + Gestionar: Productos (con Conteo) · Compras · Ingresos<br/>Salidas sin venta · Traslados · Puestos y estantes"]
+  ROL -- "dueño" --> D["Vender + Gestionar + Del dueño: Análisis · Usuarios<br/>interruptores de los puestos · copia de datos"]
+  G & V & D --> SRV["Cada router valida el rol en el servidor (403)"]
 ```
+
+Los roles son **escalonados**: el gestor puede todo lo del vendedor y el dueño todo lo del gestor. Si alguien abre
+por dirección una pantalla que no le toca, la app lo lleva a la Caja de hoy.
 
 ### Movimientos de inventario por tipo
 
 | Tipo | `motivo` | Signo | Quién | Ubicación |
 |---|---|---|---|---|
-| Venta | `venta` | − | vendedor, dueño | puesto del celular |
-| Ingreso por proveedor | `compra` | + | gestor, dueño (al recibir en Compras) | puesto o estante que recibe |
+| Venta | `venta` | − | todos | puesto del celular (`puesto_uuid`); sin puesto, el principal |
+| Ingreso por proveedor | `compra` | + | gestor, dueño (al recibir en Compras) | `destino_uuid`, o el primer puesto que almacena |
 | Ingreso sin compra | `ingreso` + `causa` (`bonificacion`, `devolucion_cliente`, `stock_inicial`) | + | gestor, dueño | puesto o estante |
-| Salida sin venta | `merma` + `causa` (`vencido`, `danado`, `regalado`, `consumo_casa`, `perdida`) | − | gestor, dueño | puesto o estante |
+| Salida sin venta | `merma` + `causa` (`vencido`, `danado`, `regalado`, `consumo_casa`, `perdida`, `otro`) | − | gestor, dueño | puesto o estante |
+| Anulación de venta | `venta` (devuelve) | + | quien anula | el mismo lugar de donde salió |
 | Traslado | `traslado`: `traslado_salida` y `traslado_entrada` | − / + | gestor, dueño | origen y destino |
-| Conteo | `ajuste` | ± | gestor, dueño | puesto o estante contado |
+| Conteo | `ajuste` | ± | gestor, dueño | el puesto: el contado fija el stock de ese puesto, no el total |
 
 Cada fila es un movimiento idempotente por `(origen_tipo, origen_ref)` (ADR-031, ADR-032) y suma o resta en
 `productos.stock_actual`, que sigue siendo el total. El stock de un puesto es `Σ delta` del puesto y sus estantes.
@@ -384,15 +388,28 @@ Cada fila es un movimiento idempotente por `(origen_tipo, origen_ref)` (ADR-031,
 
 ```mermaid
 flowchart TD
-  INI(["El celular escaneó el QR del puesto"]) --> PV{"¿El puesto vende?"}
-  PV -- "No" --> NO["Aviso: este puesto no vende. Solo el dueño lo activa"]
-  PV -- "Sí" --> VEN["Venta: el stock sale de ese puesto"]
+  INI(["El celular eligió su puesto<br/>(lo toca o escribe el código del QR)"]) --> VEN["Venta: el stock sale de ese puesto"]
   VEN --> ST{"¿Le alcanza?"}
   ST -- "Sí" --> OK["Venta guardada"]
   ST -- "No" --> NEG["Venta guardada igual; el puesto queda en negativo"]
-  NEG --> AV["Aviso al gestor y al dueño con el traslado sugerido"]
+  NEG --> AV["Aviso para gestor (y dueño): «Trae N de P2 a P1»<br/>origen_ref venta:item, no se repite"]
   AV --> TR["Gestionar → Traslados: confirma origen, cantidad y destino"]
 ```
 
-Reglas: una venta nunca se bloquea por stock; los interruptores `vende` y `almacena` solo los cambia el dueño y no
+Al elegir su puesto, el celular solo ofrece los puestos que venden. Reglas: una venta nunca se bloquea por stock; los interruptores `vende` y `almacena` solo los cambia el dueño y no
 alteran la historia; una salida con causa `perdida` avisa solo al dueño.
+
+### Avisos (D-46, D-66)
+
+```mermaid
+flowchart LR
+  MERMA["Salida con causa perdida"] -- "aviso.nuevo · para_rol dueno" --> AV[("avisos")]
+  TRAS["Traslado entre puestos"] -- "para_rol vendedor" --> AV
+  FALTA["Venta deja el puesto sin stock"] -- "para_rol gestor" --> AV
+  BOT["«Avisar al dueño» (cualquier rol)"] -- "POST /api/avisos/al-dueno" --> AV
+  AV -- "filtra por rol y usuario" --> APP["Pantalla Avisos · «N sin leer» cada 30 s"]
+  APP -- "Ya lo vi" --> LEI[("avisos_leidos por usuario")]
+```
+
+Cada aviso nacido de un evento lleva un `origen_ref` único (`merma:<uuid>`, `venta:<item>`): reenviar la operación no
+lo duplica. Pendiente: SSE en la red local, voz y push (ADR-061).

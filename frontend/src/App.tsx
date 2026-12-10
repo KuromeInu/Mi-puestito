@@ -12,9 +12,20 @@ import { Gastos } from './modules/gastos/Gastos'
 import { Analisis } from './modules/analisis/Analisis'
 import { Inventario } from './modules/inventario/Inventario'
 import { Ventas } from './modules/ventas/Ventas'
+import { Avisos } from './modules/avisos/Avisos'
+import { useAvisos } from './modules/avisos/almacen'
+import { usePuesto } from './stores/puesto'
+import { Puestos } from './modules/gestion/Puestos'
+import { Ingresos, Salidas, Traslados } from './modules/gestion/Movimientos'
+import { Usuarios } from './modules/usuarios/Usuarios'
+import { pedir } from './api/cliente'
+import type { CuentaActualCable } from './api/contrato'
 import { iniciarSincronizacion } from './sincronizacion/cola'
-import { useNavegacion } from './stores/navegacion'
-import { useSesion } from './stores/sesion'
+import { rolDePantalla, useNavegacion } from './stores/navegacion'
+import { rolAlcanza, useSesion } from './stores/sesion'
+
+/** Cada cuánto se preguntan los avisos nuevos (en la red local es barato) */
+const INTERVALO_AVISOS_MS = 30_000
 
 /**
  * Sin sesión: pantalla de ingreso. Con sesión: el menú a la izquierda, la barra
@@ -24,15 +35,38 @@ import { useSesion } from './stores/sesion'
 export function App() {
   const autenticado = useSesion((estado) => estado.autenticado)
   const proyecto = useSesion((estado) => estado.proyecto)
-  const pantalla = useNavegacion((estado) => estado.pantalla)
+  const rol = useSesion((estado) => estado.rol)
+  const usuario = useSesion((estado) => estado.usuario)
+  const pedida = useNavegacion((estado) => estado.pantalla)
+  // Una pantalla de otro rol (un enlace viejo, #compras) no se abre: se muestra la Caja (ADR-059)
+  const pantalla = rolAlcanza(rol ?? 'vendedor', rolDePantalla(pedida)) ? pedida : 'caja'
   const asistenteFlotante = useNavegacion((estado) => estado.asistenteFlotante)
   const asistenteAchicado = useNavegacion((estado) => estado.asistenteAchicado)
 
   // La cola de cambios offline de ESTE proyecto se envía en segundo plano
   useEffect(() => {
     if (!autenticado || !proyecto) return
+    usePuesto.getState().activar(proyecto)
     return iniciarSincronizacion(proyecto)
-  }, [autenticado, proyecto])
+    // Cambia la persona → se liberan sus operaciones retenidas
+  }, [autenticado, proyecto, usuario])
+
+  // Si el dueño le cambió el rol, el menú se ajusta sin volver a ingresar; y los avisos
+  // sin leer se cuentan cada tanto para el número del menú
+  useEffect(() => {
+    if (!autenticado || !proyecto) return
+    const revisar = () => {
+      pedir<CuentaActualCable>('GET', '/api/auth/yo')
+        .then((cuenta) => useSesion.getState().actualizarRol(cuenta.rol))
+        .catch(() => undefined)
+      void useAvisos.getState().contarSinLeer()
+    }
+    // Otra persona en la tablet: no ve ni un instante los avisos de quien salió
+    useAvisos.setState({ proyecto, usuario, avisos: [], sinLeer: 0, desdeDispositivo: false })
+    revisar()
+    const temporizador = window.setInterval(revisar, INTERVALO_AVISOS_MS)
+    return () => window.clearInterval(temporizador)
+  }, [autenticado, proyecto, usuario])
 
   if (!autenticado) return <Login />
 
@@ -80,8 +114,38 @@ export function App() {
           </LimiteErrores>
         )}
         {pantalla === 'inventario' && (
-          <LimiteErrores nombreModulo="Inventario" idModulo="inventario">
+          <LimiteErrores nombreModulo="Productos" idModulo="inventario">
             <Inventario />
+          </LimiteErrores>
+        )}
+        {pantalla === 'avisos' && (
+          <LimiteErrores nombreModulo="Avisos" idModulo="avisos">
+            <Avisos />
+          </LimiteErrores>
+        )}
+        {pantalla === 'puestos' && (
+          <LimiteErrores nombreModulo="Puestos y estantes" idModulo="puestos">
+            <Puestos />
+          </LimiteErrores>
+        )}
+        {pantalla === 'ingresos' && (
+          <LimiteErrores nombreModulo="Ingresos" idModulo="ingresos">
+            <Ingresos />
+          </LimiteErrores>
+        )}
+        {pantalla === 'salidas' && (
+          <LimiteErrores nombreModulo="Salidas sin venta" idModulo="salidas">
+            <Salidas />
+          </LimiteErrores>
+        )}
+        {pantalla === 'traslados' && (
+          <LimiteErrores nombreModulo="Traslados" idModulo="traslados">
+            <Traslados />
+          </LimiteErrores>
+        )}
+        {pantalla === 'usuarios' && (
+          <LimiteErrores nombreModulo="Usuarios" idModulo="usuarios">
+            <Usuarios />
           </LimiteErrores>
         )}
       </div>

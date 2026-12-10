@@ -17,6 +17,12 @@ export type NombreIcono =
   | 'gastos'
   | 'analisis'
   | 'salir'
+  | 'avisos'
+  | 'ingresos'
+  | 'salidas'
+  | 'traslados'
+  | 'puestos'
+  | 'usuarios'
 
 const TRAZOS: Record<NombreIcono, string[]> = {
   // Caja registradora: cajón y ranura de billetes
@@ -53,6 +59,18 @@ const TRAZOS: Record<NombreIcono, string[]> = {
   pedido: ['M4 8l8-4 8 4v8l-8 4-8-4z', 'M4 8l8 4 8-4', 'M12 12v8', 'M8 6l8 4'],
   // Puerta de salida
   salir: ['M14 4H5v16h9', 'M10 12h10', 'M17 9l3 3-3 3'],
+  // Campana
+  avisos: ['M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z', 'M10 20a2 2 0 0 0 4 0'],
+  // Caja con una flecha que entra
+  ingresos: ['M4 11h16v9H4z', 'M12 3v10', 'M8.5 9.5L12 13l3.5-3.5'],
+  // Caja con una flecha que sale
+  salidas: ['M4 11h16v9H4z', 'M12 16V3', 'M8.5 6.5L12 3l3.5 3.5'],
+  // Dos flechas: de un puesto a otro
+  traslados: ['M4 8h14', 'M15 5l3 3-3 3', 'M20 16H6', 'M9 13l-3 3 3 3'],
+  // Puesto de mercado con toldo
+  puestos: ['M3 9l2-5h14l2 5', 'M3 9h18', 'M5 9v11h14V9', 'M10 20v-6h4v6'],
+  // Una persona
+  usuarios: ['M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M4 21c0-4 3.6-6 8-6s8 2 8 6'],
 }
 
 export function Icono({ nombre, tamano = '1.6rem' }: { nombre: NombreIcono; tamano?: string }) {

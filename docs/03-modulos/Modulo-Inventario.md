@@ -21,7 +21,7 @@
 - **Por peso:** se registra el precio por kg una vez; en [[Modulo-Ventas]] solo se digita el peso.
 - **Cambio de precio:** se edita y se confirma como "precio nuevo" → todas las ventas futuras lo usan. Historial de precios guardado.
 
-## Puestos, estantes y traslados (decidido 2026-12-10, sin código)
+## Puestos, estantes y traslados (hecho 2026-12-10)
 
 - El negocio puede tener varios **puestos**. Cada uno tiene dos interruptores: **vende** y **almacena** (pueden estar los
   dos). Solo el dueño los cambia, y cambiarlos no altera la historia.
@@ -30,9 +30,12 @@
   puesto es la suma de sus movimientos.
 - **Traslado:** sale de un puesto o estante y entra en otro (dos movimientos).
 - Una venta nunca se bloquea: si el puesto no tenía stock suficiente, queda en negativo y se avisa al gestor y al
-  dueño con el traslado ya sugerido.
+  dueño con el traslado ya sugerido (un aviso por producto, puesto y día).
+- Cada celular elige su puesto al empezar (lo toca o escribe el código que está bajo el QR) y lo recuerda. Con un solo
+  puesto que vende no pregunta. Escanear el QR con la cámara queda pendiente.
+- Las etiquetas QR de puestos y estantes se imprimen desde la pantalla **Puestos y estantes**.
 
-## Zona Gestionar (decidido 2026-12-10, sin código)
+## Zona Gestionar (hecho 2026-12-10)
 
 Todo lo que cambia el stock sin vender va en una zona aparte de la que usa la vendedora, visible solo para los roles
 **gestor** y **dueño** (decisiones 59 y 66 de [[Decisiones-Tecnicas]]):
@@ -42,11 +45,12 @@ Todo lo que cambia el stock sin vender va en una zona aparte de la que usa la ve
 | Productos | Alta, precio, mínimo, vencimiento |
 | Ingresos | Recibir compras de un proveedor ([[Modulo-Compras]]) eligiendo dónde entra; ingresos sin compra: bonificación, devolución de un cliente, stock inicial |
 | Salidas sin venta | Merma con causa: vencido, dañado, regalado, consumo de la casa, pérdida (la pérdida avisa solo al dueño) |
-| Traslados y conteos | Por puesto o estante, escaneando el QR |
+| Traslados | De un puesto o estante a otro, varios productos a la vez; funciona sin red |
+| Conteos | En Productos, «Contar lo que hay», por puesto |
 | Puestos y estantes | Alta, interruptores (solo dueño) y etiquetas |
 
-La vendedora ve el stock al vender, pero no lo cambia; puede usar "Avisar al dueño" si algo se dañó. Ver
-[[Despliegue-En-El-Puesto]].
+La vendedora ve el stock al vender, pero no lo cambia ni ve el costo; puede usar "Avisar al dueño" si algo se dañó. Los
+roles son escalonados: el gestor también vende y el dueño puede todo. Ver [[Despliegue-En-El-Puesto]].
 
 ## Relación con proveedores
 

@@ -39,6 +39,10 @@ Registra ventas al contado, cuentas corrientes del día, fiado y ventas rápidas
 
 Funciona **sin** [[Modulo-Inventario]]: no se valida stock al vender. La información se regulariza después si el inventario se activa.
 
+Cada venta guarda el puesto del celular que la hizo (`puesto_uuid`, sin clave foránea: Ventas no depende de
+Inventario). El stock se descuenta de ese puesto; si no alcanza, la venta se guarda igual y el gestor recibe un aviso con
+el traslado sugerido. Vender está en la zona **Vender**, que ven todos los roles.
+
 ## Estado
 - Fase: **MVP**
 - **Avance (Fase 3):** API de escritura idempotente y pantalla de Ventas con

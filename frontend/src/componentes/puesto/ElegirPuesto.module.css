@@ -1,0 +1,21 @@
+/* Elegir el puesto del dispositivo (ADR-060). CSS Module. Solo tokens. */
+
+.fila,
+.opciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font-size: var(--tam-nombre);
+}
+
+.opciones {
+  justify-content: flex-start;
+}
+
+.pregunta {
+  font-size: var(--tam-subtitulo);
+  font-weight: 600;
+  margin-bottom: var(--esp-1);
+}

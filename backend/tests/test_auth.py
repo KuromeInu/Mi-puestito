@@ -143,8 +143,10 @@ def test_la_pantalla_de_ingreso_recibe_las_cuentas_sin_secretos(cliente):
     respuesta = cliente.get("/api/auth/cuentas")
     assert respuesta.status_code == 200
     cuentas = respuesta.json()
-    assert [c["nombre_usuario"] for c in cuentas] == ["demo", "anita"]
-    assert cuentas[1] == {"nombre_usuario": "anita", "nombre_proyecto": "Anita", "es_real": True}
+    # Primero las de práctica (demo con sus tres roles), luego la del negocio real.
+    assert [c["nombre_usuario"] for c in cuentas] == ["demo", "demo-gestor", "demo-vende", "anita"]
+    assert cuentas[-1] == {"nombre_usuario": "anita", "nombre_proyecto": "Anita", "es_real": True, "rol": "dueno"}
+    assert [c["rol"] for c in cuentas[:3]] == ["dueno", "gestor", "vendedor"]
     assert "pin" not in respuesta.text and "sal" not in respuesta.text
 
 

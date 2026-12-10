@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from database import obtener_sesion, obtener_sesion_escritura
+from seguridad import solo_gestor
 
 from . import servicio
 from .models import EstadoOrdenCompra, OrdenCompra
@@ -25,7 +26,8 @@ from .schemas import (
     ResultadoOrden,
 )
 
-router = APIRouter(prefix="/api/compras", tags=["compras"])
+# Compras está en la zona Gestionar (ADR-066): gestor o dueño (ADR-059)
+router = APIRouter(prefix="/api/compras", tags=["compras"], dependencies=[Depends(solo_gestor)])
 
 LIMITE_POR_DEFECTO = 50
 LIMITE_MAXIMO = 200

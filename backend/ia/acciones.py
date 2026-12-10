@@ -25,6 +25,21 @@ PANTALLAS = {
     "analisis": "Ir a ¿Cómo me va?",
 }
 
+# Rol mínimo para ver cada pantalla (ADR-059, ADR-066): el Asistente no ofrece
+# un botón hacia algo que la persona no puede abrir.
+ROL_DE_PANTALLA = {
+    "caja": "vendedor", "ventas": "vendedor", "fiados": "vendedor", "gastos": "vendedor",
+    "compras": "gestor", "inventario": "gestor",
+    "analisis": "dueno",
+}
+_NIVEL = {"vendedor": 0, "gestor": 1, "dueno": 2}
+
+
+def solo_las_del_rol(acciones: list[dict], rol: str) -> list[dict]:
+    """Quita las acciones hacia pantallas que ese rol no ve."""
+    return [a for a in acciones if _NIVEL[ROL_DE_PANTALLA.get(a["pantalla"], "dueno")] <= _NIVEL[rol]]
+
+
 # Partes de la pantalla que el Asistente puede señalar. La clave es el `data-ai-id` real del
 # elemento (frontend); el valor, su pantalla y cómo se nombra en el botón "Muéstrame …".
 # Solo lo que se ve al abrir la pantalla: un formulario cerrado no se puede señalar.

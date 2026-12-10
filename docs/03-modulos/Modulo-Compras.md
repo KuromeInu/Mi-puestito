@@ -28,10 +28,11 @@ Al llegar la orden, se abre el checklist:
 
 `Borrador → Pendiente → En camino → Recibida (checklist) → Cerrada`
 
-## Destino de lo recibido (decidido 2026-12-10, sin código)
+## Destino de lo recibido (hecho 2026-12-10)
 
-Al recibir, el gestor o el dueño eligen en qué puesto o estante entra la mercadería ([[Modulo-Inventario]]). La
-recepción vive en la zona **Gestionar**, junto a los demás ingresos y salidas.
+Al recibir, el gestor o el dueño eligen en qué puesto o estante entra la mercadería («¿Dónde se descarga?»,
+[[Modulo-Inventario]]). Por defecto es el puesto del celular; sin elegir, el primer puesto que almacena. Compras vive en
+la zona **Gestionar**: quien solo vende no la ve y el servidor no se lo permite.
 
 ## Independencia
 

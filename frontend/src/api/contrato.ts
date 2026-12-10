@@ -64,17 +64,35 @@ function camposDe<T>() {
 
 // ------------------------------------------------------------------ sesión
 
+/** Roles del negocio (ADR-059), de menos a más: cada uno puede lo del anterior */
+export type Rol = 'vendedor' | 'gestor' | 'dueno'
+
+export const NOMBRE_ROL: Record<Rol, string> = { vendedor: 'Vende', gestor: 'Gestiona', dueno: 'Dueño' }
+
 export interface IngresoCable {
   token: string
   proyecto: string
   nombre_proyecto: string
   es_real: boolean
+  usuario: string
+  rol: Rol
 }
 
 export interface CuentaVisibleCable {
   nombre_usuario: string
   nombre_proyecto: string
   es_real: boolean
+  rol: Rol
+}
+
+export interface CuentaActualCable {
+  usuario: string
+  rol: Rol
+}
+
+export interface UsuarioCable {
+  nombre_usuario: string
+  rol: Rol
 }
 
 // ------------------------------------------------------------------ dashboard
@@ -187,6 +205,8 @@ export interface VentaCable {
   metodo_pago: MetodoPago | null
   abierta_en: string
   cerrada_en: string | null
+  /** Puesto donde se vendió (D-58) */
+  puesto_uuid: string | null
   items: ItemVentaCable[]
   deuda_cliente: string | null
 }
@@ -410,14 +430,89 @@ export interface ProductoCable {
   /** Vence en 7 días o menos (o ya venció) y aún queda stock */
   vence_pronto: boolean
   vencido: boolean
+  /** Cuánto hay en cada puesto, solo los que tienen algo (ADR-060) */
+  stock_por_puesto: StockEnPuestoCable[]
 }
+
+export interface StockEnPuestoCable {
+  puesto_uuid: string
+  corto: string
+  nombre: string
+  stock: string
+}
+
+export type MotivoMovimiento =
+  'venta' | 'anulacion_venta' | 'compra' | 'ajuste' | 'merma' | 'ingreso' | 'traslado'
+
+/** Por qué salió mercadería sin venderse (D-64) */
+export type CausaSalida = 'vencido' | 'danado' | 'regalado' | 'consumo_casa' | 'perdida' | 'otro'
+/** Por qué entró mercadería sin una compra (D-63) */
+export type CausaIngreso = 'bonificacion' | 'devolucion_cliente' | 'stock_inicial' | 'otro'
 
 export interface MovimientoCable {
   delta: string
-  motivo: 'venta' | 'anulacion_venta' | 'compra' | 'ajuste' | 'merma'
+  motivo: MotivoMovimiento
   origen_tipo: string
   nota: string | null
+  causa: string | null
+  /** "P1", "P1-E03" */
+  ubicacion: string | null
+  registrado_por: string | null
   creado_en: string
+}
+
+// ------------------------------------------------------------------ puestos y estantes
+
+export type NivelUbicacion = 'puesto' | 'estante'
+
+export interface UbicacionCable {
+  uuid: string
+  /** Va en el QR y nunca cambia: "MP-UB-0003" */
+  codigo: string
+  /** Lo que se lee en la etiqueta: "P1", "P1-E03" */
+  corto: string
+  nombre: string
+  nivel: NivelUbicacion
+  padre_uuid: string | null
+  /** El puesto al que pertenece (él mismo si es un puesto) */
+  puesto_uuid: string
+  vende: boolean
+  almacena: boolean
+  activa: boolean
+}
+
+export interface ItemTrasladoCable {
+  uuid: string
+  producto_uuid: string
+  nombre_producto: string
+  cantidad: string
+}
+
+export interface TrasladoCable {
+  uuid: string
+  origen_uuid: string
+  origen: string
+  destino_uuid: string
+  destino: string
+  nota: string | null
+  registrado_por: string | null
+  creado_en: string
+  items: ItemTrasladoCable[]
+  avisos: string[]
+}
+
+// ------------------------------------------------------------------ avisos
+
+export interface AvisoCable {
+  uuid: string
+  /** "traslado", "traer_de_otro_puesto", "perdida", "mensaje"… */
+  tipo: string
+  mensaje: string
+  para_rol: Rol
+  autor: string | null
+  puesto_uuid: string | null
+  creado_en: string
+  leido: boolean
 }
 
 // ------------------------------------------------------------------ asistente
@@ -546,8 +641,53 @@ export const CAMPOS_DEL_CONTRATO = {
     'creado_en',
   ]),
   GastosDelDia: camposDe<GastosDelDiaCable>()(['dia', 'gastos', 'total', 'del_puesto', 'del_hogar']),
-  IngresoSalida: camposDe<IngresoCable>()(['token', 'proyecto', 'nombre_proyecto', 'es_real']),
-  CuentaVisible: camposDe<CuentaVisibleCable>()(['nombre_usuario', 'nombre_proyecto', 'es_real']),
+  IngresoSalida: camposDe<IngresoCable>()([
+    'token',
+    'proyecto',
+    'nombre_proyecto',
+    'es_real',
+    'usuario',
+    'rol',
+  ]),
+  CuentaVisible: camposDe<CuentaVisibleCable>()(['nombre_usuario', 'nombre_proyecto', 'es_real', 'rol']),
+  CuentaActual: camposDe<CuentaActualCable>()(['usuario', 'rol']),
+  UsuarioSalida: camposDe<UsuarioCable>()(['nombre_usuario', 'rol']),
+  UbicacionSalida: camposDe<UbicacionCable>()([
+    'uuid',
+    'codigo',
+    'corto',
+    'nombre',
+    'nivel',
+    'padre_uuid',
+    'puesto_uuid',
+    'vende',
+    'almacena',
+    'activa',
+  ]),
+  TrasladoSalida: camposDe<TrasladoCable>()([
+    'uuid',
+    'origen_uuid',
+    'origen',
+    'destino_uuid',
+    'destino',
+    'nota',
+    'registrado_por',
+    'creado_en',
+    'items',
+    'avisos',
+  ]),
+  ItemTrasladoSalida: camposDe<ItemTrasladoCable>()(['uuid', 'producto_uuid', 'nombre_producto', 'cantidad']),
+  StockEnPuesto: camposDe<StockEnPuestoCable>()(['puesto_uuid', 'corto', 'nombre', 'stock']),
+  AvisoSalida: camposDe<AvisoCable>()([
+    'uuid',
+    'tipo',
+    'mensaje',
+    'para_rol',
+    'autor',
+    'puesto_uuid',
+    'creado_en',
+    'leido',
+  ]),
   ResumenDashboard: camposDe<ResumenDashboardCable>()([
     'ventas_hoy',
     'ventas_cerradas',
@@ -580,6 +720,7 @@ export const CAMPOS_DEL_CONTRATO = {
     'metodo_pago',
     'abierta_en',
     'cerrada_en',
+    'puesto_uuid',
     'items',
     'deuda_cliente',
   ]),
@@ -639,8 +780,18 @@ export const CAMPOS_DEL_CONTRATO = {
     'descuadre',
     'vence_pronto',
     'vencido',
+    'stock_por_puesto',
   ]),
-  MovimientoSalida: camposDe<MovimientoCable>()(['delta', 'motivo', 'origen_tipo', 'nota', 'creado_en']),
+  MovimientoSalida: camposDe<MovimientoCable>()([
+    'delta',
+    'motivo',
+    'origen_tipo',
+    'nota',
+    'causa',
+    'ubicacion',
+    'registrado_por',
+    'creado_en',
+  ]),
   ProductoFrecuente: camposDe<ProductoFrecuenteCable>()(['nombre_producto', 'cantidad', 'monto', 'veces']),
   ClienteSalida: camposDe<ClienteCable>()(['uuid', 'nombre', 'telefono', 'limite_credito', 'creado_en']),
   ClienteConDeuda: camposDe<ClienteConDeudaCable>()([

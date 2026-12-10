@@ -11,8 +11,8 @@ import { useInventario } from '../../modules/inventario/almacen'
 import { trozosConProductos } from '../../modules/inventario/nombres'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useConversacion } from '../../stores/conversacion'
-import { PANTALLAS, useNavegacion, type Pantalla } from '../../stores/navegacion'
-import { useSesion } from '../../stores/sesion'
+import { PANTALLAS, rolDePantalla, useNavegacion, type Pantalla } from '../../stores/navegacion'
+import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, TituloPagina } from '../../ui/componentes'
 import estilos from './Asistente.module.css'
 import { useDictado } from './dictado'
@@ -40,8 +40,13 @@ import { estaALaVista, senalar } from './senalar'
 
 const TURNOS_DE_MEMORIA = 6
 
-/** Solo pantallas que existen: lo que el modelo invente no se muestra ni se abre */
-const esPantalla = (pantalla: string): pantalla is Pantalla => PANTALLAS.some((p) => p.clave === pantalla)
+/**
+ * Solo pantallas que existen Y que el rol de quien pregunta puede abrir (ADR-059): lo que
+ * el modelo invente, o lo que es de otro rol, no se muestra ni se abre.
+ */
+const esPantalla = (pantalla: string): pantalla is Pantalla =>
+  PANTALLAS.some((p) => p.clave === pantalla) &&
+  rolAlcanza(useSesion.getState().rol ?? 'vendedor', rolDePantalla(pantalla as Pantalla))
 
 const nombreDe = (pantalla: Pantalla) => PANTALLAS.find((p) => p.clave === pantalla)?.nombre ?? pantalla
 
@@ -88,7 +93,7 @@ const PANTALLA_DEL_FORMULARIO: Record<FormularioLlenadoCable['tipo'], Pantalla> 
 const BOTON_DEL_FORMULARIO: Record<FormularioLlenadoCable['tipo'], string> = {
   abono: 'Guardar abono',
   gasto: 'Guardar gasto',
-  merma: 'Guardar merma',
+  merma: 'Guardar salida',
 }
 
 /** Lleva a Ventas, donde espera la orden que llenó el Asistente, y la señala */
@@ -264,7 +269,10 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
       // Pidió registrar una venta: el Asistente la deja llenada en Ventas para que la confirme
       const items = respuesta.borrador?.items ?? []
       // O un pago de fiado, un gasto o una merma (D-28): se abre su pantalla con el formulario llenado
-      const formulario = items.length === 0 ? respuesta.formulario : null
+      const llenado = items.length === 0 ? respuesta.formulario : null
+      // Si su pantalla es de otro rol (una salida sin venta, para quien vende), no se abre
+      const formulario = llenado && esPantalla(PANTALLA_DEL_FORMULARIO[llenado.tipo]) ? llenado : null
+      const deOtroRol = Boolean(llenado && !formulario)
       if (formulario && proyecto) {
         useBorradorAsistente.getState().ponerFormulario(proyecto, formulario)
         const destino = PANTALLA_DEL_FORMULARIO[formulario.tipo]
@@ -281,11 +289,13 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
         acciones: items.length > 0 || formulario ? [] : respuesta.acciones,
         idRespuesta: respuesta.id_respuesta,
         conBorrador: items.length > 0,
-        hecho: formulario
-          ? `Lo dejé llenado en ${nombreDe(PANTALLA_DEL_FORMULARIO[formulario.tipo])}. Revísalo y toca «${BOTON_DEL_FORMULARIO[formulario.tipo]}»: hasta entonces no se guarda nada.`
-          : items.length > 0
-            ? 'La orden está en Ventas, arriba. Hasta que toques «Guardar orden» no se guarda nada.'
-            : hacerSolo(respuesta.acciones),
+        hecho: deOtroRol
+          ? 'Eso lo registra quien gestiona la mercadería. Puedes contárselo al dueño desde Avisos, con «Avisar al dueño».'
+          : formulario
+            ? `Lo dejé llenado en ${nombreDe(PANTALLA_DEL_FORMULARIO[formulario.tipo])}. Revísalo y toca «${BOTON_DEL_FORMULARIO[formulario.tipo]}»: hasta entonces no se guarda nada.`
+            : items.length > 0
+              ? 'La orden está en Ventas, arriba. Hasta que toques «Guardar orden» no se guarda nada.'
+              : hacerSolo(respuesta.acciones),
       })
     } catch (error) {
       const aviso =

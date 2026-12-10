@@ -10,6 +10,7 @@ import {
 } from '../../api/contrato'
 import { baseDe } from '../../sincronizacion/base-local'
 import { alAplicarOperacion, encolar, useSincronizacion } from '../../sincronizacion/cola'
+import { usePuesto } from '../../stores/puesto'
 import { aCantidad, aMilesimas, useInventario } from '../inventario/almacen'
 
 /**
@@ -217,6 +218,7 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         metodo_pago: null,
         abierta_en: new Date().toISOString(),
         cerrada_en: null,
+        puesto_uuid: usePuesto.getState().puestoUuid,
         items: [],
         deuda_cliente: null,
       })
@@ -226,6 +228,8 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         tipo,
         cliente_uuid: cliente?.uuid,
         nombre_orden: nombreOrden || undefined,
+        // El puesto que este celular tiene elegido (D-58): de ahí se descuenta el stock
+        puesto_uuid: usePuesto.getState().puestoUuid ?? undefined,
       })
       return uuid
     },
@@ -306,6 +310,7 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         tipo: 'venta_rapida',
         monto,
         metodo_pago: metodo,
+        puesto_uuid: usePuesto.getState().puestoUuid ?? undefined,
       })
       set({
         avisos: [

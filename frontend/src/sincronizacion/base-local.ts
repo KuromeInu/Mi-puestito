@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   AnalisisCable,
+  AvisoCable,
   CajaDelDiaCable,
   ClienteCable,
   GastoCable,
@@ -8,6 +9,7 @@ import type {
   ProductoCable,
   ProveedorCable,
   ResumenDashboardCable,
+  UbicacionCable,
   VentaCable,
 } from '../api/contrato'
 import type { MetodoHttp } from '../api/cliente'
@@ -28,8 +30,14 @@ export interface Operacion {
   cuerpo?: Record<string, unknown>
   /** Qué fue, en palabras del operador: "Cobrar Orden 2" */
   descripcion: string
-  estado: 'pendiente' | 'rechazada'
+  /**
+   * 'retenida': la anotó otra persona en esta tablet. Se envía con su sesión cuando ella vuelva a entrar,
+   * así no se rechaza por el rol de quien está ahora ni queda a nombre de otro (revisión 2026-12-10).
+   */
+  estado: 'pendiente' | 'rechazada' | 'retenida'
   intentos: number
+  /** Usuario que la anotó; sin él (operaciones de antes de los roles) la envía quien esté */
+  autor?: string
   /** Motivo del rechazo, tal como lo dijo el servidor */
   error?: string
 }
@@ -48,6 +56,13 @@ export class BaseLocal extends Dexie {
   gastos!: Table<GastoCable & { dia: string }, string>
   /** El último análisis de cada período, para verlo sin red (Fase 7) */
   analisis!: Table<{ periodo: string; datos: AnalisisCable; guardadoEn: string }, string>
+  /** Puestos y estantes (ADR-060): para elegir origen y destino sin red */
+  ubicaciones!: Table<UbicacionCable, string>
+  /**
+   * Últimos avisos leídos del servidor (D-66): se ven aunque se caiga la red. Guardados POR USUARIO:
+   * una pérdida que solo ve el dueño no aparece si después entra la vendedora sin red.
+   */
+  avisos!: Table<AvisoCable & { usuario: string }, [string, string]>
 
   constructor(proyecto: string) {
     super(`mi-puestito-${proyecto}`)
@@ -64,6 +79,7 @@ export class BaseLocal extends Dexie {
     this.version(3).stores({ productos: 'uuid, nombre' })
     this.version(4).stores({ cajas: 'dia', gastos: 'uuid, dia' })
     this.version(5).stores({ analisis: 'periodo' })
+    this.version(6).stores({ ubicaciones: 'uuid', avisos: '[usuario+uuid], usuario' })
   }
 }
 

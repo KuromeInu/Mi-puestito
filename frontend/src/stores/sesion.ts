@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import type { IngresoCable, Rol } from '../api/contrato'
 
 /**
  * Sesión del operador (Zustand).
@@ -9,7 +10,17 @@ import { createJSONStorage, persist } from 'zustand/middleware'
  * el backend, ver seguridad.py). Se persiste en sessionStorage: dura la
  * sesión del operador — al abrir una pestaña/sesión nueva hay que volver a
  * ingresar, igual que el tamaño de letra (ver stores/preferencias.ts).
+ *
+ * Roles (ADR-059): vendedor < gestor < dueño, cada uno puede lo del anterior. La
+ * pantalla esconde lo que el rol no ve, pero quien decide es el servidor (403).
  */
+
+const NIVEL: Record<Rol, number> = { vendedor: 0, gestor: 1, dueno: 2 }
+
+/** ¿Este rol alcanza para algo que pide `minimo`? */
+export function rolAlcanza(rol: Rol | null, minimo: Rol): boolean {
+  return rol !== null && NIVEL[rol] >= NIVEL[minimo]
+}
 
 interface EstadoSesion {
   autenticado: boolean
@@ -17,10 +28,14 @@ interface EstadoSesion {
   nombreProyecto: string | null
   esReal: boolean
   token: string | null
+  usuario: string | null
+  rol: Rol | null
   cargando: boolean
   error: string | null
   iniciarSesion: (nombreUsuario: string, pin: string) => Promise<boolean>
   cerrarSesion: () => void
+  /** Si el dueño le cambió el rol, la app lo sabe sin volver a ingresar */
+  actualizarRol: (rol: Rol) => void
 }
 
 export const useSesion = create<EstadoSesion>()(
@@ -31,6 +46,8 @@ export const useSesion = create<EstadoSesion>()(
       nombreProyecto: null,
       esReal: false,
       token: null,
+      usuario: null,
+      rol: null,
       cargando: false,
       error: null,
 
@@ -46,13 +63,15 @@ export const useSesion = create<EstadoSesion>()(
             set({ cargando: false, error: 'Usuario o PIN incorrecto' })
             return false
           }
-          const datos = await respuesta.json()
+          const datos = (await respuesta.json()) as IngresoCable
           set({
             autenticado: true,
             proyecto: datos.proyecto,
             nombreProyecto: datos.nombre_proyecto,
             esReal: datos.es_real,
             token: datos.token,
+            usuario: datos.usuario,
+            rol: datos.rol,
             cargando: false,
             error: null,
           })
@@ -73,9 +92,13 @@ export const useSesion = create<EstadoSesion>()(
           nombreProyecto: null,
           esReal: false,
           token: null,
+          usuario: null,
+          rol: null,
           error: null,
         })
       },
+
+      actualizarRol: (rol) => set({ rol }),
     }),
     {
       name: 'sesion-operador',
@@ -87,6 +110,8 @@ export const useSesion = create<EstadoSesion>()(
         nombreProyecto: estado.nombreProyecto,
         esReal: estado.esReal,
         token: estado.token,
+        usuario: estado.usuario,
+        rol: estado.rol,
       }),
     },
   ),

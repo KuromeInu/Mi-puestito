@@ -1,12 +1,12 @@
 # Mi Puestito
 
-> PWA tablet-first y ejecutable de Windows para vendedores informales en Perú: ventas (orden activa, fiado, venta rápida), compras a proveedores, caja diaria y un Asistente de IA agnóstico al proveedor. Backend FastAPI + SQLAlchemy (un SQLite por proyecto), frontend React 18 + TypeScript + Vite + Zustand. Todo el código y la documentación están en español.
+> PWA tablet-first y ejecutable de Windows para vendedores informales en Perú: ventas (orden activa, fiado, venta rápida), compras a proveedores, inventario por puestos y estantes (ingresos, salidas sin venta, traslados), roles dueño/gestor/vendedor, avisos, caja diaria y un Asistente de IA agnóstico al proveedor. Backend FastAPI + SQLAlchemy (un SQLite por proyecto), frontend React 18 + TypeScript + Vite + Zustand. Todo el código y la documentación están en español.
 
 Reglas no negociables: offline-first; nunca acoplar a un proveedor de IA (todo pasa por `backend/ia/`); texto sobre íconos; zona `America/Lima` automática; sin secretos ni datos reales en el repo público. La fuente de verdad para agentes es `AGENTS.md`.
 
 ## Contexto de arquitectura
 
-- [Lógica del sistema](01-logica-sistema.md): ciclo de venta, cobro offline idempotente, inventario como libro mayor, recepción de compras, flujo del Asistente
+- [Lógica del sistema](01-logica-sistema.md): ciclo de venta, cobro offline idempotente, inventario como libro mayor, recepción de compras, flujo del Asistente, puestos, zonas por rol y avisos
 - [Arquitectura](02-arquitectura.md): Staging vs Producción, dependencias de módulos, capa de IA, seguridad por capas
 - [Base de datos](03-base-de-datos.md): diagrama ER y diccionario de datos (implementado y propuesto)
 - [Decisiones (ADR)](04-decisiones.md): ADR-028 a ADR-067, con estado Aceptada/Propuesta (053–067: piloto en el puesto, roles, puestos y gestión de inventario)

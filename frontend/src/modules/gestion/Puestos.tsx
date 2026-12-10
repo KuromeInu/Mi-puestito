@@ -1,0 +1,275 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { ErrorApi, SinConexion } from '../../api/cliente'
+import type { UbicacionCable } from '../../api/contrato'
+import { rolAlcanza, useSesion } from '../../stores/sesion'
+import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { useGestion } from './almacen'
+import { CodigoQR } from './piezas'
+import estilos from './Gestion.module.css'
+
+/**
+ * Puestos y estantes (ADR-060). Un puesto puede vender, almacenar o las dos cosas, y eso
+ * lo decide el dueño. Los estantes son espacios dentro de un puesto, con un QR fijo que se
+ * pega en el estante: escanearlo dice dónde está la mercadería.
+ */
+
+function mensajeDe(error: unknown): string {
+  if (error instanceof SinConexion) return 'Para crear o cambiar puestos y estantes hace falta conexión.'
+  if (error instanceof ErrorApi) return error.detalle
+  return 'No se pudo guardar. Intenta de nuevo.'
+}
+
+function NuevoLugar({
+  nivel,
+  padre,
+  alTerminar,
+}: {
+  nivel: 'puesto' | 'estante'
+  padre?: UbicacionCable
+  alTerminar: () => void
+}) {
+  const crear = useGestion((estado) => estado.crearUbicacion)
+  const [nombre, setNombre] = useState('')
+  const [vende, setVende] = useState(false)
+  const [almacena, setAlmacena] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+
+  const guardar = async (evento: FormEvent) => {
+    evento.preventDefault()
+    if (!nombre.trim())
+      return setError(nivel === 'puesto' ? 'Ponle un nombre al puesto.' : 'Di qué hay en el estante.')
+    if (nivel === 'puesto' && !vende && !almacena)
+      return setError('El puesto tiene que vender, almacenar o las dos.')
+    setGuardando(true)
+    try {
+      await crear({ nivel, nombre: nombre.trim(), padreUuid: padre?.uuid, vende, almacena })
+      alTerminar()
+    } catch (fallo) {
+      setError(mensajeDe(fallo))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  const id = nivel === 'puesto' ? 'puestos.nuevo' : `puestos.nuevo-estante-${padre?.corto}`
+  return (
+    <form className={estilos.formulario} onSubmit={guardar} data-ai-id={id} noValidate>
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <Campo
+        id={`${id}-nombre`}
+        aiId={`${id}-nombre`}
+        etiqueta={nivel === 'puesto' ? 'Nombre del puesto' : `Estante nuevo en ${padre?.nombre}`}
+        ayuda={nivel === 'puesto' ? 'Por ejemplo: Puesto 2' : 'Lo que hay en él, por ejemplo: Arroces'}
+        valor={nombre}
+        alCambiar={setNombre}
+        maxLength={60}
+      />
+      {nivel === 'puesto' && (
+        <div className={estilos.opciones}>
+          <Boton
+            aiId="puestos.nuevo-vende"
+            variante="secundario"
+            presionado={vende}
+            onClick={() => setVende(!vende)}
+          >
+            {vende ? 'Vende: sí' : 'Vende: no'}
+          </Boton>
+          <Boton
+            aiId="puestos.nuevo-almacena"
+            variante="secundario"
+            presionado={almacena}
+            onClick={() => setAlmacena(!almacena)}
+          >
+            {almacena ? 'Almacena: sí' : 'Almacena: no'}
+          </Boton>
+        </div>
+      )}
+      <div className={estilos.acciones}>
+        <Boton aiId={`${id}-guardar`} tipo="submit" deshabilitado={guardando}>
+          {nivel === 'puesto' ? 'Guardar puesto' : 'Guardar estante'}
+        </Boton>
+        <Boton aiId={`${id}-cancelar`} variante="discreto" onClick={alTerminar}>
+          Cancelar
+        </Boton>
+      </div>
+    </form>
+  )
+}
+
+function TarjetaPuesto({
+  puesto,
+  estantes,
+  esDueno,
+  alError,
+}: {
+  puesto: UbicacionCable
+  estantes: UbicacionCable[]
+  esDueno: boolean
+  alError: (mensaje: string | null) => void
+}) {
+  const editar = useGestion((estado) => estado.editarUbicacion)
+  const [nuevoEstante, setNuevoEstante] = useState(false)
+
+  const cambiar = async (uuid: string, cambios: Parameters<typeof editar>[1]) => {
+    alError(null)
+    try {
+      await editar(uuid, cambios)
+    } catch (fallo) {
+      alError(mensajeDe(fallo))
+    }
+  }
+
+  const papeles = [puesto.vende && 'vende', puesto.almacena && 'almacena'].filter(Boolean).join(' y ')
+  return (
+    <Tarjeta aiId={`puestos.puesto-${puesto.corto}`}>
+      <div className={estilos.fila}>
+        <span>
+          <strong>
+            {puesto.corto} · {puesto.nombre}
+          </strong>
+          <span className={estilos.nota}>{puesto.activa ? ` · ${papeles}` : ' · desactivado'}</span>
+        </span>
+      </div>
+      {esDueno && (
+        <div className={estilos.acciones}>
+          <Boton
+            aiId={`puestos.vende-${puesto.corto}`}
+            variante="secundario"
+            presionado={puesto.vende}
+            onClick={() => void cambiar(puesto.uuid, { vende: !puesto.vende })}
+          >
+            {puesto.vende ? 'Vende: sí' : 'Vende: no'}
+          </Boton>
+          <Boton
+            aiId={`puestos.almacena-${puesto.corto}`}
+            variante="secundario"
+            presionado={puesto.almacena}
+            onClick={() => void cambiar(puesto.uuid, { almacena: !puesto.almacena })}
+          >
+            {puesto.almacena ? 'Almacena: sí' : 'Almacena: no'}
+          </Boton>
+          <Boton
+            aiId={`puestos.activa-${puesto.corto}`}
+            variante="discreto"
+            onClick={() => void cambiar(puesto.uuid, { activa: !puesto.activa })}
+          >
+            {puesto.activa ? 'Desactivar puesto' : 'Volver a activar'}
+          </Boton>
+        </div>
+      )}
+      <ul className={estilos.estantes}>
+        {estantes.map((estante) => (
+          <li key={estante.uuid} className={estilos.fila}>
+            <span>
+              {estante.corto} · {estante.nombre}
+              {!estante.activa && <span className={estilos.nota}> · desactivado</span>}
+            </span>
+            <Boton
+              aiId={`puestos.estante-activa-${estante.corto}`}
+              variante="discreto"
+              onClick={() => void cambiar(estante.uuid, { activa: !estante.activa })}
+            >
+              {estante.activa ? 'Desactivar estante' : 'Volver a activar'}
+            </Boton>
+          </li>
+        ))}
+      </ul>
+      {puesto.activa &&
+        (nuevoEstante ? (
+          <NuevoLugar nivel="estante" padre={puesto} alTerminar={() => setNuevoEstante(false)} />
+        ) : (
+          <Boton
+            aiId={`puestos.agregar-estante-${puesto.corto}`}
+            variante="secundario"
+            onClick={() => setNuevoEstante(true)}
+          >
+            Agregar estante
+          </Boton>
+        ))}
+    </Tarjeta>
+  )
+}
+
+export function Puestos() {
+  const proyecto = useSesion((estado) => estado.proyecto)
+  const esDueno = rolAlcanza(
+    useSesion((estado) => estado.rol),
+    'dueno',
+  )
+  const { ubicaciones, desdeDispositivo, iniciar } = useGestion()
+  const [nuevoPuesto, setNuevoPuesto] = useState(false)
+  const [verEtiquetas, setVerEtiquetas] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (proyecto) void iniciar(proyecto)
+  }, [proyecto, iniciar])
+
+  const puestos = ubicaciones.filter((u) => u.nivel === 'puesto')
+  const activas = ubicaciones.filter((u) => u.activa)
+
+  return (
+    <main className={estilos.pantalla} data-ai-id="puestos">
+      <div className={estilos.noImprimir}>
+        <TituloPagina ayuda="Cada puesto puede vender, guardar mercadería o las dos cosas. Los estantes llevan un QR para saber dónde está cada cosa.">
+          Puestos y estantes
+        </TituloPagina>
+      </div>
+      {desdeDispositivo && <Aviso tipo="pendiente">Sin conexión: ves la última lista guardada.</Aviso>}
+      {error && (
+        <Aviso tipo="error" aiId="puestos.error">
+          {error}
+        </Aviso>
+      )}
+
+      {verEtiquetas ? (
+        <>
+          <div className={`${estilos.acciones} ${estilos.noImprimir}`}>
+            <Boton aiId="puestos.imprimir" onClick={() => window.print()}>
+              Imprimir etiquetas
+            </Boton>
+            <Boton aiId="puestos.cerrar-etiquetas" variante="discreto" onClick={() => setVerEtiquetas(false)}>
+              Volver a la lista
+            </Boton>
+          </div>
+          <Nota>Recorta cada etiqueta y pégala en su estante o en la entrada del puesto.</Nota>
+          <div className={estilos.etiquetas} data-ai-id="puestos.etiquetas">
+            {activas.map((u) => (
+              <CodigoQR key={u.uuid} ubicacion={u} todas={ubicaciones} />
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className={estilos.acciones}>
+            {esDueno && !nuevoPuesto && (
+              <Boton aiId="puestos.agregar-puesto" onClick={() => setNuevoPuesto(true)}>
+                Agregar puesto
+              </Boton>
+            )}
+            <Boton aiId="puestos.ver-etiquetas" variante="secundario" onClick={() => setVerEtiquetas(true)}>
+              Ver etiquetas QR
+            </Boton>
+          </div>
+          {nuevoPuesto && (
+            <Tarjeta aiId="puestos.formulario-puesto">
+              <TituloSeccion>Puesto nuevo</TituloSeccion>
+              <NuevoLugar nivel="puesto" alTerminar={() => setNuevoPuesto(false)} />
+            </Tarjeta>
+          )}
+          {!esDueno && <Nota>Qué vende o guarda cada puesto lo decide el dueño.</Nota>}
+          {puestos.map((puesto) => (
+            <TarjetaPuesto
+              key={puesto.uuid}
+              puesto={puesto}
+              estantes={ubicaciones.filter((u) => u.padre_uuid === puesto.uuid)}
+              esDueno={esDueno}
+              alError={setError}
+            />
+          ))}
+        </>
+      )}
+    </main>
+  )
+}

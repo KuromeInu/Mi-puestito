@@ -23,13 +23,17 @@ dispositivo ANTES de enviarse, y se envía sola cuando hay red.
 - `encolar`: guarda y dispara el envío. La hora real viaja en `ocurrido_en`.
 - `procesarCola`: FIFO, de a una. Sin red se detiene; `4xx` → queda **rechazada** con el motivo del servidor y sigue con
   las demás; `5xx` o `401` → se reintenta más tarde (nada se pierde).
-- `iniciarSincronizacion`: reintenta al volver la red (`online`) y cada 20 s.
+- Cada operación guarda su `autor`. Si en la tablet entró otra persona, la operación queda **retenida**: no se envía con
+  la sesión de otra persona, porque podría rechazarse por su rol o quedar a su nombre. Sale cuando su autor vuelve a entrar
+  (`liberarRetenidas`), en su orden de siempre.
+- `iniciarSincronizacion`: libera las retenidas de quien entró, reintenta al volver la red (`online`) y cada 20 s.
 - `alAplicarOperacion`: avisa a quien escucha con la respuesta del servidor.
 
 `componentes/sincronizacion/EstadoSincronizacion.tsx` muestra el estado ("Sin conexión. 2 cambios guardados en esta
-tablet; se enviarán solos.") y las operaciones rechazadas con **Entendido**.
+tablet; se enviarán solos."), las retenidas por autor ("Hay 2 cambios que anotó «rosa»…") y las rechazadas con
+**Entendido**.
 
 ## Cómo interactúa la IA
 
-`data-ai-id`: `sincronizacion.estado`, `sincronizacion.rechazadas`, `sincronizacion.rechazada-<id>.entendido`. El
+`data-ai-id`: `sincronizacion.estado`, `sincronizacion.rechazadas`, `sincronizacion.retenidas-<usuario>`, `sincronizacion.rechazada-<id>.entendido`. El
 Asistente puede explicar qué significa el aviso de conexión; no manipula la cola.

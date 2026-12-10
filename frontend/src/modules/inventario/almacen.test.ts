@@ -7,6 +7,7 @@ import {
   formatearCantidad,
   leerCantidadEscrita,
   montoPorCantidad,
+  stockEnPuesto,
 } from './almacen'
 
 describe('cantidades en milésimas', () => {
@@ -59,6 +60,7 @@ describe('estado del producto, igual que el backend', () => {
     descuadre: false,
     vence_pronto: false,
     vencido: false,
+    stock_por_puesto: [],
   }
 
   const diaLima = (desdeHoy: number) =>
@@ -96,5 +98,25 @@ describe('monto sugerido al vender por cantidad', () => {
     expect(montoPorCantidad(380, 2500)).toBe(950) // 2.5 kg a S/ 3.80 = S/ 9.50
     expect(montoPorCantidad(450, 333)).toBe(150) // 0.333 kg a S/ 4.50 = S/ 1.4985 → S/ 1.50
     expect(montoPorCantidad(250, 3000)).toBe(750) // 3 unidades a S/ 2.50
+  })
+})
+
+describe('stock por puesto (ADR-060)', () => {
+  const producto = {
+    stock_actual: '10.000',
+    stock_por_puesto: [
+      { puesto_uuid: 'p1', corto: 'P1', nombre: 'Puesto 1', stock: '6.000' },
+      { puesto_uuid: 'p2', corto: 'P2', nombre: 'Puesto 2', stock: '4.000' },
+    ],
+  } as ProductoCable
+
+  it('dice cuánto hay en el puesto del celular', () => {
+    expect(stockEnPuesto(producto, 'p2')).toBe(4000)
+    expect(stockEnPuesto(producto, 'p3')).toBe(0)
+  })
+
+  it('sin puesto elegido es el total, como antes de los puestos', () => {
+    expect(stockEnPuesto(producto, null)).toBe(10000)
+    expect(stockEnPuesto({ ...producto, stock_por_puesto: [] }, 'p1')).toBe(10000)
   })
 })

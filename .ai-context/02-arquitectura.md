@@ -28,11 +28,16 @@ flowchart TB
         App --> Inv[modules/inventario<br/>almacen.ts optimista]
         App --> Gas[modules/gastos<br/>almacen.ts optimista]
         App --> Ana[modules/analisis<br/>¿Cómo me va?]
+        App --> Ges[modules/gestion<br/>Puestos · Ingresos · Salidas · Traslados]
+        App --> Avi[modules/avisos]
+        App --> Usu[modules/usuarios<br/>solo dueño]
+        Menu -. zonas según rol .-> Ses[stores/sesion.ts<br/>usuario · rol]
+        Caja --> Pue[componentes/puesto<br/>stores/puesto.ts]
         App --> Asis[componentes/asistente<br/>apartado + ventana al lado<br/>senalar.ts · dictado.ts]
         Asis --> Conv[stores/conversacion.ts<br/>sobrevive al cambiar de pantalla]
         Menu --> Res[Respaldo · ReiniciarPractica]
         Pwa[pwa.ts + stores/actualizacion<br/>aviso de versión nueva] -.-> Barra
-        Ven & Fia & Com & Inv --> Cola[sincronizacion/cola.ts<br/>FIFO idempotente]
+        Ven & Fia & Com & Inv & Ges & Avi --> Cola[sincronizacion/cola.ts<br/>FIFO idempotente]
         Cola --> IDB[(IndexedDB por proyecto)]
         Caja & Ven & Fia & Com & Inv & Asis --> Api[api/cliente.ts + api/contrato.ts<br/>céntimos · snake→camel]
         UI[ui/componentes.tsx<br/>Boton · Campo · Monto · Aviso] -.usa.- Caja & Ven & Fia & Com & Inv & Asis
@@ -54,6 +59,9 @@ flowchart TB
         MAna -. lee, no exige .-> MVen & MGas & MInv
         Main --> MAsi[asistente]
         Main --> MRes[respaldo<br/>archivo completo]
+        Main --> MAvi[avisos<br/>por rol y usuario]
+        MInv -- aviso.nuevo --> MAvi
+        Main -. seguridad.py: rol en el token<br/>solo_gestor · solo_dueno .-> MInv & MCom & MAna & MRes
         MVen & MCom -- eventos.py<br/>SAVEPOINT --> MInv
         MDash -. lee tablas, no exige .-> MVen & MCom
         MAsi -. usa si existe .-> MDash
@@ -131,14 +139,15 @@ flowchart LR
 |---|---|---|
 | Red | Solo escucha en `127.0.0.1` | `backend/escritorio.py` |
 | Identidad | Usuario + PIN (PBKDF2-SHA256, 100k iteraciones, sal por usuario); 5 fallos → espera exponencial | `backend/seguridad.py` |
-| Sesión | Token `proyecto:vence:HMAC` de 12 h; en `production` el secreto es obligatorio; en local se conserva en `sesion.key` para sobrevivir al reinicio | `backend/seguridad.py` |
+| Sesión | Token `proyecto:usuario:rol:vence:HMAC` de 12 h; en `production` el secreto es obligatorio; en local se conserva en `sesion.key` para sobrevivir al reinicio | `backend/seguridad.py` |
+| Permisos | Rol escalonado `vendedor` < `gestor` < `dueno`, releído de `usuarios.json` en cada petición; `solo_gestor` / `solo_dueno` en cada router; la UI solo esconde lo que el servidor ya niega (ADR-059) | `backend/seguridad.py` |
 | Aislamiento de datos | Un SQLite y una IndexedDB por proyecto, elegidos por el token | `backend/database.py`, `frontend/src/sincronizacion/base-local.ts` |
 | Datos personales hacia IA | Seudonimización de resumen, pregunta e historial | `backend/ia/privacidad.py` |
 | Llave de IA | Variable de entorno, o guardada desde la pantalla con DPAPI (cuenta de Windows, solo desde el mismo equipo, ADR-043). Ningún endpoint la devuelve | `scripts/staging-con-ia.ps1`, `backend/ia/llave_local.py` |
 | Copias de datos | Identifican su negocio; lo recibido se revisa antes de tocar nada y lo anterior se conserva (ADR-044) | `backend/modules/respaldo/servicio.py` |
 | Repo público | `.gitignore` + `backend/tests/test_higiene_repo.py` + gitleaks sobre todo el historial en CI; permisos de Claude Code niegan leer `.env`, bases y registros | `.gitignore`, `.claude/settings.json` |
 
-## 5. Piloto en el puesto: red local, certificado y zonas **[Propuesto/Aceptado, sin código]**
+## 5. Piloto en el puesto: red local, certificado y zonas **[roles y zonas implementados; red y periféricos en la rama `feat/equipos-conectados`]**
 
 Revisión del 2026-12-09/10 (ADR-053 a 067). La topología **D**: una laptop Linux cerrada es el servidor y los celulares
 son la caja y la gestión.
@@ -169,7 +178,7 @@ flowchart LR
 | HTTPS | Subdominio + Let's Encrypt por DNS-01 + `dnsmasq` en la laptop; mkcert solo en desarrollo | 058, 067 |
 | Nube para Staging | Render free con la demo; Vercel descartado (Hobby no admite uso comercial y no resuelve el certificado) | 054 |
 | Periféricos | En el backend, no en el navegador | 057 |
-| Roles y zonas | `dueno`, `gestor`, `vendedor`; zonas Vender y Gestionar; permisos en el servidor | 059, 066 |
+| Roles y zonas | `dueno` > `gestor` > `vendedor`; zonas Vender, Gestionar y Del dueño; permisos en el servidor. **Implementado** | 059, 066 |
 
 Seguridad que cambia cuando se implemente (tabla de la sección 4): la capa **Red** pasa de "solo `127.0.0.1`" a "LAN
-explícita y siempre con TLS"; la capa **Sesión** suma usuario y rol al token.
+explícita y siempre con TLS". La capa **Sesión** ya lleva usuario y rol en el token (2026-12-10).

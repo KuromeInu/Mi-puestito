@@ -76,3 +76,25 @@
   flex-direction: column;
   gap: var(--esp-1);
 }
+
+/* Salida sin venta: la causa se elige tocando (D-64) */
+.grupoCausa {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.pregunta {
+  font-size: var(--tam-subtitulo);
+  font-weight: 600;
+  margin-bottom: var(--esp-1);
+}
+
+/* Cuánto hay en cada puesto (ADR-060) */
+.porPuesto {
+  font-size: var(--tam-nota);
+  color: var(--texto-suave);
+}

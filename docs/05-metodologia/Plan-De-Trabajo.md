@@ -221,10 +221,12 @@ Decidida el 2026-12-10 con el owner (ADR-053 a 067 en `.ai-context/04-decisiones
 - [ ] Prueba de campo: señal 4G y Wi-Fi entre puestos (D-53)
 - [ ] Laptop: servicio, tapa cerrada, disco cifrado, respaldo automático (D-48, D-51)
 - [ ] Celular: certificado, modo LAN y sesión larga (D-65, D-40, D-31)
-- [ ] Roles y zonas Vender / Gestionar (D-43, D-62)
-- [ ] Puestos, estantes, ingresos, salidas sin venta y traslados (D-56, D-63, D-64, D-57, D-58) en [[Modulo-Inventario]]
-- [ ] Balanza e impresora (D-39, D-47, D-55)
-- [ ] Etiquetas QR, reposición y avisos (D-44, D-45, D-46)
+- [x] Roles y zonas Vender / Gestionar (D-43, D-62) — 2026-12-10, en `main`
+- [x] Puestos, estantes, ingresos, salidas sin venta y traslados (D-56, D-63, D-64, D-57, D-58) en [[Modulo-Inventario]]
+  — 2026-12-10, en `main`
+- [ ] Balanza e impresora (D-39, D-47, D-55) — rama `feat/equipos-conectados`
+- [ ] Etiquetas QR (hecho en hoja desde el navegador; falta el rollo térmico), reposición y avisos en tiempo real
+  (D-44, D-45, D-46). Avisos por rol: hecho
 
 ---
 

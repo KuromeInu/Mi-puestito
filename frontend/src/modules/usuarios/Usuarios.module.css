@@ -1,0 +1,66 @@
+/* Usuarios (ADR-059). CSS Module. Solo tokens. */
+
+.pantalla {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--esp-4) var(--esp-3) var(--esp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font-size: var(--tam-nombre);
+}
+
+.mensaje {
+  font-size: var(--tam-nombre);
+  margin: var(--esp-1) 0;
+}
+
+.nota {
+  font-size: var(--tam-nota);
+  color: var(--texto-suave);
+}
+
+.grupo {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.pregunta {
+  font-size: var(--tam-subtitulo);
+  font-weight: 600;
+  margin-bottom: var(--esp-1);
+}
+
+.opciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}

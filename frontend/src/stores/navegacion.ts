@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { Rol } from '../api/contrato'
 
 /**
  * Pantalla visible. Sin librería de rutas: son pocas pantallas y el hash
@@ -7,22 +8,103 @@ import { create } from 'zustand'
  */
 
 export type Pantalla =
-  'caja' | 'ventas' | 'fiados' | 'compras' | 'gastos' | 'analisis' | 'inventario' | 'asistente'
+  | 'caja'
+  | 'ventas'
+  | 'fiados'
+  | 'gastos'
+  | 'avisos'
+  | 'inventario'
+  | 'ingresos'
+  | 'salidas'
+  | 'traslados'
+  | 'puestos'
+  | 'compras'
+  | 'analisis'
+  | 'usuarios'
+  | 'asistente'
+
+/**
+ * Zonas del menú (ADR-066). "Vender" es lo del día a día; "Gestionar" agrupa todo lo
+ * que mueve la mercadería, aparte, para que quien vende no se confunda; "Del dueño"
+ * es lo que solo él ve. El Asistente va al final, para todos.
+ */
+export type Zona = 'vender' | 'gestionar' | 'dueno' | 'asistente'
+
+export const ZONAS: { clave: Zona; nombre: string }[] = [
+  { clave: 'vender', nombre: 'Vender' },
+  { clave: 'gestionar', nombre: 'Gestionar mercadería' },
+  { clave: 'dueno', nombre: 'Del dueño' },
+  { clave: 'asistente', nombre: 'Ayuda' },
+]
 
 /**
  * El menú lateral muestra cada pantalla con su nombre y, debajo, para qué sirve:
  * quien usa la app por primera vez no tiene que adivinar qué hay detrás de cada botón.
+ * `rol` es el mínimo que la ve (ADR-059): el servidor niega lo mismo con un 403.
  */
-export const PANTALLAS: { clave: Pantalla; nombre: string; ayuda: string }[] = [
-  { clave: 'caja', nombre: 'Caja de hoy', ayuda: 'Cuánto vendiste hoy' },
-  { clave: 'ventas', nombre: 'Ventas', ayuda: 'Registrar y cobrar' },
-  { clave: 'fiados', nombre: 'Fiados', ayuda: 'Quién te debe' },
-  { clave: 'compras', nombre: 'Compras', ayuda: 'Pedidos a proveedores' },
-  { clave: 'gastos', nombre: 'Gastos', ayuda: 'Lo que sale de la caja' },
-  { clave: 'analisis', nombre: '¿Cómo me va?', ayuda: 'Si el puesto deja ganancia' },
-  { clave: 'inventario', nombre: 'Inventario', ayuda: 'Cuánto te queda' },
-  { clave: 'asistente', nombre: 'Asistente', ayuda: 'Pregúntale lo que necesites' },
+export const PANTALLAS: { clave: Pantalla; nombre: string; ayuda: string; zona: Zona; rol: Rol }[] = [
+  { clave: 'caja', nombre: 'Caja de hoy', ayuda: 'Cuánto vendiste hoy', zona: 'vender', rol: 'vendedor' },
+  { clave: 'ventas', nombre: 'Ventas', ayuda: 'Registrar y cobrar', zona: 'vender', rol: 'vendedor' },
+  { clave: 'fiados', nombre: 'Fiados', ayuda: 'Quién te debe', zona: 'vender', rol: 'vendedor' },
+  { clave: 'gastos', nombre: 'Gastos', ayuda: 'Lo que sale de la caja', zona: 'vender', rol: 'vendedor' },
+  { clave: 'avisos', nombre: 'Avisos', ayuda: 'Mensajes y avisar al dueño', zona: 'vender', rol: 'vendedor' },
+  {
+    clave: 'inventario',
+    nombre: 'Productos',
+    ayuda: 'Cuánto queda y en qué puesto',
+    zona: 'gestionar',
+    rol: 'gestor',
+  },
+  {
+    clave: 'ingresos',
+    nombre: 'Ingresos',
+    ayuda: 'Lo que entra sin comprarlo',
+    zona: 'gestionar',
+    rol: 'gestor',
+  },
+  {
+    clave: 'salidas',
+    nombre: 'Salidas sin venta',
+    ayuda: 'Vencido, dañado, regalado',
+    zona: 'gestionar',
+    rol: 'gestor',
+  },
+  {
+    clave: 'traslados',
+    nombre: 'Traslados',
+    ayuda: 'De un puesto a otro',
+    zona: 'gestionar',
+    rol: 'gestor',
+  },
+  {
+    clave: 'puestos',
+    nombre: 'Puestos y estantes',
+    ayuda: 'Dónde está cada cosa',
+    zona: 'gestionar',
+    rol: 'gestor',
+  },
+  { clave: 'compras', nombre: 'Compras', ayuda: 'Pedidos a proveedores', zona: 'gestionar', rol: 'gestor' },
+  {
+    clave: 'analisis',
+    nombre: '¿Cómo me va?',
+    ayuda: 'Si el puesto deja ganancia',
+    zona: 'dueno',
+    rol: 'dueno',
+  },
+  { clave: 'usuarios', nombre: 'Usuarios', ayuda: 'Quién entra y qué puede', zona: 'dueno', rol: 'dueno' },
+  {
+    clave: 'asistente',
+    nombre: 'Asistente',
+    ayuda: 'Pregúntale lo que necesites',
+    zona: 'asistente',
+    rol: 'vendedor',
+  },
 ]
+
+/** El rol mínimo que ve una pantalla */
+export function rolDePantalla(pantalla: Pantalla): Rol {
+  return PANTALLAS.find((p) => p.clave === pantalla)?.rol ?? 'dueno'
+}
 
 function desdeHash(): Pantalla {
   const clave = window.location.hash.replace('#', '')

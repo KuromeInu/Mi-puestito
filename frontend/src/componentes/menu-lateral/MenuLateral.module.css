@@ -87,6 +87,22 @@
   overflow-wrap: anywhere;
 }
 
+.cuenta {
+  font-size: var(--tam-nota);
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Zonas (ADR-066): un título chico sobre cada grupo ---- */
+.zona {
+  font-size: var(--tam-nota);
+  font-weight: 700;
+  color: var(--texto-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: var(--esp-3) 0 var(--esp-1);
+}
+
 /* ---- Opciones: grandes, con ícono, nombre y para qué sirven ---- */
 .opciones {
   list-style: none;
@@ -211,4 +227,12 @@
   align-items: center;
   justify-content: center;
   gap: var(--esp-1);
+}
+
+/* Al imprimir etiquetas QR (Puestos y estantes) solo sale la hoja */
+@media print {
+  .menu,
+  .fondo {
+    display: none;
+  }
 }

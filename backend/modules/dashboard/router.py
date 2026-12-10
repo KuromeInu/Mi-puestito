@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from database import obtener_sesion
 from fechas import dia_peruano
 from proyectos import PROYECTOS
-from seguridad import proyecto_autenticado
+from seguridad import proyecto_autenticado, solo_dueno
 
 from .schemas import ResumenDashboard
 from .servicio import calcular_resumen
@@ -25,7 +25,7 @@ def obtener_resumen(sesion: Session = Depends(obtener_sesion)) -> ResumenDashboa
     return calcular_resumen(sesion, dia_peruano())
 
 
-@router.post("/demo/reiniciar", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/demo/reiniciar", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(solo_dueno)])
 def reiniciar_demo(proyecto: str = Depends(proyecto_autenticado)) -> None:
     """Vuelve a sembrar los datos de práctica con las fechas de hoy (D-19).
 

@@ -4,11 +4,13 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from database import obtener_sesion
+from seguridad import solo_dueno
 
 from . import servicio
 from .schemas import AnalisisDelPeriodo, Periodo
 
-router = APIRouter(prefix="/api/analisis", tags=["analisis"])
+# Si el negocio gana o pierde es del dueño (ADR-059)
+router = APIRouter(prefix="/api/analisis", tags=["analisis"], dependencies=[Depends(solo_dueno)])
 
 
 @router.get("", response_model=AnalisisDelPeriodo)

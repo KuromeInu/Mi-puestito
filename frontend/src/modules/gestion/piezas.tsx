@@ -1,0 +1,138 @@
+import { useMemo, useState } from 'react'
+import qrcode from 'qrcode-generator'
+import type { ProductoCable, UbicacionCable } from '../../api/contrato'
+import { Boton, Campo, Nota } from '../../ui/componentes'
+import { aMilesimas, formatearCantidad } from '../inventario/almacen'
+import { nombreDeLugar } from './almacen'
+import estilos from './Gestion.module.css'
+
+/**
+ * Piezas que comparten las pantallas de Gestionar: elegir un lugar, elegir un producto
+ * y dibujar el QR de un puesto o estante. Todo con texto; nada se elige con un ícono solo.
+ */
+
+export function ElegirLugar({
+  id,
+  pregunta,
+  lugares,
+  todas,
+  elegido,
+  alElegir,
+  excluir,
+}: {
+  id: string
+  pregunta: string
+  lugares: UbicacionCable[]
+  todas: UbicacionCable[]
+  elegido: string | null
+  alElegir: (uuid: string) => void
+  excluir?: string | null
+}) {
+  const opciones = lugares.filter((u) => u.activa && u.uuid !== excluir)
+  return (
+    <fieldset className={estilos.grupo} data-ai-id={`${id}.lugares`}>
+      <legend className={estilos.pregunta}>{pregunta}</legend>
+      <div className={estilos.opciones}>
+        {opciones.map((lugar) => (
+          <Boton
+            key={lugar.uuid}
+            aiId={`${id}.lugar-${lugar.corto}`}
+            variante="secundario"
+            presionado={elegido === lugar.uuid}
+            onClick={() => alElegir(lugar.uuid)}
+          >
+            {nombreDeLugar(lugar, todas)}
+          </Boton>
+        ))}
+      </div>
+      {opciones.length === 0 && <Nota>Aún no hay lugares: créalos en «Puestos y estantes».</Nota>}
+    </fieldset>
+  )
+}
+
+/** Buscar un producto por nombre o código de barras y tocarlo */
+export function ElegirProducto({
+  id,
+  productos,
+  elegido,
+  alElegir,
+}: {
+  id: string
+  productos: ProductoCable[]
+  elegido: ProductoCable | null
+  alElegir: (producto: ProductoCable | null) => void
+}) {
+  const [buscar, setBuscar] = useState('')
+  const encontrados = useMemo(() => {
+    const texto = buscar.trim().toLowerCase()
+    if (!texto) return []
+    return productos
+      .filter((p) => p.nombre.toLowerCase().includes(texto) || p.codigo_barras === buscar.trim())
+      .slice(0, 8)
+  }, [buscar, productos])
+
+  if (elegido) {
+    return (
+      <div className={estilos.elegido} data-ai-id={`${id}.producto-elegido`}>
+        <span>
+          <strong>{elegido.nombre}</strong> · hay{' '}
+          {formatearCantidad(aMilesimas(elegido.stock_actual), elegido.unidad)} en total
+        </span>
+        <Boton aiId={`${id}.cambiar-producto`} variante="discreto" onClick={() => alElegir(null)}>
+          Cambiar producto
+        </Boton>
+      </div>
+    )
+  }
+  return (
+    <div className={estilos.grupo}>
+      <Campo
+        id={`${id}-buscar`}
+        aiId={`${id}.buscar-producto`}
+        etiqueta="¿Qué producto?"
+        ayuda="Escribe parte del nombre o pasa el código de barras"
+        valor={buscar}
+        alCambiar={setBuscar}
+        autoComplete="off"
+      />
+      <div className={estilos.opciones}>
+        {encontrados.map((producto) => (
+          <Boton
+            key={producto.uuid}
+            aiId={`${id}.producto-${producto.uuid}`}
+            variante="secundario"
+            onClick={() => alElegir(producto)}
+          >
+            {producto.nombre}
+          </Boton>
+        ))}
+      </div>
+      {buscar.trim() && encontrados.length === 0 && (
+        <Nota>No hay un producto con ese nombre. Regístralo primero en «Productos».</Nota>
+      )}
+    </div>
+  )
+}
+
+/**
+ * El QR de un puesto o estante, en SVG. Lleva solo el código fijo ("MP-UB-0003", ADR-060):
+ * no cambia si el estante se mueve ni depende de la red. Debajo, el texto para personas.
+ */
+export function CodigoQR({ ubicacion, todas }: { ubicacion: UbicacionCable; todas: UbicacionCable[] }) {
+  const svg = useMemo(() => {
+    const qr = qrcode(0, 'M')
+    qr.addData(ubicacion.codigo, 'Alphanumeric')
+    qr.make()
+    return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })
+  }, [ubicacion.codigo])
+  return (
+    <figure className={estilos.etiqueta} data-ai-id={`puestos.qr-${ubicacion.corto}`}>
+      {/* El SVG lo genera la librería a partir del código: no contiene texto del usuario */}
+      <div className={estilos.qr} dangerouslySetInnerHTML={{ __html: svg }} />
+      <figcaption>
+        <strong>{nombreDeLugar(ubicacion, todas)}</strong>
+        <span className={estilos.codigo}>{ubicacion.codigo}</span>
+      </figcaption>
+    </figure>
+  )
+}

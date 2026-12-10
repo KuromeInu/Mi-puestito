@@ -155,10 +155,11 @@ erDiagram
 
 | Qué | Dónde | Contenido | Protección |
 |---|---|---|---|
-| Usuarios | `usuarios.json` en la carpeta de datos | `{usuario: {proyecto, sal, pin_hash}}` | `.gitignore` + `test_higiene_repo.py` |
+| Usuarios | `usuarios.json` en la carpeta de datos | `{usuario: {proyecto, sal, pin_hash, rol}}`; sin `rol` = dueño (ADR-059) | `.gitignore` + `test_higiene_repo.py` |
 | Orden de modelos de IA | `ia_modelos.json` en la carpeta de datos | Nombres de modelos, latencias, fecha. **Nunca la llave** | Se regenera con `python -m ia.verificar` |
 | Registro para fine-tuning | `ia_registro_<proyecto>.jsonl` en la carpeta de datos | Intercambios en formato chat, seudonimizados, y valoraciones (ADR-038) | Opt-in; `*.jsonl` ignorado y vigilado |
-| Cola offline | IndexedDB `mi-puestito-<proyecto>` en el navegador | `operaciones`, `ventasAbiertas`, `clientes`, `instantaneas`, `ordenesCompra`, `proveedores`, `productos` | Por proyecto; vive en el dispositivo |
+| Cola offline | IndexedDB `mi-puestito-<proyecto>` en el navegador | `operaciones`, `ventasAbiertas`, `clientes`, `instantaneas`, `ordenesCompra`, `proveedores`, `productos`, `ubicaciones`, `avisos` (v6) | Por proyecto; vive en el dispositivo |
+| Puesto del aparato | `localStorage` `puesto-del-dispositivo` | uuid y nombre del puesto donde está este celular | Solo en el dispositivo |
 | Secreto de sesión | `sesion.key` en la carpeta de datos | Firma los tokens en modo local | `*.key` en `.gitignore` y en el test de higiene |
 | Llave de IA | `ia_llave.dpapi` en la carpeta de datos | Cifrada con DPAPI, ligada a la cuenta de Windows (ADR-043) | `*.dpapi` en `.gitignore` y en el test de higiene |
 | Copias automáticas | `respaldos/antes-de-restaurar-<proyecto>-<momento>.db` en la carpeta de datos | Lo que había antes de cada restauración (ADR-044) | `*.db` y `respaldos/` en `.gitignore`. No se borran solas |
@@ -244,44 +245,96 @@ proyecto; hacia el proveedor de IA viajará seudonimizado (ADR-034). Límite de 
 
 Todavía no la usa ninguna ruta: falta conectarla al Asistente (ver D-26 en 05).
 
-## Propuesto: puestos, estantes, gestión de inventario y pedidos externos (ADR-060, 062, 065, 066)
+## Puestos, estantes, traslados, roles y avisos (migración 0009, ADR-059, 060, 066)
 
-Aceptado el diseño de puestos y zonas (2026-12-10); **sin migración todavía**. Pedidos externos es futuro.
+Implementado el 2026-12-10. La migración crea el **Puesto 1** (`id = 1`, `MP-UB-0001`, `P1`, vende y almacena) y le
+asigna todo el inventario anterior: el stock total no cambia.
 
 ```mermaid
 erDiagram
   UBICACIONES ||--o{ UBICACIONES : "un puesto contiene estantes"
   UBICACIONES ||--o{ MOVIMIENTOS_INVENTARIO : "dónde se mueve"
-  UBICACIONES ||--o{ VENTAS : "puesto de la venta"
-  PRODUCTOS ||--o{ MOVIMIENTOS_INVENTARIO : "libro mayor"
-  PEDIDOS_EXTERNOS ||--o{ ITEMS_PEDIDO_EXTERNO : "cascade delete"
-  PRODUCTOS ||--o{ ITEMS_PEDIDO_EXTERNO : "qué se pidió"
+  TRASLADOS ||--o{ ITEMS_TRASLADO : "cascade delete"
+  UBICACIONES ||--o{ TRASLADOS : "origen y destino"
+  PRODUCTOS ||--o{ ITEMS_TRASLADO : "qué se movió"
+  AVISOS ||--o{ AVISOS_LEIDOS : "quién ya lo vio"
   UBICACIONES {
     int id PK
     string uuid UK
     string codigo UK "MP-UB-0007, va en el QR, nunca cambia"
-    string corto "P2-E03, va impreso"
-    string nombre
+    string corto "P2, P2-E03: va impreso"
+    string nombre "único entre hermanos activos"
     string nivel "puesto o estante"
     int padre_id FK "estante: su puesto"
-    bool vende "solo puestos"
-    bool almacena "solo puestos"
+    bool vende "estante: hereda de su puesto"
+    bool almacena
     bool activa
   }
   MOVIMIENTOS_INVENTARIO {
-    int ubicacion_id FK "NUEVO"
+    int ubicacion_id FK "NUEVO, indexado"
     string motivo "+ ingreso, traslado"
     string causa "NUEVO, nullable"
+    string registrado_por "NUEVO: usuario"
+  }
+  TRASLADOS {
+    int id PK
+    string uuid UK
+    int origen_id FK
+    int destino_id FK
+    string nota
+    string registrado_por
+    datetime creado_en
+  }
+  ITEMS_TRASLADO {
+    int id PK
+    string uuid UK "es el origen_ref de sus dos movimientos"
+    int traslado_id FK
+    int producto_id FK
+    decimal cantidad "milésimas, > 0"
   }
   VENTAS {
-    int ubicacion_id FK "NUEVO: puesto"
-    string canal "NUEVO: puesto o pedidosya"
+    string puesto_uuid "NUEVO, sin FK: Ventas no depende de Inventario"
   }
+  AVISOS {
+    int id PK
+    string uuid UK
+    string tipo "traslado, falta_en_puesto, perdida, al_dueno"
+    string mensaje "<= 300"
+    string para_rol "mínimo que lo ve, nullable"
+    string para_usuario "nullable"
+    string autor
+    string puesto_uuid
+    string origen_ref UK "un evento repetido no duplica"
+  }
+  AVISOS_LEIDOS {
+    int id PK
+    int aviso_id FK
+    string usuario "UK con aviso_id"
+  }
+```
+
+| Campo | Regla |
+|---|---|
+| `ubicaciones.codigo` | Lo da el servidor (`MP-UB-%04d`). Sin IP ni puesto: la etiqueta sigue valiendo si cambia la red |
+| `ubicaciones.vende`, `almacena` | En un puesto, al menos uno de los dos; siempre queda al menos un puesto activo que vende. Solo el dueño los cambia |
+| `ubicaciones.activa` | Un puesto o estante con stock no se puede desactivar (409) |
+| stock por puesto | Σ `delta` agrupando por puesto (un estante suma a su padre). `productos.stock_actual` sigue siendo el total |
+| `movimientos_inventario.causa` | `ingreso`: `bonificacion`, `devolucion_cliente`, `stock_inicial`, `otro`. `merma`: `vencido`, `danado`, `regalado`, `consumo_casa`, `perdida`, `otro` |
+| traslado | Dos movimientos (`origen_tipo` `traslado_salida` −, `traslado_entrada` +) con el mismo `origen_ref` (uuid del ítem); respeta `uq_movimiento_origen` |
+| `ventas.puesto_uuid` | El puesto del celular (`stores/puesto.ts`); vacío → el principal. La venta nunca se bloquea por el stock del puesto |
+| `avisos.para_rol` | Rol mínimo: `vendedor` lo ven todos, `dueno` solo el dueño. Roles escalonados (ADR-059) |
+
+### Propuesto: pedidos externos (ADR-065, futuro)
+
+```mermaid
+erDiagram
+  PEDIDOS_EXTERNOS ||--o{ ITEMS_PEDIDO_EXTERNO : "cascade delete"
+  PRODUCTOS ||--o{ ITEMS_PEDIDO_EXTERNO : "qué se pidió"
   PEDIDOS_EXTERNOS {
     int id PK
     string uuid UK
     string plataforma
-    string ref_externa UK
+    string ref_externa UK "un webhook repetido no duplica"
     string estado "recibido, preparando, listo, entregado, cancelado"
     int venta_id "sin FK: lo une un evento"
   }
@@ -295,16 +348,5 @@ erDiagram
   }
 ```
 
-| Campo | Regla |
-|---|---|
-| `ubicaciones.codigo` | Lo que lleva el QR. Sin IP ni puesto: la etiqueta sigue valiendo si cambia la red o el estante pasa a otro puesto |
-| `ubicaciones.vende`, `almacena` | Solo en `nivel = puesto`; pueden ser los dos `true`; al menos un puesto vende. Solo el dueño los cambia |
-| `movimientos_inventario.ubicacion_id` | La migración pone el puesto principal a todo lo anterior. `productos.stock_actual` sigue siendo el total |
-| `movimientos_inventario.causa` | `ingreso`: `bonificacion`, `devolucion_cliente`, `stock_inicial`. `merma`: `vencido`, `danado`, `regalado`, `consumo_casa`, `perdida` |
-| traslado | Dos movimientos (`traslado_salida` −, `traslado_entrada` +) con el mismo `origen_ref`; respeta `uq_movimiento_origen` |
-| `ventas.ubicacion_id` | El puesto que el celular escaneó al empezar el día |
-| `pedidos_externos.ref_externa` | Único: un webhook repetido no duplica el pedido |
-| `pedidos_externos.venta_id` | Sin clave foránea: Ventas y pedidos externos siguen independientes y se unen por evento |
-
-Fuera de la base: `usuarios.json` suma `rol`; `perifericos.json` (puertos y protocolos de balanza e impresoras, modo de
+Fuera de la base: `usuarios.json` suma `rol` (implementado; sin `rol` = dueño); propuesto: `perifericos.json` (puertos y protocolos de balanza e impresoras, modo de
 la XP-365B en la fase 1); certificado TLS y token de la API del DNS en la carpeta de datos (ignorados por git).

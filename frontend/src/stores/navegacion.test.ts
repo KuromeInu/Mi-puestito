@@ -80,3 +80,26 @@ describe('navegación entre pantallas', () => {
     expect(useNavegacion.getState().asistenteAchicado).toBe(false)
   })
 })
+
+describe('pantallas por rol (ADR-059, ADR-066)', () => {
+  it('quien vende solo ve la zona Vender y la ayuda', async () => {
+    const { PANTALLAS } = await import('./navegacion')
+    const { rolAlcanza } = await import('./sesion')
+    const visibles = PANTALLAS.filter((p) => rolAlcanza('vendedor', p.rol)).map((p) => p.clave)
+    expect(visibles).toEqual(['caja', 'ventas', 'fiados', 'gastos', 'avisos', 'asistente'])
+  })
+
+  it('el gestor suma Gestionar, pero no lo del dueño', async () => {
+    const { PANTALLAS } = await import('./navegacion')
+    const { rolAlcanza } = await import('./sesion')
+    const zonas = new Set(PANTALLAS.filter((p) => rolAlcanza('gestor', p.rol)).map((p) => p.zona))
+    expect([...zonas].sort()).toEqual(['asistente', 'gestionar', 'vender'])
+  })
+
+  it('el dueño ve todo y sin rol no se ve nada', async () => {
+    const { PANTALLAS } = await import('./navegacion')
+    const { rolAlcanza } = await import('./sesion')
+    expect(PANTALLAS.every((p) => rolAlcanza('dueno', p.rol))).toBe(true)
+    expect(PANTALLAS.some((p) => rolAlcanza(null, p.rol))).toBe(false)
+  })
+})

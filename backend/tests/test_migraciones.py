@@ -27,7 +27,7 @@ def motor(tmp_path, monkeypatch):
 
 
 def _metadatos():
-    for modulo in ("ventas", "compras", "inventario", "caja", "gastos", "asistente"):
+    for modulo in ("ventas", "compras", "inventario", "caja", "gastos", "asistente", "avisos"):
         importlib.import_module(f"modules.{modulo}.models")
     return database.Base.metadata
 
@@ -50,7 +50,7 @@ def test_el_esquema_migrado_coincide_con_los_modelos(motor):
 def test_migrar_dos_veces_no_cambia_nada(motor):
     migrar(motor)
     migrar(motor)
-    assert _revision_actual(motor) == "0008"
+    assert _revision_actual(motor) == "0009"
 
 
 def test_migrar_datos_de_la_demo_1_conserva_items_y_pasa_a_centimos(motor):
@@ -113,7 +113,7 @@ def test_una_base_creada_antes_de_alembic_se_marca_y_se_migra(motor):
 
     migrar(motor)
 
-    assert _revision_actual(motor) == "0008"
+    assert _revision_actual(motor) == "0009"
     assert "productos" in inspect(motor).get_table_names()
 
 
@@ -129,4 +129,21 @@ def test_las_migraciones_se_pueden_revertir(motor):
     assert _revision_actual(motor) == "0001"
     assert "productos" not in inspect(motor).get_table_names()
     migrar(motor)
-    assert _revision_actual(motor) == "0008"
+    assert _revision_actual(motor) == "0009"
+
+
+def test_el_stock_que_ya_habia_queda_en_el_puesto_1(motor):
+    # ADR-060: un negocio con un solo puesto ve exactamente el mismo stock tras migrar
+    migrar(motor, "0008")
+    with motor.begin() as c:
+        c.execute(text("INSERT INTO productos (id, uuid, nombre, unidad, stock_actual, tiene_vencimiento, creado_en, actualizado_en) "
+                       "VALUES (1, 'p1', 'Arroz', 'kg', 5000, 0, '2026-09-01 10:00:00', '2026-09-01 10:00:00')"))
+        c.execute(text("INSERT INTO movimientos_inventario (producto_id, delta, motivo, origen_tipo, origen_ref, creado_en) "
+                       "VALUES (1, 5000, 'ajuste', 'stock_inicial', 'p1', '2026-09-01 10:00:00')"))
+
+    migrar(motor)
+
+    with motor.connect() as c:
+        puesto = c.execute(text("SELECT id, codigo, corto, nivel, vende, almacena FROM ubicaciones")).one()
+        assert tuple(puesto) == (1, "MP-UB-0001", "P1", "puesto", 1, 1)
+        assert c.execute(text("SELECT ubicacion_id FROM movimientos_inventario")).scalar_one() == 1

@@ -4,9 +4,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from .models import MotivoMovimiento, Unidad
+from .models import CausaIngreso, CausaSalida, MotivoMovimiento, NivelUbicacion, Unidad
 
 Uuid = Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F-]{36}$")]
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -24,6 +24,8 @@ class ProductoEntrada(BaseModel):
     stock_inicial: CantidadNoNegativa | None = None
     codigo_barras: Annotated[str, StringConstraints(max_length=32)] | None = None
     tiene_vencimiento: bool = False
+    # Dónde está el stock inicial; sin esto, en el puesto principal
+    ubicacion_uuid: Uuid | None = None
     ocurrido_en: datetime | None = None
 
 
@@ -52,6 +54,13 @@ class ProductoSalida(BaseModel):
     vence_el: date | None
 
 
+class StockEnPuesto(BaseModel):
+    puesto_uuid: str
+    corto: str
+    nombre: str
+    stock: Decimal
+
+
 class ProductoConEstado(ProductoSalida):
     # Se dice con palabras, no solo con color (Design-System §1)
     bajo_minimo: bool
@@ -59,6 +68,8 @@ class ProductoConEstado(ProductoSalida):
     # Vence en los próximos DIAS_AVISO_VENCE días (o ya venció) y todavía queda stock (D-22)
     vence_pronto: bool
     vencido: bool
+    # Cuánto hay en cada puesto (solo los que tienen algo distinto de cero)
+    stock_por_puesto: list[StockEnPuesto] = []
 
 
 class AjusteEntrada(BaseModel):
@@ -67,16 +78,120 @@ class AjusteEntrada(BaseModel):
     uuid: Uuid
     producto_uuid: Uuid
     contado: CantidadNoNegativa
+    # Qué puesto se contó (un estante cuenta como su puesto); sin esto, el principal
+    ubicacion_uuid: Uuid | None = None
     nota: Annotated[str, StringConstraints(max_length=200)] | None = None
     ocurrido_en: datetime | None = None
 
 
 class MermaEntrada(BaseModel):
+    """Salida sin venta (D-64)."""
+
     uuid: Uuid
     producto_uuid: Uuid
     cantidad: CantidadPositiva
+    causa: CausaSalida = CausaSalida.OTRO
+    ubicacion_uuid: Uuid | None = None
     nota: Annotated[str, StringConstraints(max_length=200)] | None = None
     ocurrido_en: datetime | None = None
+
+
+class IngresoEntrada(BaseModel):
+    """Entrada sin compra (D-63): bonificación, devolución de un cliente, stock inicial."""
+
+    uuid: Uuid
+    producto_uuid: Uuid
+    cantidad: CantidadPositiva
+    causa: CausaIngreso
+    ubicacion_uuid: Uuid | None = None
+    nota: Annotated[str, StringConstraints(max_length=200)] | None = None
+    ocurrido_en: datetime | None = None
+
+
+class ItemTrasladoEntrada(BaseModel):
+    uuid: Uuid
+    producto_uuid: Uuid
+    cantidad: CantidadPositiva
+
+
+class TrasladoEntrada(BaseModel):
+    """Mercadería que ya se movió de un puesto (o estante) a otro (D-57)."""
+
+    uuid: Uuid
+    origen_uuid: Uuid
+    destino_uuid: Uuid
+    items: Annotated[list[ItemTrasladoEntrada], Field(min_length=1, max_length=100)]
+    nota: Annotated[str, StringConstraints(max_length=200)] | None = None
+    ocurrido_en: datetime | None = None
+
+    @model_validator(mode="after")
+    def _items_distintos(self) -> "TrasladoEntrada":
+        # Cada item es la clave de sus dos movimientos: uno repetido se perdería
+        if len({i.uuid for i in self.items}) != len(self.items):
+            raise ValueError("Cada producto del traslado necesita su propio uuid.")
+        return self
+
+
+class ItemTrasladoSalida(BaseModel):
+    uuid: str
+    producto_uuid: str
+    nombre_producto: str
+    cantidad: Decimal
+
+
+class TrasladoSalida(BaseModel):
+    uuid: str
+    origen_uuid: str
+    origen: str
+    destino_uuid: str
+    destino: str
+    nota: str | None
+    registrado_por: str | None
+    creado_en: datetime
+    items: list[ItemTrasladoSalida]
+    avisos: list[str] = []
+
+
+# ---- Puestos y estantes (ADR-060) ----
+
+NombreUbicacion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+class UbicacionEntrada(BaseModel):
+    """Un puesto (lo crea el dueño) o un estante dentro de un puesto (gestor o dueño).
+
+    Se crea con conexión: el código del QR lo asigna el servidor.
+    """
+
+    uuid: Uuid
+    nivel: NivelUbicacion
+    nombre: NombreUbicacion
+    # Solo estantes: el puesto donde están
+    padre_uuid: Uuid | None = None
+    # Solo puestos
+    vende: bool = False
+    almacena: bool = True
+
+
+class UbicacionCambios(BaseModel):
+    nombre: NombreUbicacion | None = None
+    vende: bool | None = None
+    almacena: bool | None = None
+    activa: bool | None = None
+
+
+class UbicacionSalida(BaseModel):
+    uuid: str
+    codigo: str
+    corto: str
+    nombre: str
+    nivel: NivelUbicacion
+    padre_uuid: str | None
+    # El puesto al que pertenece (él mismo si es un puesto)
+    puesto_uuid: str
+    vende: bool
+    almacena: bool
+    activa: bool
 
 
 class AjusteSalida(BaseModel):
@@ -91,6 +206,9 @@ class MovimientoSalida(BaseModel):
     motivo: MotivoMovimiento
     origen_tipo: str
     nota: str | None
+    causa: str | None = None
+    ubicacion: str | None = None
+    registrado_por: str | None = None
     creado_en: datetime
 
 

@@ -1,10 +1,13 @@
-# Módulo: Inventario (frontend)
+# Módulo: Inventario (frontend) — pantalla «Productos»
 
 ## Qué es
 
 Cuánto hay de cada producto (`docs/03-modulos/Modulo-Inventario.md`). Opcional: Ventas y Compras funcionan sin él. El
 stock que manda es el del servidor, Σ movimientos (ADR-031). Nunca se escribe a mano: se cuenta lo que hay y el servidor
 calcula la diferencia.
+
+Está en la zona **Gestionar** del menú, con el nombre «Productos» (ADR-066): la ven gestor y dueño. Quien vende ve el
+stock al vender, pero no entra aquí.
 
 ## Qué datos maneja
 
@@ -18,7 +21,7 @@ calcula la diferencia.
 | ------------------------------ | ------------------------------------------------- |
 | Registrar un producto          | **Nuevo producto** → **Guardar producto**         |
 | Corregir el stock con la vista | **Contar lo que hay** → **Guardar conteo**        |
-| Algo se perdió o venció        | **Registrar merma** → **Guardar merma**           |
+| Algo salió sin venderse        | **Salida sin venta** → causa → **Guardar salida** |
 | Precio de venta y aviso        | **Cambiar precio o mínimo** → **Guardar cambios** |
 | Por qué cambió el stock        | **Ver historial**                                 |
 | Ver lo que se acaba            | **Solo lo que queda poco**                        |
@@ -26,11 +29,17 @@ calcula la diferencia.
 Todo se guarda sin red y se envía por la cola (`sincronizacion/cola.ts`); el stock se refleja al instante y el servidor
 lo confirma.
 
+Por puestos (ADR-060): el conteo y la salida van al puesto de este celular (`stores/puesto.ts`); sin puesto elegido, al
+principal. La tarjeta muestra cuánto hay en cada puesto cuando hay más de uno con mercadería
+(`inventario.por-puesto-<uuid>`), y el historial dice la causa, el lugar (`P1-E02`) y quién lo anotó. `almacen.ts`
+también ofrece `ingreso(...)` y `stockEnPuesto(...)`, que usan las pantallas de `modules/gestion/`. Las causas están en
+`causas.ts`.
+
 ## Cómo debe interactuar la IA
 
 - Puede llevar al operador aquí con `ACCION: ir_a inventario`. Hoy no ve el stock (no está en su contexto): no debe
   decir cuánto queda de nada.
-- Nunca cuenta ni registra mermas por su cuenta.
+- Nunca cuenta ni registra salidas por su cuenta. Puede dejar llenada una salida (D-28) solo para gestor o dueño.
 - Los `data-ai-id` son `inventario.*`; los de cada producto llevan su `uuid`: `inventario.contar-<uuid>`.
 
 ## Límites conocidos

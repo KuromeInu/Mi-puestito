@@ -175,3 +175,10 @@
 .selectorArchivo {
   display: none;
 }
+
+/* Al imprimir etiquetas QR (Puestos y estantes) solo sale la hoja */
+@media print {
+  .barra {
+    display: none;
+  }
+}

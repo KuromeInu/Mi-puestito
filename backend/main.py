@@ -25,7 +25,7 @@ from seguridad import asegurar_usuarios_iniciales
 # "auth" va sin autenticar (es la puerta de entrada); los demás exigen login.
 MODULOS = (
     "auth", "dashboard", "ventas", "compras", "inventario",
-    "caja", "gastos", "analisis", "asistente", "respaldo",
+    "caja", "gastos", "analisis", "asistente", "respaldo", "avisos",
 )
 
 # Módulos que no pudieron cargarse, para que el Dashboard informe la degradación

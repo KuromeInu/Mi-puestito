@@ -124,6 +124,7 @@ def a_salida_con_deudas(venta: Venta, deudas: dict[int, Decimal]) -> VentaSalida
         metodo_pago=venta.metodo_pago,
         abierta_en=venta.abierta_en,
         cerrada_en=venta.cerrada_en,
+        puesto_uuid=venta.puesto_uuid,
         items=venta.items,
         deuda_cliente=deuda,
     )
@@ -187,6 +188,7 @@ def crear_venta(sesion: Session, datos: VentaEntrada) -> tuple[Venta, bool]:
         cliente=cliente,
         nombre_orden=datos.nombre_orden,
         abierta_en=momento,
+        puesto_uuid=datos.puesto_uuid,
     )
 
     if datos.tipo == TipoVenta.VENTA_RAPIDA:
@@ -245,6 +247,7 @@ def agregar_item(sesion: Session, venta_uuid: str, datos: ItemEntrada) -> tuple[
         producto_uuid=item.producto_uuid,
         cantidad=item.cantidad_num,
         nombre_producto=item.nombre_producto,
+        puesto_uuid=venta.puesto_uuid,
     )
     sesion.commit()
     return venta, avisos
@@ -266,6 +269,7 @@ def quitar_item(sesion: Session, venta_uuid: str, item_uuid: str) -> tuple[Venta
         producto_uuid=item.producto_uuid,
         cantidad=item.cantidad_num,
         nombre_producto=item.nombre_producto,
+        puesto_uuid=venta.puesto_uuid,
     )
     venta.items.remove(item)
     _recalcular_total(venta)

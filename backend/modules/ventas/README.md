@@ -12,7 +12,8 @@ Las reglas viven en `servicio.py`; `router.py` solo traduce a HTTP.
   libre).
 - **`ventas`**: `uuid`, tipo (`orden_activa` / `fiado` / `venta_rapida`), cliente (obligatorio en fiado), nombre de la
   orden, estado (`abierta` / `pagada_cerrada` / `fiada` / `pendiente_formalizar`), `monto_total` en céntimos, método de
-  pago, fechas de apertura y cierre.
+  pago, fechas de apertura y cierre, y **`puesto_uuid`**: el puesto donde se vendió (D-58). Es texto, sin clave
+  foránea: Ventas funciona aunque Inventario no esté cargado.
 - **`items_venta`**: `uuid`, producto, cantidad en texto libre, monto, y opcionalmente `producto_uuid` + `cantidad_num`
   para que Inventario descuente stock.
 - **`pagos`**: `uuid`, pagos de ventas y abonos a cuenta (`venta_id` NULL).
@@ -24,7 +25,9 @@ Reglas clave (ver `.ai-context/01-logica-sistema.md`):
 - Deuda = Σ ventas `fiada` − Σ abonos. Nunca se guarda un saldo.
 - Toda escritura es idempotente por `uuid` (201 si creó, 200 si ya existía).
 - Lo que ya ocurrió (un fiado sobre el límite) se guarda y devuelve un **aviso**, no un error.
-- Agregar o quitar un item publica `venta.item_registrado` / `venta.item_anulado` en `eventos.py`.
+- Agregar o quitar un item publica `venta.item_registrado` / `venta.item_anulado` en `eventos.py`, con el `puesto_uuid`
+  de la venta: Inventario descuenta de ese puesto. Si queda negativo, el aviso dice de qué otro puesto traer.
+- Cualquier rol puede vender (ADR-059).
 
 ## Qué acciones permite
 

@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ErrorApi, SinConexion, pedir } from '../../api/cliente'
+import { NOMBRE_ROL, type Rol, type UsuarioCable } from '../../api/contrato'
+import { useSesion } from '../../stores/sesion'
+import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import estilos from './Usuarios.module.css'
+
+/**
+ * Usuarios del negocio (ADR-059), solo para el dueño. Cada persona entra con su nombre y
+ * su PIN, y ve lo que su rol permite. Cambiar el rol vale desde ya, sin volver a ingresar.
+ * Necesita conexión: las cuentas viven en el equipo del puesto, no en el celular.
+ */
+
+const ROLES: { clave: Rol; explicacion: string }[] = [
+  { clave: 'vendedor', explicacion: 'Vende, cobra, fía y anota gastos' },
+  { clave: 'gestor', explicacion: 'Además mueve la mercadería: ingresos, salidas, traslados, compras' },
+  { clave: 'dueno', explicacion: 'Todo, incluido ¿Cómo me va?, usuarios y copias' },
+]
+
+function mensajeDe(error: unknown): string {
+  if (error instanceof SinConexion)
+    return 'Para cambiar usuarios hace falta conexión con el equipo del puesto.'
+  if (error instanceof ErrorApi) return error.detalle
+  return 'No se pudo guardar. Intenta de nuevo.'
+}
+
+function ElegirRol({ id, rol, alElegir }: { id: string; rol: Rol; alElegir: (rol: Rol) => void }) {
+  return (
+    <fieldset className={estilos.grupo}>
+      <legend className={estilos.pregunta}>¿Qué puede hacer?</legend>
+      <div className={estilos.opciones}>
+        {ROLES.map(({ clave, explicacion }) => (
+          <Boton
+            key={clave}
+            aiId={`${id}.rol-${clave}`}
+            variante="secundario"
+            presionado={rol === clave}
+            onClick={() => alElegir(clave)}
+          >
+            {`${NOMBRE_ROL[clave]}: ${explicacion}`}
+          </Boton>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+export function Usuarios() {
+  const yo = useSesion((estado) => estado.usuario)
+  // En la práctica el PIN 0000 es público: el servidor no deja cambiar cuentas (403)
+  const esReal = useSesion((estado) => estado.esReal)
+  const [usuarios, setUsuarios] = useState<UsuarioCable[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [nombre, setNombre] = useState('')
+  const [pin, setPin] = useState('')
+  const [rol, setRol] = useState<Rol>('vendedor')
+  const [editando, setEditando] = useState<string | null>(null)
+  const [pinNuevo, setPinNuevo] = useState('')
+
+  const cargar = useCallback(async () => {
+    try {
+      setUsuarios(await pedir<UsuarioCable[]>('GET', '/api/auth/usuarios'))
+    } catch (fallo) {
+      setError(mensajeDe(fallo))
+    }
+  }, [])
+
+  useEffect(() => {
+    void cargar()
+  }, [cargar])
+
+  const hacer = async (accion: () => Promise<unknown>, exito: string) => {
+    setError(null)
+    setHecho(null)
+    try {
+      await accion()
+      setHecho(exito)
+      await cargar()
+      return true
+    } catch (fallo) {
+      setError(mensajeDe(fallo))
+      return false
+    }
+  }
+
+  const crear = async (evento: FormEvent) => {
+    evento.preventDefault()
+    if (!/^[a-z0-9][a-z0-9_-]{1,29}$/i.test(nombre.trim()))
+      return setError('El nombre va sin espacios ni tildes, por ejemplo: rosa o rosa-p1')
+    if (!/^\d{4,6}$/.test(pin)) return setError('El PIN son 4 a 6 números.')
+    const listo = await hacer(
+      () => pedir('POST', '/api/auth/usuarios', { nombre_usuario: nombre.trim(), rol, pin }),
+      `Listo: ${nombre.trim().toLowerCase()} ya puede entrar con su PIN.`,
+    )
+    if (listo) {
+      setNombre('')
+      setPin('')
+    }
+  }
+
+  return (
+    <main className={estilos.pantalla} data-ai-id="usuarios">
+      <TituloPagina ayuda="Quién entra a la app y qué puede hacer cada uno.">Usuarios</TituloPagina>
+      {error && (
+        <Aviso tipo="error" aiId="usuarios.error">
+          {error}
+        </Aviso>
+      )}
+      {hecho && (
+        <Aviso tipo="exito" aiId="usuarios.hecho">
+          {hecho}
+        </Aviso>
+      )}
+
+      {!esReal && (
+        <Aviso tipo="info" aiId="usuarios.practica">
+          En la práctica las cuentas no se cambian. Para probar cada rol, sal y entra como «demo-gestor» o
+          «demo-vende» con el PIN 0000.
+        </Aviso>
+      )}
+
+      <ul className={estilos.lista} data-ai-id="usuarios.lista">
+        {usuarios.map((u) => (
+          <li key={u.nombre_usuario}>
+            <Tarjeta aiId={`usuarios.usuario-${u.nombre_usuario}`}>
+              <div className={estilos.fila}>
+                <strong>
+                  {u.nombre_usuario}
+                  {u.nombre_usuario === yo ? ' (tú)' : ''}
+                </strong>
+                <span>{NOMBRE_ROL[u.rol]}</span>
+              </div>
+              {!esReal ? null : editando === u.nombre_usuario ? (
+                <div className={estilos.grupo}>
+                  <ElegirRol
+                    id={`usuarios.${u.nombre_usuario}`}
+                    rol={u.rol}
+                    alElegir={(nuevo) =>
+                      void hacer(
+                        () => pedir('PATCH', `/api/auth/usuarios/${u.nombre_usuario}`, { rol: nuevo }),
+                        `${u.nombre_usuario} ahora es «${NOMBRE_ROL[nuevo]}».`,
+                      )
+                    }
+                  />
+                  <Campo
+                    id={`pin-${u.nombre_usuario}`}
+                    aiId={`usuarios.${u.nombre_usuario}.pin`}
+                    etiqueta="PIN nuevo"
+                    ayuda="Opcional: 4 a 6 números"
+                    inputMode="numeric"
+                    type="password"
+                    valor={pinNuevo}
+                    alCambiar={setPinNuevo}
+                  />
+                  <div className={estilos.opciones}>
+                    <Boton
+                      aiId={`usuarios.${u.nombre_usuario}.guardar-pin`}
+                      variante="secundario"
+                      deshabilitado={!/^\d{4,6}$/.test(pinNuevo)}
+                      onClick={() =>
+                        void hacer(
+                          () => pedir('PATCH', `/api/auth/usuarios/${u.nombre_usuario}`, { pin: pinNuevo }),
+                          `El PIN de ${u.nombre_usuario} cambió.`,
+                        ).then(() => setPinNuevo(''))
+                      }
+                    >
+                      Guardar PIN nuevo
+                    </Boton>
+                    {u.nombre_usuario !== yo && (
+                      <Boton
+                        aiId={`usuarios.${u.nombre_usuario}.quitar`}
+                        variante="peligro"
+                        onClick={() =>
+                          void hacer(
+                            () => pedir('DELETE', `/api/auth/usuarios/${u.nombre_usuario}`),
+                            `${u.nombre_usuario} ya no puede entrar.`,
+                          ).then(() => setEditando(null))
+                        }
+                      >
+                        Quitar acceso
+                      </Boton>
+                    )}
+                    <Boton
+                      aiId={`usuarios.${u.nombre_usuario}.cerrar`}
+                      variante="discreto"
+                      onClick={() => setEditando(null)}
+                    >
+                      Listo
+                    </Boton>
+                  </div>
+                </div>
+              ) : (
+                <Boton
+                  aiId={`usuarios.editar-${u.nombre_usuario}`}
+                  variante="discreto"
+                  onClick={() => {
+                    setEditando(u.nombre_usuario)
+                    setPinNuevo('')
+                  }}
+                >
+                  Cambiar rol o PIN
+                </Boton>
+              )}
+            </Tarjeta>
+          </li>
+        ))}
+      </ul>
+
+      {esReal && (
+        <Tarjeta aiId="usuarios.nuevo">
+          <form className={estilos.grupo} onSubmit={crear} noValidate>
+            <TituloSeccion>Agregar una persona</TituloSeccion>
+            <Campo
+              id="usuario-nombre"
+              aiId="usuarios.nuevo-nombre"
+              etiqueta="Nombre para entrar"
+              ayuda="Sin espacios ni tildes, por ejemplo: rosa"
+              valor={nombre}
+              alCambiar={setNombre}
+              autoComplete="off"
+            />
+            <Campo
+              id="usuario-pin"
+              aiId="usuarios.nuevo-pin"
+              etiqueta="PIN"
+              ayuda="4 a 6 números. Díselo en persona, no por mensaje."
+              inputMode="numeric"
+              type="password"
+              valor={pin}
+              alCambiar={setPin}
+              autoComplete="new-password"
+            />
+            <ElegirRol id="usuarios.nuevo" rol={rol} alElegir={setRol} />
+            <Boton aiId="usuarios.nuevo-guardar" tipo="submit">
+              Agregar persona
+            </Boton>
+            <Nota>Siempre queda al menos un dueño: no se puede quitar al último.</Nota>
+          </form>
+        </Tarjeta>
+      )}
+    </main>
+  )
+}

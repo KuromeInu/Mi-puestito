@@ -69,6 +69,8 @@ class VentaEntrada(_Operacion):
     # Solo venta rápida: el monto cobrado y cómo se cobró
     monto: MontoPositivo | None = None
     metodo_pago: MetodoPago | None = None
+    # Dónde se vende (D-58): el puesto que el celular tiene elegido. Opcional
+    puesto_uuid: Uuid | None = None
 
 
 class ItemEntrada(_Operacion):
@@ -119,6 +121,7 @@ class VentaSalida(BaseModel):
     metodo_pago: MetodoPago | None
     abierta_en: datetime
     cerrada_en: datetime | None
+    puesto_uuid: str | None = None
     items: list[ItemVentaSalida]
     # Solo fiado: cuánto debe el cliente en total (derivado, nunca guardado)
     deuda_cliente: Decimal | None = None

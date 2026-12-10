@@ -8,11 +8,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 
 from fechas import dia_peruano
-from seguridad import proyecto_autenticado
+from seguridad import proyecto_autenticado, solo_dueno
 
 from . import servicio
 
-router = APIRouter(prefix="/api/respaldo", tags=["respaldo"])
+# La copia tiene TODOS los datos del negocio: solo el dueño (ADR-059)
+router = APIRouter(prefix="/api/respaldo", tags=["respaldo"], dependencies=[Depends(solo_dueno)])
 
 
 @router.get(

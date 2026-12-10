@@ -114,6 +114,8 @@ class ItemRecepcionEntrada(BaseModel):
 
 class RecepcionEntrada(_Operacion):
     items: Annotated[list[ItemRecepcionEntrada], Field(min_length=1, max_length=100)]
+    # A qué puesto entra lo recibido (D-63). Sin esto, al primero que almacena
+    destino_uuid: Uuid | None = None
 
 
 class ItemOrdenCompraSalida(BaseModel):

@@ -3,11 +3,12 @@ import { SinConexion, pedir } from '../../api/cliente'
 import { leerResumen, type ResumenCaja, type ResumenDashboardCable } from '../../api/contrato'
 import { baseDe } from '../../sincronizacion/base-local'
 import { useSincronizacion } from '../../sincronizacion/cola'
-import { useNavegacion } from '../../stores/navegacion'
-import { useSesion } from '../../stores/sesion'
+import { rolDePantalla, useNavegacion } from '../../stores/navegacion'
+import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import estilos from './Dashboard.module.css'
 import { EnCaja } from './EnCaja'
+import { ElegirPuesto } from '../../componentes/puesto/ElegirPuesto'
 import { estaAtrasado, formatearFechaLarga, formatearFechaRelativa } from './formato'
 import { Icono, type NombreIcono } from '../../ui/iconos'
 import type { Pantalla } from '../../stores/navegacion'
@@ -125,6 +126,9 @@ function useResumen() {
 export function Dashboard() {
   const { datos, error, cargar } = useResumen()
   const irA = useNavegacion((estado) => estado.irA)
+  const rol = useSesion((estado) => estado.rol)
+  // Solo los atajos que este rol puede abrir (ADR-066)
+  const accesos = ACCESOS.filter(({ destino }) => rolAlcanza(rol, rolDePantalla(destino)))
 
   return (
     <main className={estilos.pantalla} data-ai-id="dashboard">
@@ -135,12 +139,14 @@ export function Dashboard() {
         </span>
       </div>
 
+      <ElegirPuesto />
+
       <section aria-labelledby="que-hacer" className={estilos.accesos} data-ai-id="dashboard.accesos">
         <h2 id="que-hacer" className={estilos.preguntaAccesos}>
           ¿Qué quieres hacer?
         </h2>
         <div className={estilos.cuadriculaAccesos}>
-          {ACCESOS.map(({ aiId, icono, texto, ayuda, destino, ventaRapida }) => (
+          {accesos.map(({ aiId, icono, texto, ayuda, destino, ventaRapida }) => (
             <button
               key={aiId}
               type="button"
@@ -198,6 +204,10 @@ export function Dashboard() {
 
 function ContenidoCaja({ resumen }: { resumen: ResumenCaja }) {
   const irA = useNavegacion((estado) => estado.irA)
+  const puedeVerProductos = rolAlcanza(
+    useSesion((estado) => estado.rol),
+    'gestor',
+  )
 
   return (
     <>
@@ -208,9 +218,11 @@ function ContenidoCaja({ resumen }: { resumen: ResumenCaja }) {
               ? 'Un producto vence esta semana o ya venció: véndelo primero o retíralo.'
               : `${resumen.productosPorVencer} productos vencen esta semana o ya vencieron: véndelos primero o retíralos.`}
           </Aviso>
-          <Boton aiId="dashboard.ver-por-vencer" variante="secundario" onClick={() => irA('inventario')}>
-            Ver en Inventario
-          </Boton>
+          {puedeVerProductos && (
+            <Boton aiId="dashboard.ver-por-vencer" variante="secundario" onClick={() => irA('inventario')}>
+              Ver en Productos
+            </Boton>
+          )}
         </div>
       )}
       <section className={estilos.resumen}>

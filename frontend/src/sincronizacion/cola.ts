@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { ErrorApi, SinConexion, pedir } from '../api/cliente'
+import { useSesion } from '../stores/sesion'
 import { baseDe, type Operacion } from './base-local'
 
 /**
@@ -15,6 +16,9 @@ import { baseDe, type Operacion } from './base-local'
  *   mostrársela al operador; la cola sigue con las demás.
  * - Error del servidor (5xx) → se detiene y reintenta más tarde.
  * - Reenviar es seguro: el servidor es idempotente por uuid.
+ * - Cada operación sabe quién la anotó. Si en la tablet entró otra persona, la
+ *   operación espera ("retenida") a que su autor vuelva a entrar: así un traslado
+ *   del gestor no se rechaza con el rol de la vendedora ni queda a su nombre.
  */
 
 export type Enviar = (operacion: Operacion) => Promise<unknown>
@@ -23,6 +27,8 @@ type AlAplicar = (operacion: Operacion, respuesta: unknown) => void
 
 interface EstadoSincronizacion {
   pendientes: number
+  /** Anotadas por otra persona en esta tablet: esperan a que ella vuelva a entrar */
+  retenidas: Operacion[]
   rechazadas: Operacion[]
   sincronizando: boolean
   sinConexion: boolean
@@ -30,6 +36,7 @@ interface EstadoSincronizacion {
 
 export const useSincronizacion = create<EstadoSincronizacion>()(() => ({
   pendientes: 0,
+  retenidas: [],
   rechazadas: [],
   sincronizando: false,
   sinConexion: false,
@@ -51,6 +58,7 @@ async function actualizarConteos(proyecto: string): Promise<void> {
   const base = baseDe(proyecto)
   useSincronizacion.setState({
     pendientes: await base.operaciones.where('estado').equals('pendiente').count(),
+    retenidas: await base.operaciones.where('estado').equals('retenida').toArray(),
     rechazadas: await base.operaciones.where('estado').equals('rechazada').toArray(),
   })
 }
@@ -69,6 +77,7 @@ export async function encolar(
     creadaEn,
     estado: 'pendiente',
     intentos: 0,
+    autor: useSesion.getState().usuario ?? undefined,
   })
   await actualizarConteos(proyecto)
   void procesarCola(proyecto, enviar)
@@ -84,6 +93,12 @@ export function procesarCola(proyecto: string, enviar: Enviar = enviarPorDefecto
       for (;;) {
         const siguiente = await base.operaciones.where('estado').equals('pendiente').first()
         if (!siguiente?.id) break
+        const usuario = useSesion.getState().usuario
+        if (siguiente.autor && usuario && siguiente.autor !== usuario) {
+          await base.operaciones.update(siguiente.id, { estado: 'retenida' })
+          await actualizarConteos(proyecto)
+          continue
+        }
         try {
           const respuesta = await enviar(siguiente)
           await base.operaciones.delete(siguiente.id)
@@ -109,6 +124,23 @@ export function procesarCola(proyecto: string, enviar: Enviar = enviarPorDefecto
   return procesando
 }
 
+/**
+ * Quien acaba de entrar recupera lo que anotó antes de que otra persona usara la tablet.
+ * Vuelven a la cola con su número de orden de siempre: siguen saliendo en el orden en que se hicieron.
+ */
+export async function liberarRetenidas(proyecto: string): Promise<void> {
+  const usuario = useSesion.getState().usuario
+  const base = baseDe(proyecto)
+  if (usuario) {
+    await base.operaciones
+      .where('estado')
+      .equals('retenida')
+      .and((op) => op.autor === usuario)
+      .modify({ estado: 'pendiente' })
+  }
+  await actualizarConteos(proyecto)
+}
+
 /** El operador leyó el rechazo y lo descarta. */
 export async function descartarRechazada(proyecto: string, id: number): Promise<void> {
   await baseDe(proyecto).operaciones.delete(id)
@@ -121,7 +153,7 @@ export async function descartarRechazada(proyecto: string, id: number): Promise<
  */
 export function iniciarSincronizacion(proyecto: string, intervaloMs = 20_000): () => void {
   const intentar = () => void procesarCola(proyecto)
-  void actualizarConteos(proyecto).then(intentar)
+  void liberarRetenidas(proyecto).then(intentar)
   window.addEventListener('online', intentar)
   const temporizador = window.setInterval(intentar, intervaloMs)
   return () => {

@@ -8,8 +8,10 @@ import {
   type OrdenCompraCable,
   type ProductoFrecuenteCable,
   type ProveedorCable,
+  type UbicacionCable,
 } from '../../api/contrato'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { usePuesto } from '../../stores/puesto'
 import { diaPeruano, useCompras, type EntradaRecepcion, type ItemNuevo } from './almacen'
 import estilos from './Compras.module.css'
 
@@ -408,6 +410,9 @@ export function ChecklistRecepcion({
   const recibir = useCompras((estado) => estado.recibir)
   const [marcas, setMarcas] = useState<Record<string, Marca>>({})
   const [enInventario, setEnInventario] = useState<ProductoInventario[]>([])
+  // Dónde se descarga (ADR-066). Por defecto, el puesto de este celular
+  const [lugares, setLugares] = useState<UbicacionCable[]>([])
+  const [destino, setDestino] = useState<string | null>(usePuesto.getState().puestoUuid)
   const [error, setError] = useState<string | null>(null)
 
   // Lo ya confirmado en una llegada anterior no se vuelve a preguntar
@@ -418,6 +423,10 @@ export function ChecklistRecepcion({
     pedir<ProductoInventario[]>('GET', '/api/inventario/productos')
       .then(setEnInventario)
       .catch(() => setEnInventario([]))
+    // Igual de opcional: sin la lista, el servidor elige el primer puesto que almacena
+    pedir<UbicacionCable[]>('GET', '/api/inventario/ubicaciones')
+      .then((todas) => setLugares(todas.filter((u) => u.activa)))
+      .catch(() => setLugares([]))
   }, [])
 
   const marcaDe = (uuid: string) => marcas[uuid] ?? MARCA_VACIA
@@ -465,7 +474,7 @@ export function ChecklistRecepcion({
     if (entradas.every((e) => e.estado === 'pendiente')) {
       return setError('Marca al menos un producto: llegó, no llegó o cambió.')
     }
-    void recibir(orden.uuid, entradas)
+    void recibir(orden.uuid, entradas, destino)
     alTerminar()
   }
 
@@ -474,6 +483,32 @@ export function ChecklistRecepcion({
       <TituloPagina>{`Llegó el pedido de ${orden.proveedor}`}</TituloPagina>
       <Nota>Revisa cada producto. Lo que marques como pendiente queda para cuando llegue.</Nota>
       {error && <Aviso tipo="error">{error}</Aviso>}
+
+      {lugares.length > 1 && (
+        <fieldset className={estilos.bloque} data-ai-id="compras.recepcion-destino">
+          <legend className={estilos.nombre}>¿Dónde se descarga?</legend>
+          <div className={estilos.opciones}>
+            {lugares.map((lugar) => {
+              const puesto = lugares.find((u) => u.uuid === lugar.puesto_uuid)
+              const texto =
+                lugar.nivel === 'puesto'
+                  ? lugar.nombre
+                  : `${lugar.corto} · ${lugar.nombre} (${puesto?.nombre ?? ''})`
+              return (
+                <Boton
+                  key={lugar.uuid}
+                  aiId={`compras.recepcion-destino-${lugar.corto}`}
+                  variante="secundario"
+                  presionado={destino === lugar.uuid}
+                  onClick={() => setDestino(lugar.uuid)}
+                >
+                  {texto}
+                </Boton>
+              )
+            })}
+          </div>
+        </fieldset>
+      )}
 
       {porConfirmar.map((item) => {
         const marca = marcaDe(item.uuid)

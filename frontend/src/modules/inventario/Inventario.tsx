@@ -4,16 +4,19 @@ import {
   aCentimos,
   aSoles,
   leerMontoEscrito,
+  type CausaSalida,
   type MovimientoCable,
   type ProductoCable,
   type Unidad,
 } from '../../api/contrato'
 import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useSesion } from '../../stores/sesion'
+import { usePuesto } from '../../stores/puesto'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { senalar } from '../../componentes/asistente/senalar'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { aMilesimas, formatearCantidad, leerCantidadEscrita, useInventario } from './almacen'
+import { CAUSAS_SALIDA, NOMBRE_CAUSA } from './causas'
 import { productoPorNombre } from './nombres'
 import estilos from './Inventario.module.css'
 
@@ -34,7 +37,9 @@ const MOTIVOS: Record<MovimientoCable['motivo'], string> = {
   anulacion_venta: 'Venta anulada',
   compra: 'Llegó en un pedido',
   ajuste: 'Conteo',
-  merma: 'Merma',
+  merma: 'Salida sin venta',
+  ingreso: 'Ingreso sin compra',
+  traslado: 'Traslado',
 }
 
 const NOMBRE_UNIDAD_SUELTA: Record<Unidad, string> = { unidad: 'unidad', kg: 'kilo', litro: 'litro' }
@@ -191,8 +196,10 @@ function AccionProducto({
   const [minimo, setMinimo] = useState(producto.stock_minimo ?? '')
   const [venceEl, setVenceEl] = useState(producto.vence_el ?? '')
   const [nota, setNota] = useState(llenado?.nota ?? '')
+  const [causa, setCausa] = useState<CausaSalida>('otro')
   const [error, setError] = useState<string | null>(null)
   const [movimientos, setMovimientos] = useState<MovimientoCable[] | null>(null)
+  const puesto = usePuesto((estado) => estado.nombre)
 
   useEffect(() => {
     if (accion !== 'movimientos') return
@@ -220,7 +227,10 @@ function AccionProducto({
               <span>
                 {/* El stock inicial se guarda como ajuste: se nombra por su origen */}
                 {m.origen_tipo === 'stock_inicial' ? 'Stock inicial' : MOTIVOS[m.motivo]}
+                {m.causa ? ` · ${NOMBRE_CAUSA[m.causa] ?? m.causa}` : ''}
                 {m.nota && m.origen_tipo !== 'stock_inicial' ? ` · ${m.nota}` : ''}
+                {m.ubicacion ? ` · ${m.ubicacion}` : ''}
+                {m.registrado_por ? ` · lo anotó ${m.registrado_por}` : ''}
               </span>
               <span className={aMilesimas(m.delta) < 0 ? estilos.negativo : estilos.positivo}>
                 {aMilesimas(m.delta) > 0 ? '+' : ''}
@@ -257,8 +267,8 @@ function AccionProducto({
     if (cantidad === null) return setError('Escribe la cantidad con números, por ejemplo 12 o 1.5')
     if (accion === 'contar') void contar(producto.uuid, cantidad)
     else {
-      if (cantidad === 0) return setError('La merma tiene que ser más que cero.')
-      void merma(producto.uuid, cantidad, nota.trim())
+      if (cantidad === 0) return setError('La salida tiene que ser más que cero.')
+      void merma(producto.uuid, cantidad, nota.trim(), causa)
     }
     alTerminar()
   }
@@ -267,15 +277,39 @@ function AccionProducto({
     accion === 'contar'
       ? `¿Cuánto hay de verdad? (${formatearCantidad(2000, producto.unidad).split(' ')[1]})`
       : accion === 'merma'
-        ? '¿Cuánto se perdió o venció?'
+        ? '¿Cuánto salió sin venderse?'
         : 'Precio de venta nuevo'
 
   return (
     <form className={estilos.bloque} onSubmit={guardar} data-ai-id={`inventario.${accion}-${producto.uuid}`}>
       {error && <Aviso tipo="error">{error}</Aviso>}
-      {llenado && <Nota>Lo llenó el Asistente: revísalo y toca «Guardar merma». Aún no se guardó nada.</Nota>}
+      {llenado && (
+        <Nota>Lo llenó el Asistente: revísalo y toca «Guardar salida». Aún no se guardó nada.</Nota>
+      )}
       {accion === 'contar' && (
-        <Nota>Cuenta lo que hay en el puesto. El sistema calcula la diferencia y la guarda como conteo.</Nota>
+        <Nota>
+          Cuenta lo que hay en {puesto ?? 'el puesto'}. El sistema calcula la diferencia y la guarda como
+          conteo.
+        </Nota>
+      )}
+      {accion === 'merma' && (
+        <fieldset className={estilos.grupoCausa}>
+          <legend className={estilos.pregunta}>¿Por qué salió?</legend>
+          <div className={estilos.acciones}>
+            {CAUSAS_SALIDA.map(({ clave, nombre }) => (
+              <Boton
+                key={clave}
+                aiId={`inventario.merma-causa-${clave}`}
+                variante="secundario"
+                presionado={causa === clave}
+                onClick={() => setCausa(clave)}
+              >
+                {nombre}
+              </Boton>
+            ))}
+          </div>
+          {causa === 'perdida' && <Nota>Una pérdida le llega como aviso solo al dueño.</Nota>}
+        </fieldset>
       )}
       <div className={estilos.filaCampos}>
         <Campo
@@ -321,7 +355,7 @@ function AccionProducto({
       </div>
       <div className={estilos.acciones}>
         <Boton aiId={`inventario.${accion}-guardar`} tipo="submit">
-          {accion === 'contar' ? 'Guardar conteo' : accion === 'merma' ? 'Guardar merma' : 'Guardar cambios'}
+          {accion === 'contar' ? 'Guardar conteo' : accion === 'merma' ? 'Guardar salida' : 'Guardar cambios'}
         </Boton>
         <Boton aiId={`inventario.${accion}-cancelar`} variante="discreto" onClick={alTerminar}>
           Cancelar
@@ -387,6 +421,14 @@ function TarjetaProducto({
           {formatearCantidad(stock, producto.unidad)}
         </div>
       </div>
+      {/* Cuánto hay en cada puesto (ADR-060): solo si hay más de uno con mercadería */}
+      {producto.stock_por_puesto.length > 1 && (
+        <p className={estilos.porPuesto} data-ai-id={`inventario.por-puesto-${producto.uuid}`}>
+          {producto.stock_por_puesto
+            .map((s) => `${s.nombre}: ${formatearCantidad(aMilesimas(s.stock), producto.unidad)}`)
+            .join(' · ')}
+        </p>
+      )}
       {/* El estado se dice con palabras: el color solo acompaña (Design-System §1) */}
       {producto.descuadre && (
         <Aviso tipo="error">El sistema dice que hay menos de cero. Cuenta cuánto hay de verdad.</Aviso>
@@ -429,7 +471,7 @@ function TarjetaProducto({
             variante="secundario"
             onClick={() => setAccion('merma')}
           >
-            Registrar merma
+            Salida sin venta
           </Boton>
           <Boton
             aiId={`inventario.precio-${producto.uuid}`}

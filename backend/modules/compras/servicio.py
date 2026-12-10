@@ -269,6 +269,7 @@ def registrar_recepcion(
             cantidad=entrada.cantidad_stock,
             monto=item.monto_sustituto if cambiado else item.monto,
             vence_el=entrada.vence_el,
+            destino_uuid=datos.destino_uuid,
             ocurrido_en=datos.ocurrido_en,
         )
 

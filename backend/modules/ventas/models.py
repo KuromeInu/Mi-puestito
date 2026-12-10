@@ -101,6 +101,9 @@ class Venta(Base):
     metodo_pago: Mapped[MetodoPago | None] = mapped_column(_enum(MetodoPago))
     abierta_en: Mapped[datetime] = mapped_column(FechaHoraUTC, default=ahora_utc)
     cerrada_en: Mapped[datetime | None] = mapped_column(FechaHoraUTC)
+    # Puesto donde se vendió (D-58). Es el uuid de una ubicación de Inventario,
+    # SIN clave foránea: Ventas funciona aunque Inventario no esté cargado.
+    puesto_uuid: Mapped[str | None] = mapped_column(String(36))
 
     cliente: Mapped[Cliente | None] = relationship(back_populates="ventas")
     # Al borrar una venta se van con ella sus items y sus pagos: si quedaran

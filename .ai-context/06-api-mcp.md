@@ -44,7 +44,10 @@ sequenceDiagram
 - **Escrituras serializadas (D-02):** las rutas que escriben usan `obtener_sesion_escritura` (`BEGIN IMMEDIATE`); las de
   lectura, `obtener_sesion`.
 - **Paginación:** `limite` y `desde` en los listados (por defecto 50, máximo 200; productos: 100 y 500).
-- **Errores:** `401` sesión, `422` validación de Pydantic, `429` intentos, `503` Asistente no disponible. Las reglas de
+- **Roles (ADR-059):** el token es `proyecto:usuario:rol:vence:firma` y el rol se relee de `usuarios.json` en cada
+  petición. Escalonados: `vendedor` < `gestor` < `dueno`. Una ruta que el rol no alcanza da `403`. En las tablas de abajo,
+  **[gestor]** o **[dueño]** marca el rol mínimo; sin marca, cualquier rol.
+- **Errores:** `401` sesión, `403` rol, `422` validación de Pydantic, `429` intentos, `503` Asistente no disponible. Las reglas de
   negocio devuelven el código que fija `servicio.py` (`ErrorDeVenta`, `ErrorDeInventario`) con un `detail` legible.
 - **Montos:** string decimal en soles (`"485.50"`); el frontend los convierte a céntimos en `api/contrato.ts` (ADR-033).
 
@@ -58,8 +61,8 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
 | GET | `/api/salud` | – | `{estado, modulos_degradados, eventos_con_fallas}` | Responde `ok` aunque haya módulos caídos; el humo del ejecutable exige `modulos_degradados == []` (ADR-029) |
-| POST | `/api/auth/ingresar` | `IngresoEntrada {nombre_usuario, pin}` | `IngresoSalida {token, proyecto, nombre_proyecto, es_real}` | `401` credenciales, `429` espera |
-| GET | `/api/auth/cuentas` | – | `CuentaVisible[] {nombre_usuario, nombre_proyecto, es_real}` | Para la pantalla de ingreso; nunca incluye PIN, hash ni sal |
+| POST | `/api/auth/ingresar` | `IngresoEntrada {nombre_usuario, pin}` | `IngresoSalida {token, proyecto, nombre_proyecto, es_real, usuario, rol}` | `401` credenciales, `429` espera |
+| GET | `/api/auth/cuentas` | – | `CuentaVisible[] {nombre_usuario, nombre_proyecto, es_real, rol}` | Para la pantalla de ingreso; nunca incluye PIN, hash ni sal |
 
 ### Dashboard (token)
 
@@ -89,20 +92,27 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 | GET | `/api/ventas/fiados` | – | `ClienteConDeuda[]` | Clientes con deuda, del que más debe al que menos |
 | POST | `/api/ventas/abonos` | `AbonoEntrada {uuid, cliente_uuid, monto, metodo_pago?}` | `AbonoSalida` (incluye `deuda_restante`) | Paga parte o todo un fiado. Idempotente |
 
-### Inventario (token · ADR-031)
+### Inventario (token · ADR-031 · escrituras [gestor])
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
-| GET | `/api/inventario/productos` | `buscar?`, `solo_bajo_minimo`, `limite`, `desde` | `ProductoConEstado[]` | Incluye `bajo_minimo` y `descuadre` |
+| GET | `/api/inventario/productos` | `buscar?`, `solo_bajo_minimo`, `limite`, `desde` | `ProductoConEstado[]` | Incluye `bajo_minimo`, `descuadre` y `stock_por_puesto [{puesto_uuid, corto, nombre, stock}]` |
 | POST | `/api/inventario/productos` | `ProductoEntrada {uuid, nombre, unidad?, precio_venta?, stock_inicial?, stock_minimo?, codigo_barras?, tiene_vencimiento?}` | `ProductoConEstado` | Idempotente |
 | PATCH | `/api/inventario/productos/{uuid}` | `ProductoCambios` | `ProductoConEstado` | |
 | GET | `/api/inventario/productos/{uuid}/movimientos` | `limite`, `desde` | `MovimientoSalida[]` | Por qué cambió el stock: ventas, compras y ajustes |
-| POST | `/api/inventario/ajustes` | `AjusteEntrada {uuid, producto_uuid, contado, nota?}` | `AjusteSalida {producto, diferencia}` | Conteo físico: fija el stock y registra la diferencia |
-| POST | `/api/inventario/mermas` | `MermaEntrada {uuid, producto_uuid, cantidad, nota?}` | `ProductoConEstado` | |
+| POST | `/api/inventario/ajustes` | `AjusteEntrada {uuid, producto_uuid, contado, ubicacion_uuid?, nota?}` | `AjusteSalida {producto, diferencia}` | Conteo físico del puesto (sin puesto: el principal) |
+| POST | `/api/inventario/mermas` | `MermaEntrada {uuid, producto_uuid, cantidad, causa?, ubicacion_uuid?, nota?}` | `ProductoConEstado` | Salida sin venta. `causa`: vencido, danado, regalado, consumo_casa, perdida, otro (por defecto). `perdida` avisa solo al dueño |
+| POST | `/api/inventario/ingresos` | `IngresoEntrada {uuid, producto_uuid, cantidad, causa (bonificacion\|devolucion_cliente\|stock_inicial\|otro), ubicacion_uuid?, nota?, ocurrido_en?}` | `ProductoConEstado` | Entra mercadería sin compra |
+| POST | `/api/inventario/traslados` | `TrasladoEntrada {uuid, origen_uuid, destino_uuid, nota?, ocurrido_en?, items (1–100) [{uuid, producto_uuid, cantidad}]}` | `TrasladoSalida {…, avisos}` | Dos movimientos por ítem; origen = destino → `422`; `avisos` si el origen queda en negativo |
+| GET | `/api/inventario/traslados` | `limite` | `TrasladoSalida[]` | Los más recientes primero |
+| GET | `/api/inventario/ubicaciones` | `incluir_inactivas` | `UbicacionSalida[]` | Crea el Puesto 1 si no hay ninguno |
+| GET | `/api/inventario/ubicaciones/codigo/{codigo}` | – | `UbicacionSalida` | El código del QR (`MP-UB-0003`); `404` si no existe |
+| POST | `/api/inventario/ubicaciones` | `UbicacionEntrada {uuid, nivel (puesto\|estante), nombre, padre_uuid?, vende?, almacena?}` | `UbicacionSalida` | Estante [gestor]; puesto [dueño]. Nombre repetido entre hermanos activos → `409` |
+| PATCH | `/api/inventario/ubicaciones/{uuid}` | `UbicacionCambios {nombre?, vende?, almacena?, activa?}` | `UbicacionSalida` | `vende`, `almacena` y `activa` de un puesto [dueño]; desactivar con stock → `409`; quedarse sin puesto que vende → `409` |
 | GET | `/api/inventario/descuadres` | – | `ProductoConEstado[]` | Stock negativo: se vendió más de lo registrado |
 | GET | `/api/inventario/conciliacion` | – | `Descuadre[]` | Control interno: debe estar siempre vacío (stock = Σ movimientos) |
 
-### Compras (token · ADR-045)
+### Compras (token · ADR-045 · [gestor])
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
@@ -112,10 +122,10 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 | GET | `/api/compras/ordenes` | `estado?` repetible, `limite`, `desde` | `OrdenCompraSalida[]` con items | |
 | POST | `/api/compras/ordenes` | `OrdenEntrada {uuid, proveedor_uuid, estado? (borrador\|pendiente), fecha_estimada_llegada?, notas?, items (1–100) [{uuid, nombre_producto, cantidad?, monto}]}` | `ResultadoOrden {orden, avisos}` | `201`/`200`; el total lo calcula el servidor |
 | PATCH | `/api/compras/ordenes/{uuid}/estado` | `{estado: pendiente\|en_camino}` | `ResultadoOrden` | Solo hacia adelante; atrás → `409` |
-| POST | `/api/compras/ordenes/{uuid}/recepcion` | `RecepcionEntrada {items [{item_uuid, estado, producto_sustituto?, monto_sustituto?, cantidad_stock?}]}` | `ResultadoOrden` | Recalcula `monto_real`; publica `compra.item_recibido`; reescribir → `409` |
+| POST | `/api/compras/ordenes/{uuid}/recepcion` | `RecepcionEntrada {destino_uuid?, items [{item_uuid, estado, producto_sustituto?, monto_sustituto?, cantidad_stock?}]}` | `ResultadoOrden` | Recalcula `monto_real`; publica `compra.item_recibido`; reescribir → `409` |
 | POST | `/api/compras/ordenes/{uuid}/cerrar` | — | `ResultadoOrden` | Solo desde `recibida` |
 
-### Respaldo (token · ADR-044)
+### Respaldo (token · ADR-044 · [dueño])
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
@@ -139,10 +149,10 @@ publica `compra.pagada` y Gastos anota el pago.
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
-| POST | `/api/asistente/preguntar` | `PreguntaEntrada {mensaje (1–500), historial? [{rol: operador\|asistente, texto}] (≤ 12), pantalla_actual? (caja\|ventas\|fiados\|compras\|gastos\|inventario\|asistente)}` | `RespuestaSalida {respuesta, acciones [{tipo: ir_a\|resaltar, pantalla, etiqueta, automatica, apartado}], borrador? {items [{nombre, cantidad, precio?}], para?}, id_respuesta, modelo}` | Responde con el mismo resumen que ve el operador. Seudonimiza resumen, pregunta e historial antes de salir al proveedor y restituye los nombres en la respuesta (ADR-034). `acciones` solo trae pantallas de la lista blanca (ADR-037). `503` si no hay proveedor configurado |
+| POST | `/api/asistente/preguntar` | `PreguntaEntrada {mensaje (1–500), historial? [{rol: operador\|asistente, texto}] (≤ 12), pantalla_actual? (caja\|ventas\|fiados\|compras\|gastos\|inventario\|asistente)}` | `RespuestaSalida {respuesta, acciones [{tipo: ir_a\|resaltar, pantalla, etiqueta, automatica, apartado}], borrador? {items [{nombre, cantidad, precio?}], para?}, id_respuesta, modelo}` | Responde con el mismo resumen que ve el operador; las cifras de semana y mes solo al dueño. `acciones` solo trae pantallas que el rol ve (`ROL_DE_PANTALLA`). Seudonimiza resumen, pregunta e historial antes de salir al proveedor y restituye los nombres en la respuesta (ADR-034). `acciones` solo trae pantallas de la lista blanca (ADR-037). `503` si no hay proveedor configurado |
 | POST | `/api/asistente/valoracion` | `ValoracionEntrada {id_respuesta, util}` | `204` | "Me sirvió" / "No me sirvió". Se guarda solo si el registro está activo (ADR-038) |
 | GET | `/api/asistente/estado` | — | `EstadoAsistente {listo, puede_guardar_llave, llave_guardada}` | Nunca incluye la llave |
-| POST | `/api/asistente/llave` | `LlaveEntrada {llave}` | `EstadoAsistente` | Solo modo local, Windows y desde el mismo equipo (`403`); mal copiada o rechazada → `400`, sin repetirla (ADR-043) |
+| POST | `/api/asistente/llave` | `LlaveEntrada {llave}` | `EstadoAsistente` | [dueño]. Solo modo local, Windows y desde el mismo equipo (`403`); mal copiada o rechazada → `400`, sin repetirla (ADR-043) |
 | DELETE | `/api/asistente/llave` | — | `EstadoAsistente` | Mismas condiciones |
 
 ## 4. Proveedor de IA (salida del backend)
@@ -188,10 +198,34 @@ cantidad?, medio?: efectivo|yape_plin, ambito?: puesto|hogar, categoria?, nota?}
 `GASTO:` o `MERMA:` del modelo; solo si el operador pidió anotar y con el monto solo si él lo dijo. La app lo abre en
 Fiados, Gastos o Inventario sin guardarlo.
 
-### Análisis (token, Fase 7)
+### Análisis (token, Fase 7 · [dueño])
 
 | Método | Ruta | Respuesta | Notas |
 |---|---|---|---|
 | GET | `/api/analisis?periodo=semana\|mes\|mes_pasado` | `AnalisisDelPeriodo {periodo, desde, hasta, vendido, ventas, pagado_a_proveedores, gastos_del_puesto, gastos_de_la_casa, resultado_del_negocio, libre, fiados_por_cobrar, por_dia [{dia, vendido, gastado}], mejores_productos [{nombre, vendido, ganancia_estimada}], no_disponibles}` | Solo lectura; un período desconocido da `422` |
 
 El contexto del Asistente suma `semana` y `mes` con esas cifras; `pantalla_actual` acepta `analisis`.
+
+### Usuarios y roles (token, ADR-059)
+
+| Método | Ruta | Entrada | Respuesta | Notas |
+|---|---|---|---|---|
+| GET | `/api/auth/yo` | — | `CuentaActual {usuario, rol}` | Cualquier rol: la app lo usa para enterarse de un cambio de rol |
+| GET | `/api/auth/usuarios` | — | `UsuarioSalida[] {nombre_usuario, rol}` | [dueño]. Solo los del proyecto; nunca PIN, hash ni sal |
+| POST | `/api/auth/usuarios` | `UsuarioEntrada {nombre_usuario, rol, pin (4–6 dígitos)}` | `UsuarioSalida` | [dueño]. `201`; nombre usado → `409` |
+| PATCH | `/api/auth/usuarios/{nombre}` | `UsuarioCambios {rol?, pin?}` | `UsuarioSalida` | [dueño]. Dejar el negocio sin dueño → `409` |
+| DELETE | `/api/auth/usuarios/{nombre}` | — | `204` | [dueño]. A sí mismo o al último dueño → `409` |
+
+### Avisos (token, D-46, D-66)
+
+| Método | Ruta | Entrada | Respuesta | Notas |
+|---|---|---|---|---|
+| GET | `/api/avisos` | `limite` (50, máx. 200) | `AvisoSalida[] {uuid, tipo, mensaje, para_rol, autor, puesto_uuid, creado_en, leido}` | Solo los que el rol y el usuario pueden ver |
+| GET | `/api/avisos/pendientes` | — | `Pendientes {sin_leer}` | La app lo pregunta cada 30 s |
+| POST | `/api/avisos/{uuid}/leido` | — | `204` | Por usuario; idempotente |
+| POST | `/api/avisos/al-dueno` | `AvisarAlDuenoEntrada {uuid, mensaje (1–300), puesto_uuid?, ocurrido_en?}` | `AvisoSalida` | Cualquier rol; `201`/`200` |
+
+Los demás avisos los crean los módulos por el evento `aviso.nuevo` (pérdida, traslado, falta en el puesto), con un
+`origen_ref` único que evita duplicados.
+
+`VentaEntrada` y `VentaSalida` suman `puesto_uuid?`: el puesto del celular. Las ventas son de cualquier rol.

@@ -1,0 +1,125 @@
+/* Zona Gestionar (ADR-066). CSS Module. Solo tokens. */
+
+.pantalla {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--esp-4) var(--esp-3) var(--esp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.formulario,
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+fieldset.grupo {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.pregunta {
+  font-size: var(--tam-subtitulo);
+  font-weight: 600;
+  margin-bottom: var(--esp-1);
+}
+
+.opciones,
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.elegido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font-size: var(--tam-nombre);
+}
+
+.lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font-size: var(--tam-nombre);
+}
+
+.nota {
+  font-size: var(--tam-nota);
+  color: var(--texto-suave);
+}
+
+.estantes {
+  list-style: none;
+  padding: 0 0 0 var(--esp-3);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+/* Etiquetas QR: en pantalla una cuadrícula; al imprimir, solo ellas */
+.etiquetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--esp-3);
+}
+
+.etiqueta {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-1);
+  text-align: center;
+  padding: var(--esp-2);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  break-inside: avoid;
+}
+
+.etiqueta figcaption {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--tam-nombre);
+}
+
+.qr {
+  width: 10rem;
+  height: 10rem;
+}
+
+.qr svg {
+  width: 100%;
+  height: 100%;
+}
+
+.codigo {
+  font-size: var(--tam-nota);
+  color: var(--texto-suave);
+}
+
+@media print {
+  .noImprimir {
+    display: none;
+  }
+}

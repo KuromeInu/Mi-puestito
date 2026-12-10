@@ -19,9 +19,9 @@ import threading
 import time
 from dataclasses import dataclass
 
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 
-from proyectos import proyecto_valido
+from proyectos import PROYECTOS, proyecto_valido
 from rutas import ruta_secreto, ruta_usuarios
 
 PIN_DEMO_FIJO = "0000"
@@ -33,6 +33,16 @@ DURACION_TOKEN_SEGUNDOS = 12 * 60 * 60  # una jornada de trabajo
 INTENTOS_LIBRES = 5
 ESPERA_INICIAL_SEGUNDOS = 30
 ESPERA_MAXIMA_SEGUNDOS = 15 * 60
+
+# Roles (ADR-059, ADR-066). Son escalonados: cada uno puede lo del anterior.
+# vendedor: zona Vender (ventas, fiados, caja del día, gastos)
+# gestor:   + zona Gestionar (productos, ingresos, salidas sin venta, traslados, compras)
+# dueno:    + ¿Cómo me va?, usuarios, puestos que venden o almacenan, respaldo, llave de IA
+ROLES = ("vendedor", "gestor", "dueno")
+NIVEL_ROL = {rol: nivel for nivel, rol in enumerate(ROLES)}
+# Las cuentas creadas antes de los roles eran el único operador: quedan como dueño
+ROL_POR_DEFECTO = "dueno"
+NOMBRE_ROL = {"vendedor": "Vende", "gestor": "Gestiona", "dueno": "Dueño"}
 
 # "local" = escritorio y desarrollo; "production" = servidor en la nube
 ENTORNO = os.environ.get("MI_PUESTITO_ENTORNO", "local").strip().lower()
@@ -54,7 +64,12 @@ def _cargar_usuarios() -> dict:
 
 
 def _guardar_usuarios(usuarios: dict) -> None:
-    ruta_usuarios().write_text(json.dumps(usuarios, indent=2))
+    # Se escribe aparte y se reemplaza de una vez: quien lee en ese momento (cada petición
+    # relee el rol) ve el archivo anterior o el nuevo, nunca uno a medias
+    ruta = ruta_usuarios()
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    temporal.write_text(json.dumps(usuarios, indent=2))
+    os.replace(temporal, ruta)
 
 
 def asegurar_usuarios_iniciales() -> None:
@@ -75,6 +90,15 @@ def asegurar_usuarios_iniciales() -> None:
             "pin_hash": _hash_pin(PIN_DEMO_FIJO, sal),
         }
         cambios = True
+
+    # Cuentas de práctica para probar los roles con la demo (mismo PIN público)
+    for nombre, rol in (("demo-gestor", "gestor"), ("demo-vende", "vendedor")):
+        if nombre not in usuarios:
+            sal = secrets.token_hex(16)
+            usuarios[nombre] = {
+                "proyecto": "demo", "sal": sal, "pin_hash": _hash_pin(PIN_DEMO_FIJO, sal), "rol": rol,
+            }
+            cambios = True
 
     if "anita" not in usuarios:
         pin = os.environ.get("MI_PUESTITO_ANITA_PIN")
@@ -125,6 +149,31 @@ def _registrar_fallo(nombre_usuario: str) -> None:
             estado.bloqueado_hasta = time.monotonic() + espera
 
 
+@dataclass(frozen=True)
+class Cuenta:
+    """Quién está usando la app: su negocio, su usuario y su rol."""
+
+    proyecto: str
+    usuario: str
+    rol: str
+
+    def puede(self, rol_minimo: str) -> bool:
+        return NIVEL_ROL[self.rol] >= NIVEL_ROL[rol_minimo]
+
+
+def rol_de(datos_usuario: dict) -> str:
+    rol = datos_usuario.get("rol", ROL_POR_DEFECTO)
+    return rol if rol in NIVEL_ROL else ROL_POR_DEFECTO
+
+
+def autenticar(nombre_usuario: str, pin: str) -> Cuenta | None:
+    """Como `verificar_credenciales`, pero devuelve la cuenta completa (con su rol)."""
+    proyecto = verificar_credenciales(nombre_usuario, pin)
+    if proyecto is None:
+        return None
+    return Cuenta(proyecto, nombre_usuario, rol_de(_cargar_usuarios()[nombre_usuario]))
+
+
 def verificar_credenciales(nombre_usuario: str, pin: str) -> str | None:
     """Devuelve la clave del proyecto si el PIN es correcto; si no, None.
 
@@ -155,8 +204,101 @@ def cuentas_registradas() -> list[tuple[str, str]]:
     usuarios = _cargar_usuarios()
     return sorted(
         ((nombre, datos["proyecto"]) for nombre, datos in usuarios.items()),
-        key=lambda par: (par[0] != "demo", par[0]),
+        key=lambda par: (not par[0].startswith("demo"), par[0]),
     )
+
+
+# ---- Usuarios del negocio (solo el dueño los administra, ADR-059) ----
+
+PATRON_USUARIO = r"^[a-z0-9][a-z0-9_-]{1,29}$"
+
+
+class ErrorDeUsuarios(Exception):
+    def __init__(self, mensaje: str, codigo: int = 409):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+        self.codigo = codigo
+
+
+_candado_usuarios = threading.Lock()
+MAX_USUARIOS_POR_NEGOCIO = 20
+
+
+def _exigir_negocio_real(proyecto: str) -> None:
+    """En la práctica el PIN 0000 es público: nadie cambia sus cuentas ni crea otras que
+    aparecerían en la pantalla de ingreso de todos (revisión 2026-12-10)."""
+    negocio = PROYECTOS.get(proyecto)
+    if negocio is None or not negocio.es_real:
+        raise ErrorDeUsuarios(
+            "En la práctica las cuentas no se cambian. Para probar cada rol, entra como "
+            "demo-gestor o demo-vende con el PIN 0000.",
+            403,
+        )
+
+
+def usuarios_del_proyecto(proyecto: str) -> list[tuple[str, str]]:
+    """(usuario, rol) de las cuentas de un negocio. Nunca PIN, hash ni sal."""
+    return sorted(
+        (nombre, rol_de(datos))
+        for nombre, datos in _cargar_usuarios().items()
+        if datos["proyecto"] == proyecto
+    )
+
+
+def _quedaria_sin_dueno(usuarios: dict, proyecto: str, sin: str) -> bool:
+    return not any(
+        nombre != sin and datos["proyecto"] == proyecto and rol_de(datos) == "dueno"
+        for nombre, datos in usuarios.items()
+    )
+
+
+def crear_usuario(proyecto: str, nombre_usuario: str, rol: str, pin: str) -> None:
+    if rol not in NIVEL_ROL:
+        raise ErrorDeUsuarios("Ese rol no existe.", 422)
+    _exigir_negocio_real(proyecto)
+    with _candado_usuarios:
+        usuarios = _cargar_usuarios()
+        if nombre_usuario in usuarios:
+            raise ErrorDeUsuarios(f"Ya existe un usuario llamado «{nombre_usuario}».")
+        if sum(d["proyecto"] == proyecto for d in usuarios.values()) >= MAX_USUARIOS_POR_NEGOCIO:
+            raise ErrorDeUsuarios(f"Un negocio puede tener hasta {MAX_USUARIOS_POR_NEGOCIO} personas.")
+        sal = secrets.token_hex(16)
+        usuarios[nombre_usuario] = {
+            "proyecto": proyecto, "sal": sal, "pin_hash": _hash_pin(pin, sal), "rol": rol,
+        }
+        _guardar_usuarios(usuarios)
+
+
+def cambiar_usuario(proyecto: str, nombre_usuario: str, rol: str | None, pin: str | None) -> None:
+    _exigir_negocio_real(proyecto)
+    with _candado_usuarios:
+        usuarios = _cargar_usuarios()
+        datos = usuarios.get(nombre_usuario)
+        if datos is None or datos["proyecto"] != proyecto:
+            raise ErrorDeUsuarios("No encontramos ese usuario.", 404)
+        if rol is not None:
+            if rol not in NIVEL_ROL:
+                raise ErrorDeUsuarios("Ese rol no existe.", 422)
+            if rol != "dueno" and _quedaria_sin_dueno(usuarios, proyecto, nombre_usuario):
+                raise ErrorDeUsuarios("El negocio necesita al menos un dueño.")
+            datos["rol"] = rol
+        if pin is not None:
+            datos["sal"] = secrets.token_hex(16)
+            datos["pin_hash"] = _hash_pin(pin, datos["sal"])
+        _guardar_usuarios(usuarios)
+
+
+def quitar_usuario(proyecto: str, nombre_usuario: str) -> None:
+    _exigir_negocio_real(proyecto)
+    with _candado_usuarios:
+        usuarios = _cargar_usuarios()
+        datos = usuarios.get(nombre_usuario)
+        if datos is None or datos["proyecto"] != proyecto:
+            return  # quitar dos veces no falla
+        if _quedaria_sin_dueno(usuarios, proyecto, nombre_usuario):
+            raise ErrorDeUsuarios("El negocio necesita al menos un dueño.")
+        del usuarios[nombre_usuario]
+        _guardar_usuarios(usuarios)
 
 
 # ---- Token de sesión ----
@@ -211,9 +353,15 @@ def _secreto_local() -> str:
 _SECRETO = _secreto_de_firma()
 
 
-def crear_token(proyecto: str) -> str:
+def crear_token(proyecto: str, usuario: str | None = None, rol: str = ROL_POR_DEFECTO) -> str:
+    """Token `proyecto:usuario:rol:vence:firma` (ADR-059).
+
+    Sin usuario, es la cuenta principal del proyecto (la que se llama como él).
+    El rol viaja en el token, pero al verificarlo manda el de `usuarios.json`:
+    si el dueño cambia o quita a alguien, vale desde la siguiente petición.
+    """
     vence = int(time.time()) + DURACION_TOKEN_SEGUNDOS
-    cuerpo = f"{proyecto}:{vence}"
+    cuerpo = f"{proyecto}:{usuario or proyecto}:{rol}:{vence}"
     firma = hmac.new(_SECRETO, cuerpo.encode(), hashlib.sha256).hexdigest()
     return f"{cuerpo}:{firma}"
 
@@ -223,13 +371,14 @@ class SesionInvalida(Exception):
     motivo: str
 
 
-def _verificar_token(token: str) -> str:
+def _verificar_token(token: str) -> Cuenta:
     try:
-        proyecto, vence, firma = token.split(":")
+        proyecto, usuario, rol, vence, firma = token.split(":")
     except ValueError:
-        raise SesionInvalida("token con formato inválido") from None
+        # Un token de antes de los roles (`proyecto:vence:firma`) cae aquí: se vuelve a ingresar una vez
+        raise SesionInvalida("la sesión cambió de formato, vuelve a ingresar") from None
 
-    cuerpo = f"{proyecto}:{vence}"
+    cuerpo = f"{proyecto}:{usuario}:{rol}:{vence}"
     firma_esperada = hmac.new(_SECRETO, cuerpo.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(firma, firma_esperada):
         raise SesionInvalida("firma inválida")
@@ -237,12 +386,21 @@ def _verificar_token(token: str) -> str:
         raise SesionInvalida("la sesión venció, vuelve a ingresar")
     if not proyecto_valido(proyecto):
         raise SesionInvalida("proyecto desconocido")
-    return proyecto
+    usuarios = _cargar_usuarios()
+    if usuarios:
+        # Manda lo guardado: un usuario quitado o con otro rol no sigue con el de su token
+        datos = usuarios.get(usuario)
+        if datos is None or datos["proyecto"] != proyecto:
+            raise SesionInvalida("ese usuario ya no existe, vuelve a ingresar")
+        rol = rol_de(datos)
+    elif rol not in NIVEL_ROL:
+        raise SesionInvalida("rol desconocido")
+    return Cuenta(proyecto, usuario, rol)
 
 
-def proyecto_autenticado(authorization: str | None = Header(default=None)) -> str:
+def cuenta_autenticada(authorization: str | None = Header(default=None)) -> Cuenta:
     """Dependencia de FastAPI: exige `Authorization: Bearer <token>` válido
-    y devuelve la clave del proyecto (demo / anita) al que da acceso."""
+    y devuelve la cuenta (negocio, usuario y rol)."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Falta iniciar sesión")
     token = authorization.removeprefix("Bearer ").strip()
@@ -250,3 +408,34 @@ def proyecto_autenticado(authorization: str | None = Header(default=None)) -> st
         return _verificar_token(token)
     except SesionInvalida as error:
         raise HTTPException(status_code=401, detail=error.motivo) from error
+
+
+def proyecto_autenticado(cuenta: Cuenta = Depends(cuenta_autenticada)) -> str:
+    """Dependencia de FastAPI: la clave del proyecto (demo / anita) al que da acceso el token."""
+    return cuenta.proyecto
+
+
+def exigir_rol(rol_minimo: str):
+    """Dependencia: solo deja pasar a ese rol o a uno mayor (ADR-059).
+
+    La pantalla esconde lo que el rol no ve, pero quien decide es el servidor.
+    """
+    if rol_minimo not in NIVEL_ROL:
+        raise ValueError(rol_minimo)
+
+    def _dependencia(cuenta: Cuenta = Depends(cuenta_autenticada)) -> Cuenta:
+        if not cuenta.puede(rol_minimo):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Tu usuario no tiene permiso para esto. "
+                    f"Pídeselo a alguien con el rol «{NOMBRE_ROL[rol_minimo]}»."
+                ),
+            )
+        return cuenta
+
+    return _dependencia
+
+
+solo_gestor = exigir_rol("gestor")
+solo_dueno = exigir_rol("dueno")

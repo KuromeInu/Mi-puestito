@@ -57,6 +57,7 @@
       "nota",
       "ocurrido_en",
       "producto_uuid",
+      "ubicacion_uuid",
       "uuid"
     ]
   },
@@ -114,6 +115,40 @@
       "ocurrido_en",
       "uuid",
       "yape_inicial"
+    ]
+  },
+  "AvisarAlDuenoEntrada": {
+    "required": [
+      "mensaje",
+      "uuid"
+    ],
+    "properties": [
+      "mensaje",
+      "ocurrido_en",
+      "puesto_uuid",
+      "uuid"
+    ]
+  },
+  "AvisoSalida": {
+    "required": [
+      "autor",
+      "creado_en",
+      "leido",
+      "mensaje",
+      "para_rol",
+      "puesto_uuid",
+      "tipo",
+      "uuid"
+    ],
+    "properties": [
+      "autor",
+      "creado_en",
+      "leido",
+      "mensaje",
+      "para_rol",
+      "puesto_uuid",
+      "tipo",
+      "uuid"
     ]
   },
   "BorradorVenta": {
@@ -223,6 +258,16 @@
       "ocurrido_en"
     ]
   },
+  "CuentaActual": {
+    "required": [
+      "rol",
+      "usuario"
+    ],
+    "properties": [
+      "rol",
+      "usuario"
+    ]
+  },
   "CuentaVisible": {
     "required": [
       "es_real",
@@ -232,7 +277,8 @@
     "properties": [
       "es_real",
       "nombre_proyecto",
-      "nombre_usuario"
+      "nombre_usuario",
+      "rol"
     ]
   },
   "Descuadre": {
@@ -364,28 +410,22 @@
       "detail"
     ]
   },
-  "IngresoEntrada": {
-    "required": [
-      "nombre_usuario",
-      "pin"
-    ],
-    "properties": [
-      "nombre_usuario",
-      "pin"
-    ]
-  },
   "IngresoSalida": {
     "required": [
       "es_real",
       "nombre_proyecto",
       "proyecto",
-      "token"
+      "rol",
+      "token",
+      "usuario"
     ],
     "properties": [
       "es_real",
       "nombre_proyecto",
       "proyecto",
-      "token"
+      "rol",
+      "token",
+      "usuario"
     ]
   },
   "ItemBorrador": {
@@ -462,6 +502,32 @@
       "vence_el"
     ]
   },
+  "ItemTrasladoEntrada": {
+    "required": [
+      "cantidad",
+      "producto_uuid",
+      "uuid"
+    ],
+    "properties": [
+      "cantidad",
+      "producto_uuid",
+      "uuid"
+    ]
+  },
+  "ItemTrasladoSalida": {
+    "required": [
+      "cantidad",
+      "nombre_producto",
+      "producto_uuid",
+      "uuid"
+    ],
+    "properties": [
+      "cantidad",
+      "nombre_producto",
+      "producto_uuid",
+      "uuid"
+    ]
+  },
   "ItemVentaSalida": {
     "required": [
       "cantidad",
@@ -496,9 +562,11 @@
     ],
     "properties": [
       "cantidad",
+      "causa",
       "nota",
       "ocurrido_en",
       "producto_uuid",
+      "ubicacion_uuid",
       "uuid"
     ]
   },
@@ -511,11 +579,14 @@
       "origen_tipo"
     ],
     "properties": [
+      "causa",
       "creado_en",
       "delta",
       "motivo",
       "nota",
-      "origen_tipo"
+      "origen_tipo",
+      "registrado_por",
+      "ubicacion"
     ]
   },
   "OrdenActivaResumen": {
@@ -589,6 +660,14 @@
       "uuid"
     ]
   },
+  "Pendientes": {
+    "required": [
+      "sin_leer"
+    ],
+    "properties": [
+      "sin_leer"
+    ]
+  },
   "PreguntaEntrada": {
     "required": [
       "mensaje"
@@ -636,6 +715,7 @@
       "precio_venta",
       "stock_actual",
       "stock_minimo",
+      "stock_por_puesto",
       "tiene_vencimiento",
       "unidad",
       "uuid",
@@ -657,6 +737,7 @@
       "stock_inicial",
       "stock_minimo",
       "tiene_vencimiento",
+      "ubicacion_uuid",
       "unidad",
       "uuid"
     ]
@@ -741,6 +822,7 @@
       "items"
     ],
     "properties": [
+      "destino_uuid",
       "items",
       "ocurrido_en"
     ]
@@ -814,6 +896,20 @@
       "yape_plin"
     ]
   },
+  "StockEnPuesto": {
+    "required": [
+      "corto",
+      "nombre",
+      "puesto_uuid",
+      "stock"
+    ],
+    "properties": [
+      "corto",
+      "nombre",
+      "puesto_uuid",
+      "stock"
+    ]
+  },
   "TotalesPorMedio": {
     "required": [
       "efectivo",
@@ -824,6 +920,47 @@
       "yape_plin"
     ]
   },
+  "TrasladoEntrada": {
+    "required": [
+      "destino_uuid",
+      "items",
+      "origen_uuid",
+      "uuid"
+    ],
+    "properties": [
+      "destino_uuid",
+      "items",
+      "nota",
+      "ocurrido_en",
+      "origen_uuid",
+      "uuid"
+    ]
+  },
+  "TrasladoSalida": {
+    "required": [
+      "creado_en",
+      "destino",
+      "destino_uuid",
+      "items",
+      "nota",
+      "origen",
+      "origen_uuid",
+      "registrado_por",
+      "uuid"
+    ],
+    "properties": [
+      "avisos",
+      "creado_en",
+      "destino",
+      "destino_uuid",
+      "items",
+      "nota",
+      "origen",
+      "origen_uuid",
+      "registrado_por",
+      "uuid"
+    ]
+  },
   "TurnoPrevio": {
     "required": [
       "rol",
@@ -832,6 +969,85 @@
     "properties": [
       "rol",
       "texto"
+    ]
+  },
+  "UbicacionCambios": {
+    "required": [],
+    "properties": [
+      "activa",
+      "almacena",
+      "nombre",
+      "vende"
+    ]
+  },
+  "UbicacionEntrada": {
+    "required": [
+      "nivel",
+      "nombre",
+      "uuid"
+    ],
+    "properties": [
+      "almacena",
+      "nivel",
+      "nombre",
+      "padre_uuid",
+      "uuid",
+      "vende"
+    ]
+  },
+  "UbicacionSalida": {
+    "required": [
+      "activa",
+      "almacena",
+      "codigo",
+      "corto",
+      "nivel",
+      "nombre",
+      "padre_uuid",
+      "puesto_uuid",
+      "uuid",
+      "vende"
+    ],
+    "properties": [
+      "activa",
+      "almacena",
+      "codigo",
+      "corto",
+      "nivel",
+      "nombre",
+      "padre_uuid",
+      "puesto_uuid",
+      "uuid",
+      "vende"
+    ]
+  },
+  "UsuarioCambios": {
+    "required": [],
+    "properties": [
+      "pin",
+      "rol"
+    ]
+  },
+  "UsuarioEntrada": {
+    "required": [
+      "nombre_usuario",
+      "pin",
+      "rol"
+    ],
+    "properties": [
+      "nombre_usuario",
+      "pin",
+      "rol"
+    ]
+  },
+  "UsuarioSalida": {
+    "required": [
+      "nombre_usuario",
+      "rol"
+    ],
+    "properties": [
+      "nombre_usuario",
+      "rol"
     ]
   },
   "ValidationError": {
@@ -869,6 +1085,7 @@
       "monto",
       "nombre_orden",
       "ocurrido_en",
+      "puesto_uuid",
       "tipo",
       "uuid"
     ]
@@ -898,7 +1115,35 @@
       "metodo_pago",
       "monto_total",
       "nombre_orden",
+      "puesto_uuid",
       "tipo",
+      "uuid"
+    ]
+  },
+  "modules__auth__schemas__IngresoEntrada": {
+    "required": [
+      "nombre_usuario",
+      "pin"
+    ],
+    "properties": [
+      "nombre_usuario",
+      "pin"
+    ]
+  },
+  "modules__inventario__schemas__IngresoEntrada": {
+    "required": [
+      "cantidad",
+      "causa",
+      "producto_uuid",
+      "uuid"
+    ],
+    "properties": [
+      "cantidad",
+      "causa",
+      "nota",
+      "ocurrido_en",
+      "producto_uuid",
+      "ubicacion_uuid",
       "uuid"
     ]
   }

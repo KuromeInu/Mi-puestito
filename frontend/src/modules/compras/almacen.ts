@@ -90,7 +90,8 @@ interface EstadoCompras {
     borrador?: boolean
   }) => Promise<void>
   avanzar: (orden: string, estado: 'pendiente' | 'en_camino') => Promise<void>
-  recibir: (orden: string, entradas: EntradaRecepcion[]) => Promise<void>
+  /** `destino`: el puesto o estante donde se descarga (ADR-066); sin él, el primer puesto que almacena */
+  recibir: (orden: string, entradas: EntradaRecepcion[], destino?: string | null) => Promise<void>
   /** "Ya le pagué": cierra el pedido; con `medio`, la caja lo descuenta como gasto (D-24) */
   cerrar: (orden: string, medio?: 'efectivo' | 'yape_plin') => Promise<void>
   descartarAviso: (indice: number) => void
@@ -274,11 +275,12 @@ export const useCompras = create<EstadoCompras>()((set, get) => {
       )
     },
 
-    recibir: async (uuid, entradas) => {
+    recibir: async (uuid, entradas, destino) => {
       const orden = buscar(uuid)
       if (!orden) return
       reemplazar(aplicarRecepcion(orden, entradas))
       await enviar('POST', `/api/compras/ordenes/${uuid}/recepcion`, `Recibir pedido de ${orden.proveedor}`, {
+        destino_uuid: destino ?? null,
         items: entradas.map((entrada) => ({
           item_uuid: entrada.itemUuid,
           estado: entrada.estado,

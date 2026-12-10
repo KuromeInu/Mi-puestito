@@ -22,10 +22,16 @@ import seguridad
 from database import obtener_sesion
 from fechas import dia_peruano
 from ia import borrador, configuracion, formularios, llave_local, registro
-from ia.acciones import accion_por_tema, corregir_destino, marcar_automatica, pide_ir_o_hacer
+from ia.acciones import (
+    accion_por_tema,
+    corregir_destino,
+    marcar_automatica,
+    pide_ir_o_hacer,
+    solo_las_del_rol,
+)
 from ia.privacidad import seudonimizar_resumen
 from ia.servicio import AsistenteNoDisponible, armar_mensajes, preguntar
-from seguridad import proyecto_autenticado
+from seguridad import Cuenta, cuenta_autenticada, proyecto_autenticado, solo_dueno
 
 from .schemas import EstadoAsistente, LlaveEntrada, PreguntaEntrada, RespuestaSalida, ValoracionEntrada
 
@@ -57,7 +63,9 @@ def _clientes_que_deben(sesion: Session) -> list[dict]:
     return [{"nombre": nombres[cid], "deuda": f"{deuda:.2f}"} for cid, deuda in deudas if cid in nombres]
 
 
-def _resumen_del_proyecto(sesion: Session) -> dict:
+def _resumen_del_proyecto(sesion: Session, ve_resultados: bool = True) -> dict:
+    """Lo que el Asistente sabe del negocio. Sin `ve_resultados` (quien no es
+    dueño) no lleva la semana ni el mes: el Asistente ve lo mismo que su rol."""
     try:
         from modules.dashboard.servicio import calcular_resumen
 
@@ -82,6 +90,14 @@ def _resumen_del_proyecto(sesion: Session) -> dict:
     except Exception:  # noqa: BLE001 — sin Caja, se responde con lo demás
         sesion.rollback()
     try:
+        # Los nombres exactos sirven a quien vende: "3 leches" se enlaza a su producto y descuenta stock
+        resumen["productos_del_inventario"] = _nombres_de_productos(sesion)
+    except Exception:  # noqa: BLE001 — sin Inventario, la orden se llena con el nombre que dijo el operador
+        sesion.rollback()
+    if not ve_resultados:
+        # La semana y el mes son del dueño (ADR-059)
+        return resumen
+    try:
         # La semana y el mes (Fase 7): "¿cuánto vendí esta semana?" ya tiene respuesta
         from modules.analisis.servicio import del_periodo
 
@@ -100,10 +116,6 @@ def _resumen_del_proyecto(sesion: Session) -> dict:
                 )
             }
     except Exception:  # noqa: BLE001 — sin Análisis, solo las cifras de hoy
-        sesion.rollback()
-    try:
-        resumen["productos_del_inventario"] = _nombres_de_productos(sesion)
-    except Exception:  # noqa: BLE001 — sin Inventario, la orden se llena con el nombre que dijo el operador
         sesion.rollback()
     return resumen
 
@@ -127,10 +139,12 @@ def _nombres_de_productos(sesion: Session) -> list[str]:
 async def preguntar_endpoint(
     datos: PreguntaEntrada,
     sesion: Session = Depends(obtener_sesion),
-    proyecto: str = Depends(proyecto_autenticado),
+    cuenta: Cuenta = Depends(cuenta_autenticada),
 ) -> RespuestaSalida:
+    proyecto = cuenta.proyecto
     # El Asistente responde con el mismo resumen que ve el operador: no inventa cifras
-    resumen = _resumen_del_proyecto(sesion)
+    resumen = _resumen_del_proyecto(sesion, ve_resultados=cuenta.puede("dueno"))
+    resumen["rol_del_operador"] = seguridad.NOMBRE_ROL[cuenta.rol]
     if datos.pantalla_actual:
         resumen["pantalla_actual"] = datos.pantalla_actual
     anonimo, alias = seudonimizar_resumen(resumen)
@@ -178,7 +192,10 @@ async def preguntar_endpoint(
         respuesta=texto,
         acciones=marcar_automatica(
             datos.mensaje,
-            accion_por_tema(datos.mensaje, corregir_destino(datos.mensaje, respuesta.acciones)),
+            solo_las_del_rol(
+                accion_por_tema(datos.mensaje, corregir_destino(datos.mensaje, respuesta.acciones)),
+                cuenta.rol,
+            ),
         ),
         borrador=(
             {"items": items, "para": alias.reidentificar(respuesta.para) if respuesta.para else None}
@@ -235,7 +252,7 @@ def estado_del_asistente(
     return _estado(request)
 
 
-@router.post("/llave", response_model=EstadoAsistente)
+@router.post("/llave", response_model=EstadoAsistente, dependencies=[Depends(solo_dueno)])
 async def guardar_llave(
     datos: LlaveEntrada, request: Request, _proyecto: str = Depends(proyecto_autenticado)
 ) -> EstadoAsistente:
@@ -254,7 +271,7 @@ async def guardar_llave(
     return _estado(request)
 
 
-@router.delete("/llave", response_model=EstadoAsistente)
+@router.delete("/llave", response_model=EstadoAsistente, dependencies=[Depends(solo_dueno)])
 def quitar_llave(request: Request, _proyecto: str = Depends(proyecto_autenticado)) -> EstadoAsistente:
     """Olvida la llave guardada en este dispositivo."""
     if not _se_puede_guardar(configuracion.leer().proveedor, request):

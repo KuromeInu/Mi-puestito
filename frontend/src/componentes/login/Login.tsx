@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CuentaVisibleCable } from '../../api/contrato'
+import { NOMBRE_ROL, type CuentaVisibleCable } from '../../api/contrato'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina } from '../../ui/componentes'
 import estilos from './Login.module.css'
@@ -52,12 +52,12 @@ export function Login() {
                 setPin('')
               }}
             >
-              {cuenta.es_real ? `${cuenta.nombre_proyecto} (negocio real)` : cuenta.nombre_proyecto}
+              {`${cuenta.es_real ? `${cuenta.nombre_proyecto} (negocio real)` : cuenta.nombre_proyecto} · ${cuenta.nombre_usuario} · ${NOMBRE_ROL[cuenta.rol ?? 'dueno']}`}
             </Boton>
             <Nota>
               {cuenta.es_real
                 ? `Los datos reales del negocio ${cuenta.nombre_proyecto}.`
-                : 'Datos de práctica para conocer la app. PIN: 0000'}
+                : `Datos de práctica, viendo la app como «${NOMBRE_ROL[cuenta.rol ?? 'dueno']}». PIN: 0000`}
             </Nota>
 
             {cuentaAbierta === cuenta.nombre_usuario && (
