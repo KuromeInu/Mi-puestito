@@ -1,0 +1,20 @@
+# /etc/dnsmasq.d/mi-puestito.conf — DNS local del puesto (ADR-067).
+# Los celulares preguntan aquí por el nombre del puesto y la laptop responde con su IP
+# de la red local, aunque no haya internet. Reemplaza los dos valores en MAYÚSCULAS.
+
+# Solo en la IP de la laptop en el Wi-Fi/cable del puesto: no choca con el DNS propio
+# de Ubuntu (systemd-resolved, en 127.0.0.53). bind-dynamic (y no bind-interfaces) espera
+# a que esa IP aparezca: al prender, la red puede tardar más que dnsmasq en arrancar
+bind-dynamic
+listen-address=IP_DE_LA_LAPTOP
+
+# El nombre del puesto → la laptop. host-record responde solo ese nombre exacto
+# (no inventa respuestas para _acme-challenge.<nombre>, que necesita la renovación)
+host-record=NOMBRE_DEL_PUESTO,IP_DE_LA_LAPTOP
+
+# Todo lo demás se pregunta afuera (cuando hay internet)
+no-resolv
+server=1.1.1.1
+server=8.8.8.8
+
+# Sin "dhcp-range" este dnsmasq no reparte IPs: eso lo sigue haciendo el router

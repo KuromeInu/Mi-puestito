@@ -303,6 +303,23 @@ export interface AbonoCable {
   avisos: string[]
 }
 
+// ------------------------------------------------------------------ salud y red del puesto (ADR-058, ADR-067)
+
+/** Cómo escucha el servidor. En 'lan', cuánto le queda al certificado HTTPS de la laptop */
+export interface RedCable {
+  modo: 'local' | 'lan'
+  nombre: string | null
+  certificado_vence_en_dias: number | null
+  certificado_por_vencer: boolean
+}
+
+export interface SaludCable {
+  estado: string
+  modulos_degradados: string[]
+  eventos_con_fallas: string[]
+  red: RedCable
+}
+
 // ------------------------------------------------------------------ asistente
 
 export interface AccionSugeridaCable {
@@ -722,6 +739,8 @@ export const CAMPOS_DEL_CONTRATO = {
   EstadoEquipo: camposDe<EstadoEquipoCable>()(['conectada', 'tipo']),
   PesoSalida: camposDe<PesoCable>()(['kilos', 'estable']),
   ImpresionSalida: camposDe<ImpresionCable>()(['impreso', 'mensaje']),
+  SaludSalida: camposDe<SaludCable>()(['estado', 'modulos_degradados', 'eventos_con_fallas', 'red']),
+  RedSalida: camposDe<RedCable>()(['modo', 'nombre', 'certificado_vence_en_dias', 'certificado_por_vencer']),
   ResumenDashboard: camposDe<ResumenDashboardCable>()([
     'ventas_hoy',
     'ventas_cerradas',

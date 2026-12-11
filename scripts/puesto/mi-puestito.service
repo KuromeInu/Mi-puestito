@@ -1,0 +1,42 @@
+# /etc/systemd/system/mi-puestito.service — el servidor del puesto (ADR-056, D-48).
+# Arranca solo al prender la laptop, sin iniciar sesión, y se reinicia si se cae.
+[Unit]
+Description=Mi Puestito (servidor del puesto)
+Documentation=file:///opt/mi-puestito/scripts/puesto/README.md
+# Sin esperar a internet: vender no lo necesita (offline-first)
+After=network.target
+
+[Service]
+Type=simple
+User=mipuestito
+Group=mipuestito
+# Impresora USB (/dev/usb/lp0, grupo lp) y balanza por cable serie (/dev/ttyUSB0, grupo dialout)
+SupplementaryGroups=lp dialout
+EnvironmentFile=/etc/mi-puestito/puesto.env
+WorkingDirectory=/opt/mi-puestito/backend
+# El código es de solo lectura para el servicio: Python no intenta escribir .pyc
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/mi-puestito/backend/.venv/bin/python servidor_puesto.py
+Restart=always
+RestartSec=5
+# 78 = mal configurado (sin certificado, nombre equivocado): reintentar no lo arregla
+RestartPreventExitStatus=78
+
+# Escuchar en el puerto 443 sin ser root
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Encierro: solo escribe en su carpeta de datos
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/mi-puestito
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

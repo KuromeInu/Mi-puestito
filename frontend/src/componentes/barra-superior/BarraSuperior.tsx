@@ -3,6 +3,7 @@ import { TAMANOS_LETRA, usePreferencias } from '../../stores/preferencias'
 import { Boton } from '../../ui/componentes'
 import { IndicadorConexion } from '../sincronizacion/EstadoSincronizacion'
 import { AvisoVersionNueva } from './AccionesBarra'
+import { AvisoCertificado } from './AvisoCertificado'
 import estilos from './BarraSuperior.module.css'
 
 /**
@@ -10,7 +11,8 @@ import estilos from './BarraSuperior.module.css'
  * Izquierda: "Menú" (solo en pantalla angosta; en la ancha el menú lateral ya está a la
  * vista) y "Asistente", que abre o cierra la ventana flotante del Asistente sobre la pantalla
  * actual (su apartado completo está en el menú). Derecha: tamaño de letra.
- * Debajo, cuando aplica: el aviso de versión nueva y el estado de conexión.
+ * Debajo, cuando aplica: el aviso de versión nueva, el del certificado del puesto (solo al
+ * dueño) y el estado de conexión.
  */
 export function BarraSuperior() {
   const tamanoLetra = usePreferencias((estado) => estado.tamanoLetra)
@@ -60,6 +62,7 @@ export function BarraSuperior() {
         </div>
       </div>
       <AvisoVersionNueva />
+      <AvisoCertificado />
       <IndicadorConexion />
     </header>
   )

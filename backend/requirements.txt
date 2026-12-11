@@ -11,6 +11,8 @@ httpx>=0.28
 tzdata>=2024.1
 # Balanza por puerto serie RS-232 (módulo perifericos, ADR-057). Pura Python, BSD
 pyserial>=3.5
+# Lee el certificado HTTPS del puesto (vencimiento y nombres) en modo LAN (red.py, ADR-067)
+cryptography>=43
 
 # tests
 pytest>=8.3

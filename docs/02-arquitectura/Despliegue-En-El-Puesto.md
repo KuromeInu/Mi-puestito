@@ -4,7 +4,8 @@
 
 > Cómo corre la app en un puesto real: una laptop cerrada hace de servidor y los celulares son la caja y la gestión.
 > Decisiones completas en `.ai-context/04-decisiones.md` (ADR-053 a 067) y resumen en [[Decisiones-Tecnicas]].
-> Estado: **decidido, sin código todavía**. Pendientes y orden en `.ai-context/05-deuda-tecnica-higiene.md`.
+> Estado: **roles, zonas y puestos en `main`**; periféricos y **modo red local con HTTPS** en la rama
+> `feat/equipos-conectados` (2026-12-11). Pendientes y orden en `.ai-context/05-deuda-tecnica-higiene.md`.
 
 ## La idea en una frase
 
@@ -40,6 +41,13 @@ El celular solo instala la app, guarda datos sin red y usa la cámara si la pág
    cuando para renovar; si no logra renovar, avisa al dueño con 10 días de margen.
 3. Alojar la app en Vercel u otra nube **no** reemplaza esto: la laptop igual necesitaría su certificado, y el plan
    gratis de Vercel no admite uso comercial.
+4. El nombre puede ser un subdominio propio (DNS en Cloudflare, ≈ USD 10 al año) o uno gratis de DuckDNS. El token
+   del DNS vive solo en la laptop (`/etc/mi-puestito/certificado.env`, solo root).
+5. Si al arrancar falta el certificado, venció o no es del nombre del puesto, el servidor **no arranca** y dice qué
+   falta. Mejor un puesto sin servidor que uno que entrega datos sin cifrar.
+
+**Cómo se prepara la laptop:** paso a paso en `scripts/puesto/README.md` (sistema, usuario del servicio, lego, nombre,
+certificado de práctica y real, DNS local, servicio con la tapa cerrada y prueba desde el celular).
 
 ## Puestos, estantes y zonas
 
@@ -50,5 +58,6 @@ El celular solo instala la app, guarda datos sin red y usa la cámara si la pág
 
 ## Relación con el ejecutable
 
-Hoy el [[Distribucion-Escritorio|ejecutable de escritorio]] escucha solo en `127.0.0.1`. El piloto agrega un **modo LAN**
-explícito y siempre con HTTPS; el modo de una sola PC no cambia.
+El [[Distribucion-Escritorio|ejecutable de escritorio]] sigue escuchando solo en `127.0.0.1`. El puesto usa otro punto
+de entrada, `backend/servidor_puesto.py`, con `MI_PUESTITO_RED=lan`: escucha en la red, siempre con HTTPS, y solo
+atiende al nombre del puesto. El modo de una sola PC no cambia.

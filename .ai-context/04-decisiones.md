@@ -437,6 +437,15 @@
 - **Decisión**: `MI_PUESTITO_RED=lan` hace que el servidor escuche en la red local, siempre con TLS. Sin certificado, no
   arranca en modo LAN. El certificado se obtiene según ADR-067.
 - **Implicaciones**: hay que actualizar `Distribucion-Escritorio.md` (decisiones 24–26) cuando se implemente (D-40).
+- **Implementado en la rama `feat/equipos-conectados`** (2026-12-11, todavía no en `main`):
+  - Otro punto de entrada, `backend/servidor_puesto.py`; el ejecutable (`escritorio.py`) sigue en `127.0.0.1`.
+  - `backend/red.py` valida antes de abrir el puerto: nombre (no una IP), certificado y llave presentes, llave sin
+    permisos para otros (`chmod 600`), certificado vigente y que cubra el nombre. Si algo falla, sale con 78 y el
+    servicio no reintenta en bucle.
+  - Solo atiende al nombre del puesto y a `localhost` (`TrustedHostMiddleware`, contra DNS rebinding). Agrega HSTS de un
+    año sin `includeSubDomains`, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` y
+    `Permissions-Policy` (cámara solo propia). Falta una CSP (D-70).
+  - `/api/salud` cuenta `red: {modo, nombre, certificado_vence_en_dias, certificado_por_vencer}`.
 
 ## ADR-059 · Roles: dueño, gestor y vendedor — Aceptada (owner)
 
@@ -604,3 +613,16 @@
 - **Implicaciones**: el puesto necesita internet al menos para renovar (ADR-063). El token de la API del DNS es un
   secreto fuera del repo, limitado a esa zona (D-37). El celular debe tener "DNS privado" en automático. Costo: el
   dominio (≈ USD 10 al año). Los QR no llevan el nombre ni la IP, así que no se reimprimen (ADR-060).
+- **Implementado en la rama `feat/equipos-conectados`** (2026-12-11), en `scripts/puesto/` con guía paso a paso:
+  - `certificado.sh pedir | renovar` con **lego v4.35.2** (opciones verificadas en su código y con el binario):
+    `--dns duckdns` (`DUCKDNS_TOKEN`) o `--dns cloudflare` (`CF_DNS_API_TOKEN`), `--dns.resolvers` públicos para no
+    preguntarle al `dnsmasq` de la laptop, `renew --dynamic` (renueva con 1/3 de vida, sirve para 64 y 45 días) y un
+    hook que instala `tls/puesto.crt` (644) y `puesto.key` (600) y reinicia el servicio. `PUESTO_ACME=staging` para
+    practicar sin gastar los límites de Let's Encrypt.
+  - DuckDNS se suma como opción **gratis** al dominio propio: su registro público también apunta a la IP privada.
+  - `dnsmasq` con `host-record` (solo el nombre exacto: `_acme-challenge` sigue yendo afuera) y `bind-dynamic` (espera
+    a que aparezca la IP al arrancar).
+  - Timer diario con `Persistent=true`. Aviso al dueño en la barra superior con 10 días o menos, o si no se puede leer
+    el certificado.
+  - Probado en Staging: HTTPS real, nombre ajeno → 400, y en un Chrome con perfil de Pixel 7 la página es contexto
+    seguro y el service worker queda activo. Falta probarlo con Let's Encrypt, el router y un celular reales (D-71).

@@ -1,0 +1,13 @@
+# /etc/systemd/system/mi-puestito-certificado.timer — una vez al día (ADR-067).
+[Unit]
+Description=Mi Puestito: revisar cada día si toca renovar el certificado
+
+[Timer]
+OnCalendar=daily
+# Si la laptop estuvo apagada a esa hora, corre al prenderla
+Persistent=true
+# No todos a la misma hora (pedido de Let's Encrypt)
+RandomizedDelaySec=2h
+
+[Install]
+WantedBy=timers.target

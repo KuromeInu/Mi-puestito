@@ -98,8 +98,10 @@ y toca **Asistente**. Los nombres de clientes se cambian por códigos antes de s
 │       ├── componentes/limite-errores/   # Aislamiento de fallos por módulo
 │       ├── modules/dashboard/            # Caja Diaria (datos ficticios en Demo 1)
 │       └── stores/preferencias.ts        # Zustand (persistencia por sesión)
+├── scripts/puesto/        # Laptop del puesto: servicio, certificado HTTPS, DNS local (README paso a paso)
 └── backend/               # FastAPI + SQLAlchemy + SQLite
-    ├── escritorio.py       # Lanzador del ejecutable de escritorio
+    ├── escritorio.py       # Lanzador del ejecutable de escritorio (solo 127.0.0.1)
+    ├── servidor_puesto.py  # Servidor del puesto en la red local, siempre HTTPS (red.py)
     ├── MiPuestito.spec     # Receta de empaquetado (PyInstaller)
     └── modules/            # dashboard / ventas / compras / inventario / asistente / respaldo (router+README c/u)
 ```

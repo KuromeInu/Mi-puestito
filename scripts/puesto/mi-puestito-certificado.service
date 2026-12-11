@@ -1,0 +1,16 @@
+# /etc/systemd/system/mi-puestito-certificado.service — renueva el certificado (ADR-067).
+# Lo dispara mi-puestito-certificado.timer. lego solo renueva cuando toca (a 2/3 de su vida).
+[Unit]
+Description=Mi Puestito: renovar el certificado HTTPS del puesto
+Documentation=file:///opt/mi-puestito/scripts/puesto/README.md
+# Renovar sí necesita internet
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/mi-puestito/scripts/puesto/certificado.sh renovar
+# Corre como root (lee el token del DNS) pero no toca nada fuera de lo suyo
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

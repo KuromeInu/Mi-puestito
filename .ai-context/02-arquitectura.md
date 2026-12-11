@@ -137,7 +137,7 @@ flowchart LR
 
 | Capa | Mecanismo | Archivo |
 |---|---|---|
-| Red | Solo escucha en `127.0.0.1` | `backend/escritorio.py` |
+| Red | Escritorio: solo `127.0.0.1`. Puesto (`MI_PUESTITO_RED=lan`, rama `feat/equipos-conectados`): todas las interfaces, **siempre TLS**; no arranca sin certificado válido para el nombre; solo atiende al nombre del puesto (contra DNS rebinding) y agrega HSTS, `nosniff`, `X-Frame-Options` y `Permissions-Policy` | `backend/escritorio.py`, `backend/red.py`, `backend/servidor_puesto.py` |
 | Identidad | Usuario + PIN (PBKDF2-SHA256, 100k iteraciones, sal por usuario); 5 fallos → espera exponencial | `backend/seguridad.py` |
 | Sesión | Token `proyecto:usuario:rol:vence:HMAC` de 12 h; en `production` el secreto es obligatorio; en local se conserva en `sesion.key` para sobrevivir al reinicio | `backend/seguridad.py` |
 | Permisos | Rol escalonado `vendedor` < `gestor` < `dueno`, releído de `usuarios.json` en cada petición; `solo_gestor` / `solo_dueno` en cada router; la UI solo esconde lo que el servidor ya niega (ADR-059) | `backend/seguridad.py` |
@@ -175,10 +175,34 @@ flowchart LR
 |---|---|---|
 | Servidor | Laptop cerrada, `systemd`, disco cifrado, respaldo automático cifrado | 056 |
 | Red | Router 4G propio; los dos puestos en la misma red | 063, 064 |
-| HTTPS | Subdominio + Let's Encrypt por DNS-01 + `dnsmasq` en la laptop; mkcert solo en desarrollo | 058, 067 |
+| HTTPS | Subdominio + Let's Encrypt por DNS-01 + `dnsmasq` en la laptop; mkcert solo en desarrollo. **Implementado en la rama**: `red.py`, `servidor_puesto.py`, `scripts/puesto/` | 058, 067 |
 | Nube para Staging | Render free con la demo; Vercel descartado (Hobby no admite uso comercial y no resuelve el certificado) | 054 |
 | Periféricos | En el backend, no en el navegador | 057 |
 | Roles y zonas | `dueno` > `gestor` > `vendedor`; zonas Vender, Gestionar y Del dueño; permisos en el servidor. **Implementado** | 059, 066 |
 
-Seguridad que cambia cuando se implemente (tabla de la sección 4): la capa **Red** pasa de "solo `127.0.0.1`" a "LAN
-explícita y siempre con TLS". La capa **Sesión** ya lleva usuario y rol en el token (2026-12-10).
+Seguridad (tabla de la sección 4): la capa **Red** ya tiene el modo "LAN explícita y siempre con TLS" en la rama
+`feat/equipos-conectados` (2026-12-11). La capa **Sesión** ya lleva usuario y rol en el token (2026-12-10).
+
+### Modo red local: cómo arranca (rama `feat/equipos-conectados`)
+
+```mermaid
+flowchart TD
+  SYS["systemd: mi-puestito.service<br/>usuario mipuestito · CAP_NET_BIND_SERVICE"] --> SP["servidor_puesto.py"]
+  SP --> LC["red.leer_config()<br/>MI_PUESTITO_RED / NOMBRE / PUERTO / CERTIFICADO / LLAVE"]
+  LC -->|"modo local"| X1["sale 78: usar escritorio.py"]
+  LC -->|"modo lan"| V["red.validar()"]
+  V -->|"sin nombre, IP, sin archivos, llave legible por otros,<br/>nombre no cubierto o vencido"| X2["sale 78 con el motivo<br/>(systemd no reintenta)"]
+  V -->|"ok"| UV["uvicorn TLS en 0.0.0.0:443"]
+  UV --> MW["TrustedHost(nombre, localhost) + cabeceras de seguridad"]
+  MW --> APP["main.app · /api/salud.red = días del certificado"]
+  T["mi-puestito-certificado.timer (diario)"] --> CS["certificado.sh renovar<br/>lego renew --dynamic (DNS-01)"]
+  CS -->|"renovó"| INS["certificado.sh instalar<br/>tls/puesto.crt 644 · puesto.key 600"] --> R["systemctl restart mi-puestito"]
+  APP -->|"≤ 10 días"| AV["Aviso al dueño en la barra superior"]
+```
+
+- `red.py`: configuración, validación del certificado (`cryptography`: vencimiento y SAN, comodín de una etiqueta) y
+  middleware del modo LAN. `main.py` lo aplica al importar; en `local` no agrega nada.
+- `servidor_puesto.py`: punto de entrada del puesto. Sale con 78 (`EX_CONFIG`) si la configuración no sirve, y
+  `mi-puestito.service` tiene `RestartPreventExitStatus=78` para no reintentar en bucle.
+- `scripts/puesto/`: servicio, timer de renovación, `certificado.sh` (lego v4.35.2, DuckDNS o Cloudflare,
+  `staging`/`produccion`), `dnsmasq` con `host-record` + `bind-dynamic` y logind con la tapa cerrada.

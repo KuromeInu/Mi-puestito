@@ -21,7 +21,12 @@ def test_salud(cliente):
     respuesta = cliente.get("/api/salud")
     assert respuesta.status_code == 200
     # Con todos los módulos sanos, ninguno aparece degradado
-    assert respuesta.json() == {"estado": "ok", "modulos_degradados": [], "eventos_con_fallas": []}
+    datos = respuesta.json()
+    assert datos["estado"] == "ok"
+    assert datos["modulos_degradados"] == []
+    assert datos["eventos_con_fallas"] == []
+    # En los tests (y en el escritorio) el servidor escucha solo en esta PC
+    assert datos["red"]["modo"] == "local"
 
 
 def test_las_rutas_de_datos_exigen_haber_iniciado_sesion(cliente):

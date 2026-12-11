@@ -879,6 +879,20 @@
       "ocurrido_en"
     ]
   },
+  "RedSalida": {
+    "required": [
+      "certificado_por_vencer",
+      "certificado_vence_en_dias",
+      "modo",
+      "nombre"
+    ],
+    "properties": [
+      "certificado_por_vencer",
+      "certificado_vence_en_dias",
+      "modo",
+      "nombre"
+    ]
+  },
   "RespuestaSalida": {
     "required": [
       "id_respuesta",
@@ -946,6 +960,20 @@
     "properties": [
       "efectivo",
       "yape_plin"
+    ]
+  },
+  "SaludSalida": {
+    "required": [
+      "estado",
+      "eventos_con_fallas",
+      "modulos_degradados",
+      "red"
+    ],
+    "properties": [
+      "estado",
+      "eventos_con_fallas",
+      "modulos_degradados",
+      "red"
     ]
   },
   "StockEnPuesto": {

@@ -26,6 +26,12 @@ tamaño de letra.
 Debajo de la barra aparece el estado de conexión cuando hay cambios por enviar o no hay red
 (`componentes/sincronizacion/EstadoSincronizacion.tsx`).
 
+**Aviso del certificado del puesto** (`AvisoCertificado.tsx`, ADR-067): solo para el **dueño** y solo
+cuando el servidor corre en la red del puesto (modo `lan`). Lee `GET /api/salud` al entrar y cada 6 horas;
+si al certificado HTTPS de la laptop le quedan 10 días o menos (o no se puede leer), muestra en palabras
+cuándo vence y que hay que conectar la laptop a internet para que se renueve. Sin ese certificado los
+celulares no pueden entrar. En una sola PC (modo `local`) nunca aparece.
+
 ## Cómo interactúa la IA
 
 `data-ai-id` disponibles para que el AI Companion identifique y accione:
@@ -34,6 +40,8 @@ Debajo de la barra aparece el estado de conexión cuando hay cambios por enviar 
 - `barra.menu` — abre el menú lateral en pantalla angosta (la navegación vive en `menu.*`, ver `componentes/menu-lateral`)
 - `barra.asistente` — botón Asistente (color `--ia`, identidad del Companion)
 - `barra.letra-normal`, `barra.letra-grande`, `barra.letra-muygrande` — selector
+- `barra.certificado`, `barra.certificado-texto` — aviso del certificado del puesto (solo dueño). La IA puede
+  explicarlo: no es un error de la app, la laptop necesita internet un momento para renovar
 
 Si el usuario pide "letra más grande", la IA puede sugerir el siguiente nivel del selector. El botón Asistente es el
 hogar visual permanente del Companion: mismo color y lugar siempre.

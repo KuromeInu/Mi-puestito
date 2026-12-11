@@ -13,8 +13,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 import eventos
+import red
 from database import migrar_todos_los_proyectos
 from datos_demo import cargar_si_vacio as cargar_datos_demo
 from rutas import directorio_web
@@ -90,21 +92,44 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Modo de red (ADR-058): en "lan" solo se atiende al nombre del puesto, con cabeceras de
+# seguridad. En "local" (escritorio, tests) no cambia nada. Un modo desconocido no arranca.
+CONFIG_RED = red.leer_config()
+red.aplicar_modo(app, CONFIG_RED)
+
 cargar_modulos(app)
 
 
-@app.get("/api/salud", tags=["salud"])
+class RedSalida(BaseModel):
+    """Cómo está escuchando el servidor; en LAN, cuánto le queda al certificado (ADR-067)."""
+
+    modo: str
+    nombre: str | None
+    certificado_vence_en_dias: int | None
+    certificado_por_vencer: bool
+
+
+class SaludSalida(BaseModel):
+    estado: str
+    modulos_degradados: list[str]
+    eventos_con_fallas: list[str]
+    red: RedSalida
+
+
+@app.get("/api/salud", tags=["salud"], response_model=SaludSalida)
 def salud():
     """Comprobación de vida del servicio.
 
     Informa qué módulos quedaron degradados: el servicio responde "ok" aunque
-    alguno haya fallado, porque los demás siguen sirviendo.
+    alguno haya fallado, porque los demás siguen sirviendo. En la red del puesto
+    también dice cuántos días le quedan al certificado, para avisar al dueño.
     """
     return {
         "estado": "ok",
         "modulos_degradados": sorted(modulos_degradados),
         # Suscriptores que fallaron (p. ej. Inventario no pudo descontar stock)
         "eventos_con_fallas": sorted(eventos.fallos),
+        "red": red.estado(CONFIG_RED),
     }
 
 
