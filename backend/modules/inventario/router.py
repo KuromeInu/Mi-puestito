@@ -307,6 +307,9 @@ def listar_ubicaciones(
         with sesion_escritura_para(proyecto) as escritura:
             servicio.puesto_principal(escritura)
             escritura.commit()
+        # La lectura de arriba abrió su transacción (BEGIN) y SQLite le congela lo que veía:
+        # sin cerrarla, esta primera respuesta llegaría vacía aunque el Puesto 1 ya exista
+        sesion.rollback()
     consulta = select(Ubicacion).order_by(Ubicacion.id)
     if not incluir_inactivas:
         consulta = consulta.where(Ubicacion.activa.is_(True))

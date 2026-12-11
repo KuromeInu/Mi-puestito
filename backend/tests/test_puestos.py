@@ -401,3 +401,17 @@ def test_lo_anotado_en_un_puesto_desactivado_no_se_rechaza(dueno):
     r = dueno.post("/api/inventario/mermas",
                    json={"uuid": nuevo(), "producto_uuid": uuid, "cantidad": "1", "ubicacion_uuid": p2["uuid"]})
     assert r.status_code in (200, 201), r.text
+
+
+def test_la_primera_lista_de_un_negocio_nuevo_ya_trae_el_puesto_1(http):
+    """La lectura abre su transacción antes de crear el Puesto 1: no debe responder vacía."""
+    for _ in range(3):
+        # Varias veces seguidas: el error dependía de qué conexión del pool tocara
+        from database import Base, motor_de
+
+        with motor_de("anita").begin() as conexion:
+            for tabla in reversed(Base.metadata.sorted_tables):
+                conexion.execute(tabla.delete())
+        anita = {"Authorization": f"Bearer {crear_token('anita')}"}
+        lugares = http.get("/api/inventario/ubicaciones", headers=anita).json()
+        assert [u["nombre"] for u in lugares] == ["Puesto 1"]
