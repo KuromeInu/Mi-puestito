@@ -3,7 +3,8 @@
 #
 #   sudo certificado.sh pedir      la primera vez (y si cambias el nombre del puesto)
 #   sudo certificado.sh renovar    lo llama el timer cada día; lego renueva solo si toca
-#   certificado.sh instalar        lo llama lego al obtener uno nuevo (no se usa a mano)
+#   sudo certificado.sh instalar   lo llama lego al obtener uno nuevo; a mano, reinstala el
+#                                  último que bajó lego (sin pedir otro a Let's Encrypt)
 #
 # DNS-01: la laptop prueba que el nombre es suyo escribiendo un registro TXT con la API del
 # DNS (DuckDNS o Cloudflare). No abre puertos hacia internet y la llave nunca sale de aquí.
@@ -34,19 +35,26 @@ cargar() {
 cargar "$CONFIG_PUESTO"
 : "${MI_PUESTITO_NOMBRE:?falta MI_PUESTITO_NOMBRE en $CONFIG_PUESTO}"
 : "${MI_PUESTITO_DATOS:?falta MI_PUESTITO_DATOS en $CONFIG_PUESTO}"
-DESTINO="$MI_PUESTITO_DATOS/tls"
+# Las mismas rutas que lee el servidor (red.py): si puesto.env las cambia, se instala ahí
+CERTIFICADO="${MI_PUESTITO_CERTIFICADO:-$MI_PUESTITO_DATOS/tls/puesto.crt}"
+LLAVE="${MI_PUESTITO_LLAVE:-$MI_PUESTITO_DATOS/tls/puesto.key}"
 
-# Copia el certificado nuevo a la carpeta del servicio y lo reinicia para que lo use
+# Copia el certificado a donde lo lee el servicio y lo reinicia para que lo use
 instalar() {
-  : "${LEGO_CERT_PATH:?instalar lo llama lego después de pedir o renovar}"
-  : "${LEGO_CERT_KEY_PATH:?instalar lo llama lego después de pedir o renovar}"
-  install -d -o "$USUARIO_SERVICIO" -g "$USUARIO_SERVICIO" -m 0700 "$DESTINO"
-  # A un temporal y luego mv: el servicio nunca lee un archivo a medio copiar
-  install -o "$USUARIO_SERVICIO" -g "$USUARIO_SERVICIO" -m 0644 "$LEGO_CERT_PATH" "$DESTINO/.puesto.crt.nuevo"
-  install -o "$USUARIO_SERVICIO" -g "$USUARIO_SERVICIO" -m 0600 "$LEGO_CERT_KEY_PATH" "$DESTINO/.puesto.key.nuevo"
-  mv -f "$DESTINO/.puesto.key.nuevo" "$DESTINO/puesto.key"
-  mv -f "$DESTINO/.puesto.crt.nuevo" "$DESTINO/puesto.crt"
-  echo "Certificado de $MI_PUESTITO_NOMBRE instalado en $DESTINO"
+  # Desde lego llegan las rutas; a mano se toma lo último que lego guardó
+  local origen_cert="${LEGO_CERT_PATH:-$CARPETA_LEGO/certificates/$MI_PUESTITO_NOMBRE.crt}"
+  local origen_llave="${LEGO_CERT_KEY_PATH:-$CARPETA_LEGO/certificates/$MI_PUESTITO_NOMBRE.key}"
+  [[ -r $origen_cert && -r $origen_llave ]] || falla "no hay certificado de lego para $MI_PUESTITO_NOMBRE: usa 'pedir'"
+  local carpeta
+  for carpeta in "$(dirname "$CERTIFICADO")" "$(dirname "$LLAVE")"; do
+    [[ -d $carpeta ]] || install -d -o "$USUARIO_SERVICIO" -g "$USUARIO_SERVICIO" -m 0700 "$carpeta"
+  done
+  # A un temporal en la misma carpeta y luego mv: el servicio nunca lee un archivo a medias
+  install -o "$USUARIO_SERVICIO" -g "$USUARIO_SERVICIO" -m 0644 "$origen_cert" "$CERTIFICADO.nuevo"
+  install -o "$USUARIO_SERVICIO" -g "$USUARIO_SERVICIO" -m 0600 "$origen_llave" "$LLAVE.nuevo"
+  mv -f "$LLAVE.nuevo" "$LLAVE"
+  mv -f "$CERTIFICADO.nuevo" "$CERTIFICADO"
+  echo "Certificado de $MI_PUESTITO_NOMBRE instalado en $CERTIFICADO"
   if systemctl is-enabled --quiet "$SERVICIO" 2>/dev/null; then
     systemctl restart "$SERVICIO"
     echo "Servicio $SERVICIO reiniciado con el certificado nuevo"
@@ -97,7 +105,7 @@ case "${1:-}" in
     instalar
     ;;
   *)
-    echo "Uso: sudo $0 pedir | renovar" >&2
+    echo "Uso: sudo $0 pedir | renovar | instalar" >&2
     exit 2
     ;;
 esac

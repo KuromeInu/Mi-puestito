@@ -446,6 +446,10 @@
     año sin `includeSubDomains`, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` y
     `Permissions-Policy` (cámara solo propia). Falta una CSP (D-70).
   - `/api/salud` cuenta `red: {modo, nombre, certificado_vence_en_dias, certificado_por_vencer}`.
+  - Cierra por defecto (revisión del 2026-12-11): `main.py` valida al importar en modo LAN y un middleware responde
+    `421` a todo lo que no llegue por HTTPS, aunque alguien levante `uvicorn main:app` a mano con `puesto.env`.
+    `validar` también prueba que la llave sea la del certificado y convierte errores de archivo en un mensaje (78).
+  - Las cuentas de práctica no imprimen en la red del puesto (`403`, D-72).
 
 ## ADR-059 · Roles: dueño, gestor y vendedor — Aceptada (owner)
 

@@ -11,8 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+import red
 from database import obtener_sesion
 from fechas import ZONA_PERU
+from proyectos import PROYECTOS
 from seguridad import Cuenta, cuenta_autenticada, solo_gestor
 
 from . import balanza, config, escpos, transporte, tspl
@@ -27,6 +29,25 @@ FORMA_DE_PAGO = {"efectivo": "Efectivo", "yape_plin": "Yape / Plin"}
 
 def _sin_equipo(error: Exception) -> HTTPException:
     return HTTPException(status_code=503, detail=str(error))
+
+
+def impresion_permitida(cuenta: Cuenta = Depends(cuenta_autenticada)) -> Cuenta:
+    """En la red del puesto, la práctica no imprime.
+
+    Las cuentas de práctica tienen un PIN público (0000): cualquiera en el Wi-Fi podría
+    entrar y gastar el papel de la impresora real. En una sola PC (modo local) sí se
+    imprime para practicar.
+    """
+    negocio = PROYECTOS.get(cuenta.proyecto)
+    if red.es_red_del_puesto() and (negocio is None or not negocio.es_real):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "En la práctica no se imprime en la impresora del puesto. "
+                "Entra con tu cuenta del negocio."
+            ),
+        )
+    return cuenta
 
 
 @router.get("/estado", response_model=EstadoPerifericos)
@@ -102,7 +123,9 @@ def _nombre_del_puesto(sesion: Session, puesto_uuid: str | None) -> str | None:
     return sesion.scalar(select(Ubicacion.nombre).where(Ubicacion.uuid == puesto_uuid))
 
 
-@router.post("/tickets/{venta_uuid}", response_model=ImpresionSalida)
+@router.post(
+    "/tickets/{venta_uuid}", response_model=ImpresionSalida, dependencies=[Depends(impresion_permitida)]
+)
 def imprimir_ticket(venta_uuid: str, sesion: Session = Depends(obtener_sesion)) -> ImpresionSalida:
     """Ticket de una venta cobrada o fiada. Volver a llamarlo lo reimprime."""
     datos, _ = config.cargar()
@@ -116,7 +139,7 @@ def imprimir_ticket(venta_uuid: str, sesion: Session = Depends(obtener_sesion)) 
     return ImpresionSalida(impreso=True, mensaje="Ticket impreso.")
 
 
-@router.post("/etiquetas", response_model=ImpresionSalida)
+@router.post("/etiquetas", response_model=ImpresionSalida, dependencies=[Depends(impresion_permitida)])
 def imprimir_etiquetas(
     entrada: EtiquetasEntrada,
     sesion: Session = Depends(obtener_sesion),

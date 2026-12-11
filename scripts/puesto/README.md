@@ -42,7 +42,17 @@ la IP de la laptop.
 - Conéctala al router **por cable** si se puede.
 
 ```bash
-sudo apt update && sudo apt install -y git python3-venv nodejs npm dnsmasq
+sudo apt update && sudo apt install -y git python3-venv dnsmasq curl
+```
+
+**Node 22** para construir la app (el de Ubuntu es 18 y la parte que arma el modo sin red pide 20 o más). Con el
+instalador de NodeSource:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x -o nodesource_setup.sh
+less nodesource_setup.sh                         # míralo antes de correrlo
+sudo bash nodesource_setup.sh && sudo apt install -y nodejs
+node --version                                   # debe decir v22.algo
 ```
 
 ### 2. IP fija para la laptop
@@ -146,6 +156,20 @@ systemctl status mi-puestito                     # "active (running)"
 curl https://puesto.ejemplo.pe/api/salud         # "modo":"lan" y los días del certificado
 ```
 
+**Primer ingreso.** La cuenta del negocio se crea con un PIN al azar que solo aparece una vez, en el registro del
+servicio:
+
+```bash
+sudo journalctl -u mi-puestito | grep -A1 "PIN de ingreso"
+```
+
+Entra con ese PIN y **cámbialo enseguida** en **Usuarios → Cambiar rol o PIN → Guardar PIN nuevo**. Después borra el
+registro viejo para que el PIN no quede guardado en la laptop:
+
+```bash
+sudo journalctl --rotate && sudo journalctl --vacuum-time=1s
+```
+
 En el celular:
 
 1. Conéctalo al Wi-Fi del puesto.
@@ -156,14 +180,14 @@ En el celular:
 
 ## Si algo falla
 
-| Qué ves                                                  | Qué hacer                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `systemctl status` dice `status=78`                      | Mal configurado: `journalctl -u mi-puestito -n 20` dice qué falta (nombre, certificado…)   |
-| "No encuentro el certificado"                            | Paso 7                                                                                     |
-| "La llave … la pueden leer otros usuarios"               | `sudo chmod 600 /var/lib/mi-puestito/tls/puesto.key`                                       |
-| El celular dice "no se puede acceder al sitio"           | `dig` del paso 8 desde la laptop; DNS del router; DNS privado del celular en Automático    |
-| El celular dice "la conexión no es privada"              | Quedó el certificado de práctica: paso 7 con `PUESTO_ACME=produccion`                      |
-| Aviso en la app: "El certificado del puesto vence en …"  | Conecta la laptop a internet; mira `journalctl -u mi-puestito-certificado -n 50`           |
+| Qué ves                                                 | Qué hacer                                                                                |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `systemctl status` dice `status=78`                     | Mal configurado: `journalctl -u mi-puestito -n 20` dice qué falta (nombre, certificado…) |
+| "No encuentro el certificado"                           | Paso 7                                                                                   |
+| "La llave … la pueden leer otros usuarios"              | `sudo chmod 600 /var/lib/mi-puestito/tls/puesto.key`                                     |
+| El celular dice "no se puede acceder al sitio"          | `dig` del paso 8 desde la laptop; DNS del router; DNS privado del celular en Automático  |
+| El celular dice "la conexión no es privada"             | Quedó el certificado de práctica: paso 7 con `PUESTO_ACME=produccion`                    |
+| Aviso en la app: "El certificado del puesto vence en …" | Conecta la laptop a internet; mira `journalctl -u mi-puestito-certificado -n 50`         |
 
 **Respaldo de emergencia** (ADR-067): si Let's Encrypt o el DNS fallan por días, `mkcert` puede crear un certificado
 propio, pero hay que instalar su "autoridad" en cada celular y Android mostrará un aviso de red supervisada. Úsalo solo
@@ -184,6 +208,15 @@ sudo systemctl restart mi-puestito
 - Si el dueño pregunta por el aviso del certificado (`barra.certificado` en la barra superior), la IA explica que no es
   un error de la app: la laptop necesita internet un momento para renovar, y si sigue, revisar el paso "Si algo falla".
 - `GET /api/salud` → `red` dice el modo (`local` o `lan`), el nombre y cuántos días le quedan al certificado.
+
+## Seguridad en la red del puesto
+
+- Solo responde por **HTTPS** y solo al **nombre del puesto**: una petición sin cifrar recibe 421 y un nombre ajeno, 400.
+- Si falta el certificado, venció, no es del nombre o la llave no corresponde, el servidor no arranca (78). Esto vale
+  también si alguien levanta `main:app` a mano con `puesto.env`.
+- Las cuentas de **práctica** (PIN público 0000) se pueden usar para aprender, pero **no imprimen** en la impresora
+  del puesto: cualquiera en el Wi-Fi podría gastar el papel.
+- La clave del Wi-Fi es del negocio: no la compartas con clientes (D-54).
 
 ## Pendiente
 

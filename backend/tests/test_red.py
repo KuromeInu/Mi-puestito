@@ -324,3 +324,42 @@ def test_https_de_verdad_con_el_nombre_del_puesto(tmp_path):
     finally:
         servidor.should_exit = True
         hilo.join(timeout=5)
+
+
+def test_lan_no_atiende_sin_cifrar_aunque_alguien_levante_main_a_mano(tmp_path):
+    """uvicorn main:app sin TLS con la configuración del puesto: nada sale en claro."""
+    cliente = TestClient(_app_de_prueba(config_lan(tmp_path)), base_url=f"http://{NOMBRE}")
+    respuesta = cliente.get("/hola")
+    assert respuesta.status_code == 421
+    assert "HTTPS" in respuesta.text
+
+
+def test_llave_que_no_es_del_certificado_no_arranca(tmp_path):
+    crear_certificado(tmp_path, [NOMBRE])
+    otra = tmp_path / "otra"
+    _, llave_ajena = crear_certificado(otra, [NOMBRE])
+    os.replace(llave_ajena, tmp_path / "puesto.key")
+    with pytest.raises(red.ConfiguracionDeRed, match="no corresponde"):
+        red.validar(config_lan(tmp_path))
+
+
+def test_main_no_se_importa_en_lan_sin_certificado(tmp_path):
+    """Cierra por defecto: con la configuración del puesto y sin certificado, main:app no existe."""
+    import subprocess
+
+    entorno = {
+        **os.environ,
+        "MI_PUESTITO_RED": "lan",
+        "MI_PUESTITO_NOMBRE": NOMBRE,
+        "MI_PUESTITO_DATOS": str(tmp_path),
+    }
+    resultado = subprocess.run(
+        [sys.executable, "-c", "import main"],
+        cwd=Path(__file__).resolve().parent.parent,
+        env=entorno,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert resultado.returncode != 0
+    assert "ConfiguracionDeRed" in resultado.stderr

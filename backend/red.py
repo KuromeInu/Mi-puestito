@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import ssl
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -30,6 +31,8 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import PlainTextResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 import rutas
 from seguridad import ConfiguracionInsegura
@@ -175,19 +178,34 @@ def validar(config: ConfigRed, ahora: datetime | None = None) -> InfoCertificado
             "MI_PUESTITO_NOMBRE debe ser un nombre, no una IP: el certificado gratuito y la "
             "instalación de la app en el celular necesitan un nombre."
         )
-    for ruta, que in ((config.certificado, "el certificado"), (config.llave, "la llave")):
-        if not ruta.is_file():
-            raise ConfiguracionDeRed(
-                f"No encuentro {que} en {ruta}. Pídelo con scripts/puesto/certificado.sh pedir."
-            )
-    # La llave privada es solo del servicio: si otros usuarios de la laptop pueden leerla,
-    # podrían hacerse pasar por el puesto. En Windows no hay permisos POSIX que revisar.
-    if sys.platform != "win32" and config.llave.stat().st_mode & 0o077:
-        raise ConfiguracionDeRed(
-            f"La llave {config.llave} la pueden leer otros usuarios. Corrígelo con: chmod 600 {config.llave}"
-        )
     try:
+        for ruta, que in ((config.certificado, "el certificado"), (config.llave, "la llave")):
+            if not ruta.is_file():
+                raise ConfiguracionDeRed(
+                    f"No encuentro {que} en {ruta}. Pídelo con scripts/puesto/certificado.sh pedir."
+                )
+        # La llave privada es solo del servicio: si otros usuarios de la laptop pueden leerla,
+        # podrían hacerse pasar por el puesto. En Windows no hay permisos POSIX que revisar.
+        if sys.platform != "win32" and config.llave.stat().st_mode & 0o077:
+            raise ConfiguracionDeRed(
+                f"La llave {config.llave} la pueden leer otros usuarios. "
+                f"Corrígelo con: chmod 600 {config.llave}"
+            )
         info = leer_certificado(config.certificado)
+        # Lo mismo que hará uvicorn al arrancar: si la llave no es la del certificado, se dice
+        # aquí en palabras (y con código de "mal configurado") en vez de un error de TLS
+        ssl.create_default_context(ssl.Purpose.CLIENT_AUTH).load_cert_chain(config.certificado, config.llave)
+    except ssl.SSLError as error:
+        raise ConfiguracionDeRed(
+            f"La llave {config.llave} no corresponde al certificado {config.certificado}: {error.reason}"
+        ) from error
+    except PermissionError as error:
+        raise ConfiguracionDeRed(
+            f"El servicio no tiene permiso para leer {error.filename}. El certificado y la llave van en "
+            "la carpeta de datos (certificado.sh instalar los deja ahí)."
+        ) from error
+    except OSError as error:
+        raise ConfiguracionDeRed(f"No se pudo leer {error.filename}: {error.strerror}") from error
     except ValueError as error:
         raise ConfiguracionDeRed(f"El certificado {config.certificado} no se puede leer: {error}") from error
     if not nombre_cubierto(config.nombre, info.nombres):
@@ -229,8 +247,32 @@ def estado(config: ConfigRed, ahora: datetime | None = None) -> dict:
     }
 
 
+class SoloHttps:
+    """En modo LAN, nada se atiende sin cifrar.
+
+    servidor_puesto.py siempre arranca con TLS, pero alguien podría levantar `main:app` a mano
+    con la configuración del puesto (por ejemplo `uvicorn main:app --host 0.0.0.0` para
+    depurar): entonces cada PIN y cada fiado viajarían en claro por el Wi-Fi. uvicorn marca
+    `scheme="https"` solo cuando el propio servidor tiene TLS (sin `proxy_headers`, una
+    cabecera no puede fingirlo).
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and scope.get("scheme") not in ("https", "wss"):
+            if scope["type"] == "http":
+                respuesta = PlainTextResponse(
+                    "Mi Puestito en la red del puesto solo responde por HTTPS.", status_code=421
+                )
+                await respuesta(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
 def aplicar_modo(app: FastAPI, config: ConfigRed) -> None:
-    """En modo LAN: solo se atiende al nombre del puesto y se agregan cabeceras de seguridad.
+    """En modo LAN: solo HTTPS, solo el nombre del puesto y cabeceras de seguridad.
 
     Atender solo al nombre propio frena el "DNS rebinding": una página cualquiera que el
     celular visite no puede hacerse pasar por el puesto para hablar con la laptop.
@@ -245,5 +287,15 @@ def aplicar_modo(app: FastAPI, config: ConfigRed) -> None:
             respuesta.headers.setdefault(cabecera, valor)
         return respuesta
 
-    # Se agrega después para que quede por fuera: un nombre ajeno ni siquiera llega a la app
+    # Se agregan después para que queden por fuera: un nombre ajeno, o una petición sin
+    # cifrar, ni siquiera llegan a la app (el último agregado es el más externo)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[config.nombre, *NOMBRES_LOCALES])
+    app.add_middleware(SoloHttps)
+
+
+def es_red_del_puesto() -> bool:
+    """¿Este servidor atiende la red del puesto? Lo consultan módulos que cambian en LAN."""
+    try:
+        return leer_config().es_lan
+    except ConfiguracionDeRed:
+        return False

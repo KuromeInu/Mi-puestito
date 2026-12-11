@@ -124,3 +124,20 @@ def test_las_etiquetas_llevan_el_codigo_fijo_en_el_qr(http, equipos):
 def test_las_etiquetas_escriben_sin_tildes():
     datos = tspl.armar_etiquetas([tspl.DatosEtiqueta("MP-UB-0002", "P1-E01", "Azúcar y café (Puesto 1)")])
     assert b"Azucar y cafe" in datos
+
+
+def test_en_la_red_del_puesto_la_practica_no_imprime(http, equipos, monkeypatch):
+    """PIN público 0000: alguien en el Wi-Fi no debe poder gastar el papel de la impresora real."""
+    monkeypatch.setenv("MI_PUESTITO_RED", "lan")
+    r = http.post(f"/api/perifericos/tickets/{uuid4()}", headers=DUENO)
+    assert r.status_code == 403 and "práctica" in r.json()["detail"]
+    r = http.post("/api/perifericos/etiquetas", json={"ubicaciones": [str(uuid4())]}, headers=DUENO)
+    assert r.status_code == 403
+    assert not (equipos / "tickets").exists() and not (equipos / "etiquetas").exists()
+
+    # El negocio real sí imprime en la red del puesto
+    anita = {"Authorization": f"Bearer {crear_token('anita')}"}
+    lugares = http.get("/api/inventario/ubicaciones", headers=anita)
+    puesto = next(u for u in lugares.json() if u["nivel"] == "puesto")
+    r = http.post("/api/perifericos/etiquetas", json={"ubicaciones": [puesto["uuid"]]}, headers=anita)
+    assert r.status_code == 200

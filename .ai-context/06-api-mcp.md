@@ -236,5 +236,5 @@ Los demás avisos los crean los módulos por el evento `aviso.nuevo` (pérdida, 
 |---|---|---|---|---|
 | GET | `/api/perifericos/estado` | — | `EstadoPerifericos {balanza, impresora_tickets, impresora_etiquetas: {conectada, tipo}, error_de_configuracion}` | Cualquier rol; decide qué botones se ven |
 | GET | `/api/perifericos/balanza/peso` | — | `PesoSalida {kilos, estable}` | Sugerencia; sin balanza o sin respuesta → `503` |
-| POST | `/api/perifericos/tickets/{venta_uuid}` | — | `ImpresionSalida {impreso, mensaje}` | Venta abierta → `409`; aún no llega → `404`; sin impresora → `503`. Repetir reimprime |
-| POST | `/api/perifericos/etiquetas` | `EtiquetasEntrada {ubicaciones (1–100), copias (1–5)}` | `ImpresionSalida` | [gestor]. TSPL con el código fijo en el QR |
+| POST | `/api/perifericos/tickets/{venta_uuid}` | — | `ImpresionSalida {impreso, mensaje}` | Venta abierta → `409`; aún no llega → `404`; sin impresora → `503`; práctica en la red del puesto → `403`. Repetir reimprime |
+| POST | `/api/perifericos/etiquetas` | `EtiquetasEntrada {ubicaciones (1–100), copias (1–5)}` | `ImpresionSalida` | [gestor]. TSPL con el código fijo en el QR. Práctica en la red del puesto → `403` |

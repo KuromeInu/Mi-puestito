@@ -57,7 +57,9 @@ analisis = Analysis(
     + collect_submodules("alembic", filter=lambda nombre: not nombre.startswith("alembic.testing")),
     hookspath=[],
     runtime_hooks=[],
-    excludes=["tkinter", "pytest"],
+    # cryptography solo lo usa el servidor del puesto (red.py, modo LAN): el .exe de una sola
+    # PC nunca lo carga y pesaría varios MB de más
+    excludes=["tkinter", "pytest", "cryptography"],
     noarchive=False,
 )
 

@@ -16,6 +16,8 @@ EnvironmentFile=/etc/mi-puestito/puesto.env
 WorkingDirectory=/opt/mi-puestito/backend
 # El código es de solo lectura para el servicio: Python no intenta escribir .pyc
 Environment=PYTHONDONTWRITEBYTECODE=1
+# Sin búfer: los mensajes (como el PIN inicial) llegan al registro al instante
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/mi-puestito/backend/.venv/bin/python servidor_puesto.py
 Restart=always
 RestartSec=5
@@ -35,7 +37,9 @@ ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-ReadWritePaths=/var/lib/mi-puestito
+# Crea /var/lib/mi-puestito (0700, del usuario del servicio) si falta, y es lo único escribible
+StateDirectory=mi-puestito
+StateDirectoryMode=0700
 UMask=0077
 
 [Install]

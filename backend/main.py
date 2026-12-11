@@ -92,9 +92,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Modo de red (ADR-058): en "lan" solo se atiende al nombre del puesto, con cabeceras de
-# seguridad. En "local" (escritorio, tests) no cambia nada. Un modo desconocido no arranca.
+# Modo de red (ADR-058): en "lan" solo HTTPS, solo el nombre del puesto y cabeceras de
+# seguridad; sin un certificado válido ni siquiera se importa (cierra por defecto, aunque
+# alguien levante main:app a mano). En "local" (escritorio, tests) no cambia nada.
 CONFIG_RED = red.leer_config()
+red.validar(CONFIG_RED)
 red.aplicar_modo(app, CONFIG_RED)
 
 cargar_modulos(app)

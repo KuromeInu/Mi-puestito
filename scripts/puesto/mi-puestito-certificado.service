@@ -10,7 +10,15 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/opt/mi-puestito/scripts/puesto/certificado.sh renovar
-# Corre como root (lee el token del DNS) pero no toca nada fuera de lo suyo
+# Corre como root (lee el token del DNS) pero solo escribe en lo suyo: la cuenta y los
+# certificados de lego, y la carpeta tls del servicio. systemctl restart va por D-Bus.
+StateDirectory=mi-puestito-certificado
+StateDirectoryMode=0700
+ReadWritePaths=-/var/lib/mi-puestito
+ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
