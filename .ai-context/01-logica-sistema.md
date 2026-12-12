@@ -228,7 +228,9 @@ guardado hasta tocar **«Guardar orden»**. Invariantes, ninguna depende del mod
   trae, se le pide al operador lo que falta y nunca le llega la afirmación falsa (`DICE_QUE_LLENO_UNA_ORDEN`).
 - Lo que dijo el operador manda sobre lo que escribió el modelo (`ia/borrador.py`):
   - con un solo producto, una fracción dicha ("medio kilo", "kilo y medio", "un cuarto", "1/2") reemplaza la
-    cantidad del modelo (`corregir_cantidad`); con dos fracciones no se adivina;
+    cantidad del modelo (`corregir_cantidad`); con dos fracciones no se adivina. "Medio kilo" cuenta aunque
+    vaya tras "por" ("por medio kilo de arroz"); solo "por/en medio de…" no es cantidad. Con una orden ya
+    llenada esperando, la fracción sale solo del mensaje actual;
   - un tratamiento solo ("señor", "la clienta", "doña") no es nombre de orden: queda sin nombre (`nombre_de_orden`);
   - red de seguridad: si pidió o describió una venta ("va a llevar…", `LLEVA`), nombró UN producto del inventario
     sin dudas EN EL MENSAJE ACTUAL y ningún modelo escribió `VENTA`, la app arma la orden con lo dicho, sin precio
