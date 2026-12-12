@@ -1,0 +1,69 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clavePerfil, usePreferencias } from '../../stores/preferencias'
+import { useNavegacion } from '../../stores/navegacion'
+import { useSesion } from '../../stores/sesion'
+import { MenuLateral } from './MenuLateral'
+
+function menu(): HTMLElement {
+  return screen.getByRole('navigation', { name: 'Menú principal' })
+}
+
+describe('menú lateral compacto y plegable (Orden 13, ADR-072)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useSesion.setState({
+      autenticado: true,
+      proyecto: 'demo',
+      nombreProyecto: 'Puesto de práctica',
+      usuario: 'rosa',
+      rol: 'vendedor',
+      esReal: false,
+    })
+    usePreferencias.getState().usarPerfil('demo', 'rosa')
+    usePreferencias.setState({ tamanoLetra: 'normal', menuCompleto: null })
+    useNavegacion.setState({ pantalla: 'ventas', menuAbierto: false, menuPlegado: false })
+  })
+
+  afterEach(cleanup)
+
+  it('«Salir» va en el pie, fuera de la lista que se desplaza: nunca hace falta bajar para verlo', () => {
+    render(<MenuLateral />)
+    const salir = screen.getByRole('button', { name: /Salir de este negocio/ })
+    const lista = menu().querySelector('[data-ai-id="menu.lista"]')
+    expect(lista).not.toBeNull()
+    expect(lista?.contains(salir)).toBe(false)
+    expect(menu().contains(salir)).toBe(true)
+  })
+
+  it('con letra grande arranca compacto; «Ver menú completo» lo agranda y se recuerda por persona', () => {
+    usePreferencias.setState({ tamanoLetra: 'grande' })
+    render(<MenuLateral />)
+    expect(menu().getAttribute('data-compacto')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver menú completo' }))
+    expect(menu().getAttribute('data-compacto')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Achicar menú' })).toBeDefined()
+    expect(JSON.parse(localStorage.getItem(clavePerfil('demo', 'rosa')) ?? '{}').menuCompleto).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Achicar menú' }))
+    expect(menu().getAttribute('data-compacto')).toBe('true')
+    expect(usePreferencias.getState().menuCompleto).toBe(false)
+  })
+
+  it('compacto, la pantalla actual sigue diciendo «Aquí estás» (no solo color)', () => {
+    usePreferencias.setState({ tamanoLetra: 'muygrande' })
+    render(<MenuLateral />)
+    const actual = screen.getByRole('button', { current: 'page' })
+    expect(actual.textContent).toContain('Aquí estás')
+  })
+
+  it('plegado (lo pide el Asistente) se marca para abrirse encima con «Menú»', () => {
+    render(<MenuLateral />)
+    expect(menu().className).not.toMatch(/plegado/)
+    useNavegacion.getState().plegarMenu()
+    cleanup()
+    render(<MenuLateral />)
+    expect(menu().className).toMatch(/plegado/)
+  })
+})

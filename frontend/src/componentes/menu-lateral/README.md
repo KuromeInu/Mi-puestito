@@ -34,12 +34,15 @@ no le toca escribiendo la dirección, la app lo lleva a la Caja de hoy. Junto a 
 | Saber dónde estoy     | La opción actual va en color fuerte y dice "Aquí estás"              |
 | Copia de los datos    | **Guardar una copia de mis datos** / **Recuperar una copia** (dueño) |
 | Reiniciar la práctica | Solo en demo, con confirmación en dos pasos                          |
-| Salir                 | **Salir de este negocio**                                            |
+| Salir                 | **Salir de este negocio**, en el pie: siempre a la vista             |
+| Menú más chico/grande | **Achicar menú** / **Ver menú completo** (se recuerda por persona)   |
 | Cerrar (teléfono)     | **Cerrar menú**, tocar fuera, Escape o elegir una pantalla           |
 
 ## Cómo interactúa la IA
 
 `data-ai-id`: `menu`, `menu.negocio`, `menu.cuenta`, `menu.ir-<pantalla>` (`caja`, `ventas`, `fiados`, `gastos`,
 `avisos`, `inventario`, `compras`, `ingresos`, `salidas`, `traslados`, `puestos`, `analisis`, `usuarios`, `asistente`),
-`menu.cerrar`, `menu.salir`. Solo existen los de las pantallas que el rol ve. La opción actual lleva `aria-current="page"`. El Asistente nunca navega solo:
+`menu.cerrar`, `menu.tamano`, `menu.lista`, `menu.salir`. `data-compacto` dice si está compacto. Para dar espacio a la
+ventana del Asistente se llama `useNavegacion.getState().plegarMenu()` (vuelve con `desplegarMenu()` o al cerrar el
+Asistente). Solo existen los de las pantallas que el rol ve. La opción actual lleva `aria-current="page"`. El Asistente nunca navega solo:
 sugiere un botón y el operador decide.

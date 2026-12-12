@@ -2,9 +2,11 @@ import { useEffect, useRef } from 'react'
 import { NOMBRE_ROL } from '../../api/contrato'
 import { useAvisos } from '../../modules/avisos/almacen'
 import { PANTALLAS, ZONAS, useNavegacion } from '../../stores/navegacion'
+import { usePreferencias } from '../../stores/preferencias'
 import { usePuesto } from '../../stores/puesto'
 import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Icono } from '../../ui/iconos'
+import { useConsultaVentana } from '../../ui/useConsultaVentana'
 import { ReiniciarPractica } from '../barra-superior/AccionesBarra'
 import { Respaldo } from '../barra-superior/Respaldo'
 import estilos from './MenuLateral.module.css'
@@ -21,9 +23,25 @@ import estilos from './MenuLateral.module.css'
  *
  * Agrupado por zonas (ADR-066) y filtrado por rol (ADR-059): quien vende solo ve
  * "Vender" y la ayuda; lo que mueve mercadería está aparte, en "Gestionar".
+ *
+ * Compacto y plegable (ADR-072):
+ * - «Salir» va en el pie, fuera de la lista que se desplaza: siempre a la vista.
+ * - Compacto (ícono + nombre, sin la línea de ayuda) por defecto con letra grande o en
+ *   ventanas de menos de 80em (1280px); «Ver menú completo» / «Achicar menú» lo cambia y
+ *   se recuerda por persona. La pantalla actual conserva «Aquí estás».
+ * - Plegado (`plegarMenu()`, lo pide el Asistente): en pantalla ancha deja su lugar y se
+ *   abre encima con «Menú», como en el teléfono.
  */
+
+/** Desde aquí, con letra Normal, el menú completo cabe a lo alto (80em = 1280px). */
+export const VENTANA_AMPLIA = '(width >= 80em)'
 export function MenuLateral() {
-  const { pantalla, menuAbierto, irA, cerrarMenu } = useNavegacion()
+  const { pantalla, menuAbierto, menuPlegado, irA, cerrarMenu } = useNavegacion()
+  const tamanoLetra = usePreferencias((estado) => estado.tamanoLetra)
+  const menuCompleto = usePreferencias((estado) => estado.menuCompleto)
+  const cambiarMenuCompleto = usePreferencias((estado) => estado.cambiarMenuCompleto)
+  const amplia = useConsultaVentana(VENTANA_AMPLIA)
+  const compacto = menuCompleto === null ? tamanoLetra !== 'normal' || !amplia : !menuCompleto
   const nombreProyecto = useSesion((estado) => estado.nombreProyecto)
   const esReal = useSesion((estado) => estado.esReal)
   const cerrarSesion = useSesion((estado) => estado.cerrarSesion)
@@ -48,11 +66,25 @@ export function MenuLateral() {
 
   return (
     <>
-      {menuAbierto && <div className={estilos.fondo} onClick={cerrarMenu} aria-hidden="true" />}
+      {menuAbierto && (
+        <div
+          className={`${estilos.fondo} ${menuPlegado ? estilos.plegado : ''}`}
+          onClick={cerrarMenu}
+          aria-hidden="true"
+        />
+      )}
       <nav
         ref={panel}
-        className={`${estilos.menu} ${menuAbierto ? estilos.abierto : ''}`}
+        className={[
+          estilos.menu,
+          menuAbierto && estilos.abierto,
+          menuPlegado && estilos.plegado,
+          compacto && estilos.compacto,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         data-ai-id="menu"
+        data-compacto={compacto}
         aria-label="Menú principal"
         tabIndex={-1}
       >
@@ -67,61 +99,82 @@ export function MenuLateral() {
               {puesto ? ` · ${puesto}` : ''}
             </p>
           )}
-          <button type="button" className={estilos.cerrar} data-ai-id="menu.cerrar" onClick={cerrarMenu}>
-            Cerrar menú
-          </button>
+          <div className={estilos.botonesCabecera}>
+            <button type="button" className={estilos.cerrar} data-ai-id="menu.cerrar" onClick={cerrarMenu}>
+              Cerrar menú
+            </button>
+            <button
+              type="button"
+              className={estilos.tamano}
+              data-ai-id="menu.tamano"
+              aria-pressed={!compacto}
+              onClick={() => cambiarMenuCompleto(compacto)}
+            >
+              {compacto ? 'Ver menú completo' : 'Achicar menú'}
+            </button>
+          </div>
         </div>
 
-        {ZONAS.map((zona) => {
-          const deLaZona = visibles.filter((p) => p.zona === zona.clave)
-          if (deLaZona.length === 0) return null
-          return (
-            <section
-              key={zona.clave}
-              aria-labelledby={`zona-${zona.clave}`}
-              data-ai-id={`menu.zona-${zona.clave}`}
-            >
-              <h2 id={`zona-${zona.clave}`} className={estilos.zona}>
-                {zona.nombre}
-              </h2>
-              <ul className={estilos.opciones}>
-                {deLaZona.map(({ clave, nombre, ayuda }) => {
-                  const actual = pantalla === clave
-                  return (
-                    <li key={clave}>
-                      <button
-                        type="button"
-                        className={`${estilos.opcion} ${actual ? estilos.actual : ''} ${clave === 'asistente' ? estilos.opcionIa : ''}`}
-                        data-ai-id={`menu.ir-${clave}`}
-                        aria-current={actual ? 'page' : undefined}
-                        onClick={() => irA(clave)}
-                      >
-                        <span className={estilos.icono}>
-                          <Icono nombre={clave} />
-                        </span>
-                        <span className={estilos.textos}>
-                          <span className={estilos.nombre}>{nombre}</span>
-                          <span className={estilos.ayuda}>
-                            {actual
-                              ? 'Aquí estás'
-                              : clave === 'avisos' && sinLeer > 0
-                                ? `${sinLeer} sin leer`
-                                : ayuda}
+        <div className={estilos.lista} data-ai-id="menu.lista">
+          {ZONAS.map((zona) => {
+            const deLaZona = visibles.filter((p) => p.zona === zona.clave)
+            if (deLaZona.length === 0) return null
+            return (
+              <section
+                key={zona.clave}
+                aria-labelledby={`zona-${zona.clave}`}
+                data-ai-id={`menu.zona-${zona.clave}`}
+              >
+                <h2 id={`zona-${zona.clave}`} className={estilos.zona}>
+                  {zona.nombre}
+                </h2>
+                <ul className={estilos.opciones}>
+                  {deLaZona.map(({ clave, nombre, ayuda }) => {
+                    const actual = pantalla === clave
+                    return (
+                      <li key={clave}>
+                        <button
+                          type="button"
+                          className={`${estilos.opcion} ${actual ? estilos.actual : ''} ${clave === 'asistente' ? estilos.opcionIa : ''}`}
+                          data-ai-id={`menu.ir-${clave}`}
+                          aria-current={actual ? 'page' : undefined}
+                          onClick={() => irA(clave)}
+                        >
+                          <span className={estilos.icono}>
+                            <Icono nombre={clave} />
                           </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )
-        })}
+                          <span className={estilos.textos}>
+                            <span className={estilos.nombre}>{nombre}</span>
+                            <span
+                              className={`${estilos.ayuda} ${actual || (clave === 'avisos' && sinLeer > 0) ? estilos.ayudaSiempre : ''}`}
+                            >
+                              {actual
+                                ? 'Aquí estás'
+                                : clave === 'avisos' && sinLeer > 0
+                                  ? `${sinLeer} sin leer`
+                                  : ayuda}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )
+          })}
 
-        <div className={estilos.extras}>
           {/* Copia y reinicio son del dueño: el servidor los niega a los demás (403) */}
-          {esDueno && <Respaldo />}
-          {esDueno && !esReal && <ReiniciarPractica />}
+          {esDueno && (
+            <div className={estilos.extras}>
+              <Respaldo />
+              {!esReal && <ReiniciarPractica />}
+            </div>
+          )}
+        </div>
+
+        {/* Fuera de la lista que se desplaza: «Salir» siempre a la vista */}
+        <div className={estilos.pie}>
           <button type="button" className={estilos.salir} data-ai-id="menu.salir" onClick={cerrarSesion}>
             <Icono nombre="salir" tamano="1.4rem" />
             Salir de este negocio

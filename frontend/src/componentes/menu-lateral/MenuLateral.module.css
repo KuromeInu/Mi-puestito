@@ -13,10 +13,9 @@
   padding: var(--esp-3);
   display: flex;
   flex-direction: column;
-  gap: var(--esp-3);
-  /* Con letra grande no cabe todo: se desplaza en vez de quedar cortado */
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  gap: var(--esp-2);
+  /* Lo que no cabe se desplaza DENTRO de la lista: la cabecera y «Salir» quedan a la vista */
+  overflow: hidden;
   transform: translateX(-105%);
   visibility: hidden;
 }
@@ -46,12 +45,13 @@
   background: var(--velo);
 }
 
-/* ---- Computadora y tablet echada: fijo, siempre visible ---- */
+/* ---- Computadora y tablet echada: fijo, siempre visible (salvo plegado: entonces se abre
+   encima con «Menú», como en el teléfono) ---- */
 @media (width >= 62.5em) {
-  .menu {
+  .menu:not(.plegado) {
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: 100dvh;
     width: var(--ancho-menu);
     flex-shrink: 0;
     z-index: auto;
@@ -60,10 +60,33 @@
     box-shadow: none;
     transition: none;
   }
-  .fondo,
-  .cerrar {
+  .menu:not(.plegado).compacto {
+    width: var(--ancho-menu-compacto);
+  }
+  .fondo:not(.plegado),
+  .menu:not(.plegado) .cerrar {
     display: none;
   }
+}
+
+/* La lista de pantallas: lo único que se desplaza */
+.lista {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+.botonesCabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+}
+
+.botonesCabecera > button {
+  flex: 1 1 auto;
 }
 
 .cabecera {
@@ -133,6 +156,7 @@
 
 .opcion:focus-visible,
 .cerrar:focus-visible,
+.tamano:focus-visible,
 .salir:focus-visible {
   outline: 3px solid var(--color-info);
   outline-offset: 2px;
@@ -194,9 +218,27 @@
   border-color: var(--color-info);
 }
 
-/* ---- Acciones del negocio, al final y separadas ---- */
+/* ---- Compacto: ícono y nombre; la línea de ayuda solo donde importa ---- */
+.compacto .opciones {
+  gap: var(--esp-1);
+}
+
+.compacto .opcion {
+  min-height: var(--tactil-min);
+  padding: var(--esp-1) var(--esp-2);
+}
+
+.compacto .ayuda:not(.ayudaSiempre) {
+  display: none;
+}
+
+.compacto .zona {
+  margin: var(--esp-2) 0 var(--esp-1);
+}
+
+/* ---- Acciones del dueño, al final de la lista ---- */
 .extras {
-  margin-top: auto;
+  margin-top: var(--esp-3);
   padding-top: var(--esp-3);
   border-top: 1px solid var(--color-linea);
   display: flex;
@@ -204,11 +246,19 @@
   gap: var(--esp-2);
 }
 
-.extras button {
+.extras button,
+.pie button {
   width: 100%;
 }
 
+/* ---- Pie: «Salir», siempre a la vista ---- */
+.pie {
+  padding-top: var(--esp-2);
+  border-top: 1px solid var(--color-linea);
+}
+
 .cerrar,
+.tamano,
 .salir {
   font-family: var(--tipo-cuerpo);
   font-size: var(--tam-boton);

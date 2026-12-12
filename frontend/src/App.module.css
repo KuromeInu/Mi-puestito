@@ -9,6 +9,8 @@
 .contenido {
   flex: 1;
   min-width: 0;
+  /* Nada del armazón (la barra) se sale hacia la ventana del Asistente que está al lado */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }

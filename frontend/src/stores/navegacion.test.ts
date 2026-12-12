@@ -79,6 +79,18 @@ describe('navegación entre pantallas', () => {
     useNavegacion.getState().alternarAchicado()
     expect(useNavegacion.getState().asistenteAchicado).toBe(false)
   })
+  it('plegarMenu() deja el lugar del menú fijo a la pantalla; al cerrar el Asistente vuelve (ADR-072)', () => {
+    useNavegacion.setState({ asistenteFlotante: true, menuPlegado: false, menuAbierto: true })
+    useNavegacion.getState().plegarMenu()
+    expect(useNavegacion.getState().menuPlegado).toBe(true)
+    expect(useNavegacion.getState().menuAbierto).toBe(false)
+    useNavegacion.getState().alternarAsistenteFlotante()
+    expect(useNavegacion.getState().menuPlegado).toBe(false)
+
+    useNavegacion.getState().plegarMenu()
+    useNavegacion.getState().cerrarAsistenteFlotante()
+    expect(useNavegacion.getState().menuPlegado).toBe(false)
+  })
 })
 
 describe('pantallas por rol (ADR-059, ADR-066)', () => {

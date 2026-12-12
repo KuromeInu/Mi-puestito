@@ -117,8 +117,13 @@ interface EstadoNavegacion {
   anterior: Pantalla
   /** Al entrar a Ventas desde "Venta rápida" se abre directo ese formulario */
   abrirVentaRapida: boolean
-  /** Solo en pantalla angosta: el menú lateral se abre sobre el contenido */
+  /** Solo en pantalla angosta (o con el menú plegado): el menú lateral se abre sobre el contenido */
   menuAbierto: boolean
+  /**
+   * Pantalla ancha: el menú fijo se pliega y deja su lugar a la pantalla (ADR-072). Lo pide el
+   * Asistente al abrirse con poco espacio; se abre igual con «Menú» y vuelve al cerrar el Asistente.
+   */
+  menuPlegado: boolean
   /**
    * El Asistente en ventana flotante, sobre la pantalla actual. Sigue abierta al cambiar
    * de pantalla: el operador ve la app mientras el Asistente lo guía o actúa en ella.
@@ -129,6 +134,8 @@ interface EstadoNavegacion {
   irA: (pantalla: Pantalla, opciones?: { ventaRapida?: boolean }) => void
   alternarMenu: () => void
   cerrarMenu: () => void
+  plegarMenu: () => void
+  desplegarMenu: () => void
   alternarAsistenteFlotante: () => void
   cerrarAsistenteFlotante: () => void
   /** Del apartado a la ventana: vuelve a la pantalla de trabajo con el Asistente encima */
@@ -147,6 +154,7 @@ export const useNavegacion = create<EstadoNavegacion>()((set, get) => ({
   anterior: desdeHash() === 'asistente' ? 'caja' : desdeHash(),
   abrirVentaRapida: false,
   menuAbierto: false,
+  menuPlegado: false,
   asistenteFlotante: false,
   asistenteAchicado: false,
   irA: (pantalla, opciones) => {
@@ -165,9 +173,16 @@ export const useNavegacion = create<EstadoNavegacion>()((set, get) => ({
   },
   alternarMenu: () => set((estado) => ({ menuAbierto: !estado.menuAbierto })),
   cerrarMenu: () => set({ menuAbierto: false }),
+  plegarMenu: () => set({ menuPlegado: true, menuAbierto: false }),
+  desplegarMenu: () => set({ menuPlegado: false, menuAbierto: false }),
   alternarAsistenteFlotante: () =>
-    set((estado) => ({ asistenteFlotante: !estado.asistenteFlotante, asistenteAchicado: false })),
-  cerrarAsistenteFlotante: () => set({ asistenteFlotante: false }),
+    set((estado) => ({
+      asistenteFlotante: !estado.asistenteFlotante,
+      asistenteAchicado: false,
+      // Al cerrar el Asistente, el menú que se plegó por él vuelve a su lugar
+      menuPlegado: estado.asistenteFlotante ? false : estado.menuPlegado,
+    })),
+  cerrarAsistenteFlotante: () => set({ asistenteFlotante: false, menuPlegado: false }),
   asistenteAVentana: () => {
     get().irA(get().anterior)
     set({ asistenteFlotante: true, asistenteAchicado: false })
