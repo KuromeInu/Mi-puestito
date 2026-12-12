@@ -95,7 +95,11 @@ def test_ticket_de_una_venta_cobrada(http, equipos):
     venta = vender_y_cobrar(http)
     r = http.post(f"/api/perifericos/tickets/{venta}", headers=VENDE)
     assert r.status_code == 409  # sigue abierta
-    assert http.post(f"/api/ventas/{venta}/cobrar", json={"metodo_pago": "yape_plin"}, headers=VENDE).status_code == 200
+    assert http.post(
+        f"/api/ventas/{venta}/cobrar",
+        json={"uuid": uuid4(), "metodo_pago": "yape_plin"},
+        headers=VENDE,
+    ).status_code == 200
     assert http.post(f"/api/perifericos/tickets/{venta}", headers=VENDE).status_code == 200
     ticket = impreso(equipos / "tickets")
     texto = ticket.decode("cp850")

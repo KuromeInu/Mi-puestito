@@ -84,7 +84,14 @@ class ItemEntrada(_Operacion):
 
 
 class CobroEntrada(_Operacion):
+    """Cobro de una orden. Idempotente por `uuid`: reenviar el mismo cobro
+    (mismo uuid) devuelve 200 sin duplicar. Un uuid distinto sobre una venta
+    ya cobrada → 409."""
+    uuid: Uuid
     metodo_pago: MetodoPago = MetodoPago.EFECTIVO
+    # El total que el operador vio al cobrar. Si el servidor ya no lo tiene
+    # (llegó otro producto), el cobro se rechaza (409) en vez de descuadrar.
+    monto_esperado: MontoNoNegativo | None = None
 
 
 class FiarEntrada(_Operacion):

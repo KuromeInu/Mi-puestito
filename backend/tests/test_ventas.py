@@ -51,7 +51,7 @@ def test_orden_activa_de_punta_a_punta(api):
     respuesta = agregar(api, orden, "Arroz 5 kg", "24.50")
     assert respuesta.json()["venta"]["monto_total"] == "42.50"
 
-    cobro = api.post(f"/api/ventas/{orden}/cobrar", json={"metodo_pago": "yape_plin"})
+    cobro = api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": nuevo(), "metodo_pago": "yape_plin"})
     assert cobro.status_code == 200
     venta = cobro.json()["venta"]
     assert (venta["estado"], venta["metodo_pago"]) == ("pagada_cerrada", "yape_plin")
@@ -82,20 +82,20 @@ def test_varias_ordenes_abiertas_en_paralelo(api):
     ordenes = [abrir_orden(api, nombre_orden=f"Mesa {i}") for i in range(1, 4)]
     for orden in ordenes:
         agregar(api, orden, "Menú", "10.00")
-    api.post(f"/api/ventas/{ordenes[1]}/cobrar", json={})
+    api.post(f"/api/ventas/{ordenes[1]}/cobrar", json={"uuid": nuevo()})
     abiertas = [v["uuid"] for v in api.get("/api/ventas/abiertas").json()]
     assert abiertas == [ordenes[0], ordenes[2]]
 
 
 def test_no_se_cobra_una_orden_vacia(api):
     orden = abrir_orden(api)
-    assert api.post(f"/api/ventas/{orden}/cobrar", json={}).status_code == 422
+    assert api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": nuevo()}).status_code == 422
 
 
 def test_una_orden_cerrada_no_acepta_mas_productos(api):
     orden = abrir_orden(api)
     agregar(api, orden, "Pan", "1.00")
-    api.post(f"/api/ventas/{orden}/cobrar", json={})
+    api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": nuevo()})
     assert agregar(api, orden, "Pan", "1.00").status_code == 409
 
 
@@ -128,9 +128,76 @@ def test_reenviar_el_mismo_item_no_suma_dos_veces(api):
 def test_cobrar_dos_veces_no_crea_dos_pagos(api):
     orden = abrir_orden(api)
     agregar(api, orden, "Pollo", "18.00")
-    api.post(f"/api/ventas/{orden}/cobrar", json={})
-    assert api.post(f"/api/ventas/{orden}/cobrar", json={}).status_code == 200
+    uuid = nuevo()
+    api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": uuid})
+    # Reintento de la MISMA operación: 200 y sin duplicar el dinero en caja
+    reintento = api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": uuid})
+    assert reintento.status_code == 200
     assert api.get("/api/dashboard/resumen").json()["ventas_hoy"] == "18.00"
+
+
+# ------------------------------------------------------------------ cobro idempotente (R1, ADR-068)
+
+def test_cobro_con_mismo_uuid_es_reintento_y_devuelve_200(api):
+    # Reenviar la MISMA operación de cobro (mismo uuid) es seguro: no duplica
+    orden = abrir_orden(api)
+    agregar(api, orden, "Pollo", "18.00")
+    uuid = nuevo()
+    assert api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": uuid, "metodo_pago": "efectivo"}).status_code == 200
+    assert api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": uuid, "metodo_pago": "efectivo"}).status_code == 200
+    resumen = api.get("/api/dashboard/resumen").json()
+    assert (resumen["ventas_hoy"], resumen["ventas_cerradas"]) == ("18.00", 1)
+
+
+def test_cobro_con_uuid_distinto_sobre_venta_ya_cobrada_da_409(api):
+    # La orden se cobró en efectivo; ahora alguien intenta cobrarla con Yape
+    orden = abrir_orden(api)
+    agregar(api, orden, "Pollo", "18.00")
+    api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": nuevo(), "metodo_pago": "efectivo"})
+    segundo = api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": nuevo(), "metodo_pago": "yape_plin"})
+    assert segundo.status_code == 409
+    assert "ya se cobró en efectivo" in segundo.json()["detail"]
+    # El servidor sigue con el cobro original: nada de descuadre silencioso
+    resumen = api.get("/api/dashboard/resumen").json()
+    assert (resumen["ventas_hoy"], resumen["ventas_cerradas"]) == ("18.00", 1)
+    venta = api.get(f"/api/ventas/{orden}").json()
+    assert venta["metodo_pago"] == "efectivo"
+
+
+def test_cobro_con_mismo_uuid_y_distinto_medio_da_409(api):
+    # Mismo uuid pero la operación no coincide: no es un reintento, es otro cobro
+    orden = abrir_orden(api)
+    agregar(api, orden, "Pollo", "18.00")
+    uuid = nuevo()
+    api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": uuid, "metodo_pago": "efectivo"})
+    assert api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": uuid, "metodo_pago": "yape_plin"}).status_code == 409
+
+
+def test_cobro_con_total_distinto_al_que_vio_el_operador_da_409(api):
+    # R1: el total del servidor ya no es el que vio la operadora (llegó otro item por otra vía):
+    # se rechaza en vez de cobrar un monto que nadie vio
+    orden = abrir_orden(api)
+    agregar(api, orden, "Pollo", "18.00")
+    # Un item que entró después (otra tablet / otra sincronización pendiente)
+    api.post(f"/api/ventas/{orden}/items", json={"uuid": nuevo(), "nombre_producto": "Galletas", "monto": "7.50"})
+    respuesta = api.post(
+        f"/api/ventas/{orden}/cobrar",
+        json={"uuid": nuevo(), "metodo_pago": "efectivo", "monto_esperado": "18.00"},
+    )
+    assert respuesta.status_code == 409
+    assert "cambió" in respuesta.json()["detail"]
+    assert api.get(f"/api/ventas/{orden}").json()["estado"] == "abierta"
+
+
+def test_cobro_con_el_total_que_vio_el_operador_prosigue(api):
+    # Caso normal: lo que vio coincide con el servidor
+    orden = abrir_orden(api)
+    agregar(api, orden, "Pollo", "18.00")
+    respuesta = api.post(
+        f"/api/ventas/{orden}/cobrar",
+        json={"uuid": nuevo(), "metodo_pago": "efectivo", "monto_esperado": "18.00"},
+    )
+    assert respuesta.status_code == 200
 
 
 def test_un_uuid_no_se_puede_reusar_para_otra_cosa(api):

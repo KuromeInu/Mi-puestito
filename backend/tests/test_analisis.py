@@ -94,7 +94,7 @@ def test_la_ganancia_por_producto_usa_el_costo_de_la_ultima_compra(h):
         json={"uuid": uuid(), "nombre_producto": "Fideos", "monto": "10.00", "producto_uuid": producto, "cantidad_num": "2"},
         headers=h,
     )
-    cliente.post(f"/api/ventas/{venta}/cobrar", json={"metodo_pago": "efectivo"}, headers=h)
+    cliente.post(f"/api/ventas/{venta}/cobrar", json={"uuid": uuid(), "metodo_pago": "efectivo"}, headers=h)
     assert analisis(h, "mes")["mejores_productos"] == [
         {"nombre": "Fideos", "vendido": "10.00", "ganancia_estimada": "4.00"}
     ]

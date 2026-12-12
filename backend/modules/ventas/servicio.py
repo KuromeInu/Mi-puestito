@@ -278,9 +278,47 @@ def quitar_item(sesion: Session, venta_uuid: str, item_uuid: str) -> tuple[Venta
 
 
 def cobrar(sesion: Session, venta_uuid: str, datos: CobroEntrada) -> Venta:
+    """Cobra una orden. Idempotente por uuid del cobro (datos.uuid).
+
+    - Mismo uuid y misma operación → 200, devuelve la venta (reintento seguro).
+    - Mismo uuid pero otra operación (medio/monto distintos) → 409.
+    - Venta ya cobrada con otro uuid → 409, con medio, monto y hora originales.
+    - `monto_esperado` (el total que el operador vio) distinto del del servidor → 409.
+    """
     venta = buscar_venta(sesion, venta_uuid)
+
+    # Idempotencia por uuid de la operación de cobro
+    pago_existente = sesion.scalar(
+        select(Pago).where(Pago.uuid == datos.uuid, Pago.venta_id == venta.id)
+    )
+    if pago_existente:
+        if pago_existente.metodo_pago != datos.metodo_pago:
+            raise ErrorDeVenta(
+                "Ese cobro ya se registró por "
+                f"{pago_existente.metodo_pago.value}. No se puede cobrar de otra manera.",
+                409,
+            )
+        if datos.monto_esperado is not None and Decimal(datos.monto_esperado) != venta.monto_total:
+            raise ErrorDeVenta(
+                f"El total de esta orden cambió: ahora es {soles(venta.monto_total)}, "
+                f"no {soles(Decimal(datos.monto_esperado))}.",
+                409,
+            )
+        return venta  # reintento exacto: misma operación
+
     if venta.estado == EstadoVenta.PAGADA_CERRADA:
-        return venta  # reintento: ya estaba cobrada
+        # Ya se cobró antes con otra operación: rechazo claro
+        pago_original = sesion.scalar(
+            select(Pago).where(Pago.venta_id == venta.id).order_by(Pago.creado_en).limit(1)
+        )
+        medio_original = pago_original.metodo_pago.value if pago_original else 'desconocido'
+        monto_original = venta.monto_total
+        hora_original = pago_original.creado_en.strftime('%H:%M') if pago_original else '?'
+        raise ErrorDeVenta(
+            f"Esta orden ya se cobró en {medio_original} por {soles(monto_original)} a las {hora_original}. "
+            "No se puede cobrar otra vez.",
+            409,
+        )
     if venta.tipo == TipoVenta.VENTA_RAPIDA:
         raise ErrorDeVenta("La venta rápida ya se cobró: solo falta completar su detalle.")
     if venta.estado == EstadoVenta.FIADA:
@@ -288,14 +326,21 @@ def cobrar(sesion: Session, venta_uuid: str, datos: CobroEntrada) -> Venta:
     if not venta.items:
         raise ErrorDeVenta("La orden no tiene productos todavía.", 422)
 
+    # El operador cobró lo que vio: si el total del servidor ya no es ese, no se cobra en silencio
+    if datos.monto_esperado is not None and Decimal(datos.monto_esperado) != venta.monto_total:
+        raise ErrorDeVenta(
+            f"El total de esta orden cambió: ahora es {soles(venta.monto_total)}, "
+            f"no {soles(Decimal(datos.monto_esperado))}. Revisa los productos antes de cobrar.",
+            409,
+        )
+
     momento = momento_de_operacion(datos.ocurrido_en)
     venta.estado = EstadoVenta.PAGADA_CERRADA
     venta.metodo_pago = datos.metodo_pago
     venta.cerrada_en = momento
     if venta.monto_total > 0:
-        # El pago usa el uuid de la venta: cobrar dos veces no crea dos pagos
         venta.pagos.append(
-            Pago(uuid=venta.uuid, monto=venta.monto_total, metodo_pago=datos.metodo_pago, creado_en=momento)
+            Pago(uuid=datos.uuid, monto=venta.monto_total, metodo_pago=datos.metodo_pago, creado_en=momento)
         )
     sesion.commit()
     return venta

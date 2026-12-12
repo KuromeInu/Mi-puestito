@@ -228,12 +228,23 @@ def quitar_item(uuid: str, item_uuid: str, sesion: Session = Depends(obtener_ses
 
 
 @router.post("/{uuid}/cobrar", response_model=ResultadoVenta)
-def cobrar(uuid: str, datos: CobroEntrada, sesion: Session = Depends(obtener_sesion_escritura)):
-    """Cierra una orden cobrándola: queda "Pagada y Cerrada"."""
+def cobrar(uuid: str, datos: CobroEntrada, respuesta: Response, sesion: Session = Depends(obtener_sesion_escritura)):
+    """Cierra una orden cobrándola: queda "Pagada y Cerrada".
+
+    Idempotente por el uuid del cobro (ADR-032, R1): reenviar la misma
+    operación devuelve 200 sin duplicar; un cobro distinto sobre una venta ya
+    cobrada devuelve 409 con el medio, el monto y la hora originales.
+    """
     try:
-        return _resultado(sesion, servicio.cobrar(sesion, uuid, datos))
+        era_reintento = sesion.scalar(
+            select(servicio.Pago.id).where(servicio.Pago.uuid == datos.uuid)
+        )
+        venta = servicio.cobrar(sesion, uuid, datos)
     except servicio.ErrorDeVenta as error:
         raise _http(error) from error
+    if era_reintento:
+        respuesta.status_code = status.HTTP_200_OK
+    return _resultado(sesion, venta)
 
 
 @router.post("/{uuid}/fiar", response_model=ResultadoVenta)

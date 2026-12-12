@@ -252,10 +252,14 @@
     ]
   },
   "CobroEntrada": {
-    "required": [],
+    "required": [
+      "uuid"
+    ],
     "properties": [
       "metodo_pago",
-      "ocurrido_en"
+      "monto_esperado",
+      "ocurrido_en",
+      "uuid"
     ]
   },
   "CuentaActual": {
