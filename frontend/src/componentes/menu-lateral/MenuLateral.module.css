@@ -217,8 +217,15 @@
   border-color: var(--color-info);
 }
 
-/* ---- Compacto: ícono y nombre; la línea de ayuda solo donde importa ---- */
-/* La cabecera no se come el alto: negocio y cuenta en una línea chica, sin la marca */
+/* ---- Compacto: ícono y nombre; la línea de ayuda solo donde importa ----
+   Presupuesto de alto (Auditora U2): a 1366x768 y 1024x768, con cualquier letra, al menos
+   5 destinos a la vista. Cada destino 2.75rem (44px con la raíz más chica, 16px), zonas y
+   cabecera en una línea, pie bajo. */
+.compacto {
+  padding-top: var(--esp-2);
+  gap: var(--esp-1);
+}
+
 .compacto .marca {
   display: none;
 }
@@ -228,29 +235,39 @@
   padding-bottom: var(--esp-1);
 }
 
+/* Negocio y cuenta en una línea cada uno (lo que no cabe termina en «…») */
 .compacto .negocio,
 .compacto .cuenta {
   font-size: var(--tam-rotulo);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .compacto .cerrar,
-.compacto .tamano {
+.compacto .tamano,
+.compacto .pie .salir {
   min-height: var(--tactil-barra);
   font-size: var(--tam-nota);
 }
 
-.compacto .icono {
-  width: 2.1rem;
-  height: 2.1rem;
-}
-
 .compacto .opciones {
-  gap: var(--esp-1);
+  gap: 0.2rem;
 }
 
 .compacto .opcion {
-  min-height: var(--tactil-min);
-  padding: var(--esp-1) var(--esp-2);
+  min-height: 2.75rem;
+  padding: 0.2rem var(--esp-2);
+  border-width: 1px;
+}
+
+.compacto .icono {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.compacto .nombre {
+  font-size: var(--tam-subtitulo);
 }
 
 .compacto .ayuda:not(.ayudaSiempre) {
@@ -258,7 +275,12 @@
 }
 
 .compacto .zona {
-  margin: var(--esp-2) 0 var(--esp-1);
+  font-size: var(--tam-rotulo);
+  margin: var(--esp-1) 0 0.2rem;
+}
+
+.compacto .pie {
+  padding-block: var(--esp-1) var(--esp-2);
 }
 
 /* ---- Acciones del dueño, al final de la lista ---- */

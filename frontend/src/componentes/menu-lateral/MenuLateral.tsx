@@ -26,22 +26,26 @@ import estilos from './MenuLateral.module.css'
  *
  * Compacto y plegable (ADR-072):
  * - «Salir» va en el pie, fuera de la lista que se desplaza: siempre a la vista.
- * - Compacto (ícono + nombre, sin la línea de ayuda) por defecto con letra grande o en
- *   ventanas de menos de 80em (1280px); «Ver menú completo» / «Achicar menú» lo cambia y
+ * - Compacto (ícono + nombre, sin la línea de ayuda) por defecto con letra grande, en
+ *   ventanas de menos de 80em (1280px) de ancho o de menos de 50em (800px) de alto; «Ver menú completo» / «Achicar menú» lo cambia y
  *   se recuerda por persona. La pantalla actual conserva «Aquí estás».
  * - Plegado (`plegarMenu()`, lo pide el Asistente): en pantalla ancha deja su lugar y se
  *   abre encima con «Menú», como en el teléfono.
  */
 
-/** Desde aquí, con letra Normal, el menú completo cabe a lo alto (80em = 1280px). */
+/** Desde aquí, con letra Normal, el menú completo cabe a lo ancho (80em = 1280px). */
 export const VENTANA_AMPLIA = '(width >= 80em)'
+/** Ventana baja (menos de 50em = 800px de alto, p. ej. 1366x768): el menú completo no cabe a lo alto. */
+export const VENTANA_BAJA = '(height < 50em)'
 export function MenuLateral() {
   const { pantalla, menuAbierto, menuPlegado, irA, cerrarMenu } = useNavegacion()
   const tamanoLetra = usePreferencias((estado) => estado.tamanoLetra)
   const menuCompleto = usePreferencias((estado) => estado.menuCompleto)
   const cambiarMenuCompleto = usePreferencias((estado) => estado.cambiarMenuCompleto)
   const amplia = useConsultaVentana(VENTANA_AMPLIA)
-  const compacto = menuCompleto === null ? tamanoLetra !== 'normal' || !amplia : !menuCompleto
+  const baja = useConsultaVentana(VENTANA_BAJA)
+  // Automático: compacto con letra grande, ventana mediana o ventana baja (Auditora U2)
+  const compacto = menuCompleto === null ? tamanoLetra !== 'normal' || !amplia || baja : !menuCompleto
   const nombreProyecto = useSesion((estado) => estado.nombreProyecto)
   const esReal = useSesion((estado) => estado.esReal)
   const cerrarSesion = useSesion((estado) => estado.cerrarSesion)

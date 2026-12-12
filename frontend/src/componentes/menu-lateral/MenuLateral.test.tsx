@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clavePerfil, usePreferencias } from '../../stores/preferencias'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
@@ -64,6 +64,43 @@ describe('menú lateral compacto y plegable (Orden 13, ADR-072)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Achicar menú' }))
     expect(menu().getAttribute('data-compacto')).toBe('true')
     expect(usePreferencias.getState().menuCompleto).toBe(false)
+  })
+
+  it('en una ventana baja (1366x768) arranca compacto aun con letra Normal (Auditora U2)', () => {
+    // matchMedia de mentira: la ventana es ancha (≥ 80em) pero baja (< 50em de alto)
+    vi.stubGlobal(
+      'matchMedia',
+      (consulta: string) =>
+        ({
+          matches: consulta === '(width >= 80em)' || consulta === '(height < 50em)',
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+    try {
+      render(<MenuLateral />)
+      expect(menu().getAttribute('data-compacto')).toBe('true')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('en una ventana ancha y alta, con letra Normal, va completo', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      (consulta: string) =>
+        ({
+          matches: consulta === '(width >= 80em)',
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+    try {
+      render(<MenuLateral />)
+      expect(menu().getAttribute('data-compacto')).toBe('false')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('compacto, la pantalla actual sigue diciendo «Aquí estás» (no solo color)', () => {
