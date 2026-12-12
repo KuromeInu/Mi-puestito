@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
-  border: 2px solid var(--ia);
+  border: 2px solid var(--color-info);
 }
 
 .linea {
@@ -13,7 +13,7 @@
   flex-direction: column;
   gap: var(--esp-1);
   padding-bottom: var(--esp-2);
-  border-bottom: 1px solid var(--borde);
+  border-bottom: 1px solid var(--color-linea);
 }
 
 /* Tres columnas solo si caben de verdad: en una tablet vertical o un teléfono se apilan */
@@ -25,7 +25,7 @@
 
 .detalle {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .pie {

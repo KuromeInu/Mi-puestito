@@ -54,7 +54,7 @@
 .rotulo {
   display: block;
   font-size: var(--tam-subtitulo);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   margin-bottom: var(--esp-1);
 }
 
@@ -92,5 +92,5 @@
 
 .nota {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }

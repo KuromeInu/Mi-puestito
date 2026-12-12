@@ -58,16 +58,16 @@
 }
 
 .stockBajo {
-  color: var(--pendiente);
+  color: var(--color-aviso);
 }
 
 .stockDescuadre,
 .negativo {
-  color: var(--deuda);
+  color: var(--color-peligro);
 }
 
 .positivo {
-  color: var(--primario);
+  color: var(--color-accion);
 }
 
 .lista {
@@ -96,5 +96,5 @@
 /* Cuánto hay en cada puesto (ADR-060) */
 .porPuesto {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }

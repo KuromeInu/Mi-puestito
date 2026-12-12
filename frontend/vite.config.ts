@@ -12,7 +12,8 @@ const rutaDiseno = fileURLToPath(new URL('../docs/design-system', import.meta.ur
 /**
  * El manifest de la PWA y la <meta theme-color> no pueden leer variables CSS:
  * necesitan el hex. En vez de copiarlo a mano (y que se desvíe), se lee de los
- * tokens generados al construir, siguiendo los alias (--primario → --color-accion → #hex).
+ * tokens generados al construir, siguiendo referencias var(--x) hasta el #hex
+ * (ADR-068: sin alias, un solo nombre por significado).
  * Si el token no existe, el build falla.
  */
 function colorDeToken(nombre: string, vistos: string[] = []): string {
@@ -20,18 +21,18 @@ function colorDeToken(nombre: string, vistos: string[] = []): string {
   const coincidencia = tokens.match(new RegExp(`--${nombre}:\\s*(#[0-9A-Fa-f]{6}|var\\(--([\\w-]+)\\))`))
   if (!coincidencia) throw new Error(`tokens/tokens.css no define --${nombre}`)
   if (coincidencia[1].startsWith('#')) return coincidencia[1]
-  if (vistos.includes(nombre)) throw new Error(`alias circular en --${nombre}`)
+  if (vistos.includes(nombre)) throw new Error(`referencia circular en --${nombre}`)
   return colorDeToken(coincidencia[2], [...vistos, nombre])
 }
 
-const COLOR_FONDO = colorDeToken('fondo')
-const COLOR_PRIMARIO = colorDeToken('primario')
+const COLOR_FONDO = colorDeToken('color-fondo')
+const COLOR_ACCION = colorDeToken('color-accion')
 
-/** Reemplaza %COLOR_PRIMARIO% en index.html por el token. */
+/** Reemplaza %COLOR_ACCION% en index.html por el token. */
 function coloresEnHtml(): Plugin {
   return {
     name: 'colores-desde-tokens',
-    transformIndexHtml: (html) => html.replaceAll('%COLOR_PRIMARIO%', COLOR_PRIMARIO),
+    transformIndexHtml: (html) => html.replaceAll('%COLOR_ACCION%', COLOR_ACCION),
   }
 }
 
@@ -56,7 +57,7 @@ export default defineConfig({
         lang: 'es-PE',
         display: 'standalone',
         background_color: COLOR_FONDO,
-        theme_color: COLOR_PRIMARIO,
+        theme_color: COLOR_ACCION,
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

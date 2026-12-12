@@ -4,7 +4,7 @@
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--superficie);
+  background: var(--color-superficie);
   border-bottom: 1.5px solid var(--borde-fuerte);
   box-shadow: var(--sombra-barra);
 }
@@ -46,7 +46,7 @@
 .rotulo {
   font-size: var(--tam-rotulo);
   font-weight: 600;
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .opciones {
@@ -55,11 +55,11 @@
 }
 
 .opcionLetra {
-  font-family: var(--fuente);
-  border: 1.5px solid var(--borde);
-  background: var(--fondo);
-  color: var(--texto);
-  border-radius: var(--radio-chico);
+  font-family: var(--tipo-cuerpo);
+  border: 1.5px solid var(--color-linea);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  border-radius: var(--radio-s);
   min-height: var(--tactil-barra);
   min-width: 3.1rem;
   cursor: pointer;
@@ -73,14 +73,14 @@
 }
 
 .opcionLetra:focus-visible {
-  outline: 3px solid var(--ia);
+  outline: 3px solid var(--color-info);
   outline-offset: 2px;
 }
 
 .nombreLetra {
   font-size: 0.55rem;
   font-weight: 500;
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   margin-top: 0.15rem;
 }
 
@@ -96,12 +96,12 @@
 }
 
 .activo {
-  background: var(--primario);
-  border-color: var(--primario);
-  color: var(--superficie);
+  background: var(--color-accion);
+  border-color: var(--color-accion);
+  color: var(--color-superficie);
 }
 .activo .nombreLetra {
-  color: var(--superficie);
+  color: var(--color-superficie);
 }
 
 /* "Menú" solo hace falta en pantalla angosta: en la ancha el menú lateral está a la vista */
@@ -159,7 +159,7 @@
 
 .avisoBarra {
   padding: var(--esp-1) var(--esp-3);
-  border-top: 1px solid var(--borde);
+  border-top: 1px solid var(--color-linea);
 }
 
 .confirmacion {

@@ -42,7 +42,7 @@ flowchart TB
         Caja & Ven & Fia & Com & Inv & Asis --> Api[api/cliente.ts + api/contrato.ts<br/>céntimos · snake→camel]
         UI[ui/componentes.tsx<br/>Boton · Campo · Monto · Aviso] -.usa.- Caja & Ven & Fia & Com & Inv & Asis
         Tokens[(docs/design-system/<br/>tokens/tokens.css + producto/tokens-producto.css)] -.alias Vite.-> UI
-        Nucleo[(docs/design-system/tokens/tokens.json<br/>núcleo de marca, ADR-048)] -.ds-validar vigila que coincidan.- Tokens
+        Nucleo[(docs/design-system/tokens/tokens.json<br/>núcleo de marca, ADR-048; sin alias desde ADR-068)] -.ds-validar vigila que coincidan.- Tokens
     end
 
     subgraph BE["backend/ · FastAPI + SQLAlchemy 2 + Alembic"]
@@ -128,12 +128,17 @@ flowchart LR
   v6, `conversacion`); el panel es `componentes/asistente/Recuerdos.tsx`.
 - **Evaluación:** `python -m ia.evaluar` mide cifras, navegación, memoria y honestidad con casos fijos, también qué abre solo, qué señala, qué orden llena y qué recuerda (cada caso empieza sin recuerdos); decide el orden
   de modelos junto con `ia.verificar`. Vigila además que ningún nombre real salga hacia el proveedor.
-- **Design System (ADR-048, ADR-050):** todo vive en `docs/design-system/`. El frontend importa, en este orden,
-  `tokens/tokens.css`, generado por el estándar desde `tokens/tokens.json` (colores, fuente y radios, con los alias del
-  producto: `--fondo`, `--primario`, `--ia`…), y `producto/tokens-producto.css` (espaciado, escala tipográfica, tamaños
-  táctiles, tintes). `vite.config.ts` lee los colores de la PWA siguiendo esos alias, y
-  `frontend/src/pruebas/estilos-aislados.test.ts` falla si un CSS usa un token que no existe. El documento de diseño del
-  producto está en `docs/design-system/producto/Design-System.md`; `ds-validar` revisa el núcleo en cada sync.
+- **Design System (ADR-048, ADR-050, ADR-068):** todo vive en `docs/design-system/`. El frontend importa, en este orden,
+  `tokens/tokens.css`, generado por el estándar desde `tokens/tokens.json` (colores, fuente y radios; **sin alias**: un solo
+  nombre por significado, `--color-fondo`, `--color-tinta`, `--color-texto-suave`, `--color-accion`, `--color-aviso`,
+  `--color-peligro`, `--color-superficie`, `--color-linea`, `--color-info`), y `producto/tokens-producto.css` (espaciado,
+  escala tipográfica, tamaños táctiles, tintes `--tinte-accion|aviso|peligro|info`, sombras `--sombra-barra`,
+  `--sombra-ventana` y `--velo-menu`). `vite.config.ts` lee los colores de la PWA de `tokens.css`, y
+  `frontend/src/pruebas/estilos-aislados.test.ts` falla si un CSS usa un token que no existe, si aparece un color literal en
+  cualquier archivo del frontend, si dos variables de color comparten valor o si los íconos de `public/` quedaron viejos
+  (se regeneran con `npm run iconos`, que corre `frontend/src/scripts/iconos.ts` y usa `@resvg/resvg-js`, desde
+  `producto/assets/icono.plantilla.svg` + los tokens). El documento de diseño del producto está en
+  `docs/design-system/producto/Design-System.md`; `ds-validar` revisa el núcleo en cada sync.
 - **Contexto de desarrollo:** `AGENTS.md` (fuente de verdad) + `.ai-context/` + `docs/` + subagente revisor en
   `.claude/agents/revisor.md` (solo lectura, bajo demanda).
 

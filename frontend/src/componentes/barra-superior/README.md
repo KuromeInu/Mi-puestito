@@ -38,7 +38,7 @@ celulares no pueden entrar. En una sola PC (modo `local`) nunca aparece.
 
 - `barra` — el contenedor completo
 - `barra.menu` — abre el menú lateral en pantalla angosta (la navegación vive en `menu.*`, ver `componentes/menu-lateral`)
-- `barra.asistente` — botón Asistente (color `--ia`, identidad del Companion)
+- `barra.asistente` — botón Asistente (color `--color-info`, identidad del Companion)
 - `barra.letra-normal`, `barra.letra-grande`, `barra.letra-muygrande` — selector
 - `barra.certificado`, `barra.certificado-texto` — aviso del certificado del puesto (solo dueño). La IA puede
   explicarlo: no es un error de la app, la laptop necesita internet un momento para renovar

@@ -51,11 +51,11 @@
 }
 
 .nota {
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .notaAtrasada {
-  color: var(--deuda);
+  color: var(--color-peligro);
   font-weight: 600;
 }
 
@@ -73,5 +73,5 @@
   min-height: var(--tactil-min);
   padding: var(--esp-1) var(--esp-3);
   font-weight: 600;
-  color: var(--primario);
+  color: var(--color-accion);
 }

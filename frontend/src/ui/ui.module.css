@@ -6,12 +6,12 @@
 
 /* ---- Botón: siempre con texto completo (regla dura §4) ---- */
 .boton {
-  font-family: var(--fuente);
+  font-family: var(--tipo-cuerpo);
   font-size: var(--tam-boton);
   font-weight: 600;
   min-height: var(--tactil-min);
   padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--radio-chico);
+  border-radius: var(--radio-s);
   border: 2px solid transparent;
   cursor: pointer;
   line-height: 1.2;
@@ -22,42 +22,42 @@
   cursor: not-allowed;
 }
 .boton:focus-visible {
-  outline: 3px solid var(--ia);
+  outline: 3px solid var(--color-info);
   outline-offset: 2px;
 }
 .anchoCompleto {
   width: 100%;
 }
 .primario {
-  background: var(--primario);
-  color: var(--superficie);
+  background: var(--color-accion);
+  color: var(--color-superficie);
 }
 .secundario {
-  background: var(--superficie);
-  border-color: var(--primario);
-  color: var(--primario);
+  background: var(--color-superficie);
+  border-color: var(--color-accion);
+  color: var(--color-accion);
 }
 .peligro {
-  background: var(--superficie);
-  border-color: var(--deuda);
-  color: var(--deuda);
+  background: var(--color-superficie);
+  border-color: var(--color-peligro);
+  color: var(--color-peligro);
 }
 /* Identidad del Asistente: único color fuera de la lógica del dinero (§8) */
 .ia {
-  background: var(--ia);
-  color: var(--superficie);
+  background: var(--color-info);
+  color: var(--color-superficie);
 }
 .discreto {
-  background: var(--fondo);
+  background: var(--color-fondo);
   border-color: var(--borde-fuerte);
-  color: var(--texto);
+  color: var(--color-texto);
 }
 
 /* ---- Card ---- */
 .tarjeta {
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-m);
   padding: var(--esp-3) var(--esp-3);
   text-align: left;
 }
@@ -72,59 +72,59 @@
 .etiqueta {
   font-size: var(--tam-subtitulo);
   font-weight: 600;
-  color: var(--texto);
+  color: var(--color-texto);
 }
 .ayuda {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 .control {
   width: 100%;
-  font-family: var(--fuente);
+  font-family: var(--tipo-cuerpo);
   font-size: var(--tam-nombre);
-  color: var(--texto);
-  background: var(--superficie);
+  color: var(--color-texto);
+  background: var(--color-superficie);
   border: 2px solid var(--borde-fuerte);
-  border-radius: var(--radio-chico);
+  border-radius: var(--radio-s);
   padding: var(--esp-2) var(--esp-2);
   min-height: var(--tactil-min);
 }
 .control:focus {
   outline: none;
-  border-color: var(--primario);
+  border-color: var(--color-accion);
 }
 .controlConError {
-  border-color: var(--deuda);
+  border-color: var(--color-peligro);
 }
 .error {
   font-size: var(--tam-nota);
   font-weight: 600;
-  color: var(--deuda);
+  color: var(--color-peligro);
 }
 
 /* ---- Avisos: el color acompaña, la palabra comunica ---- */
 .aviso {
   font-size: var(--tam-nota);
   line-height: 1.45;
-  border-radius: var(--radio-chico);
+  border-radius: var(--radio-s);
   padding: var(--esp-2) var(--esp-3);
-  border: 1px solid var(--borde);
+  border: 1px solid var(--color-linea);
 }
 .avisoInfo {
-  background: var(--tinte-ia);
-  color: var(--texto);
+  background: var(--tinte-info);
+  color: var(--color-texto);
 }
 .avisoExito {
-  background: var(--tinte-primario);
-  color: var(--texto);
+  background: var(--tinte-accion);
+  color: var(--color-texto);
 }
 .avisoPendiente {
-  background: var(--tinte-pendiente);
-  color: var(--texto);
+  background: var(--tinte-aviso);
+  color: var(--color-texto);
 }
 .avisoError {
-  background: var(--tinte-deuda);
-  color: var(--texto);
+  background: var(--tinte-peligro);
+  color: var(--color-texto);
   font-weight: 600;
 }
 
@@ -146,16 +146,16 @@
   font-size: var(--tam-nombre);
 }
 .tonoIngreso {
-  color: var(--primario);
+  color: var(--color-accion);
 }
 .tonoPendiente {
-  color: var(--pendiente);
+  color: var(--color-aviso);
 }
 .tonoDeuda {
-  color: var(--deuda);
+  color: var(--color-peligro);
 }
 .tonoNeutro {
-  color: var(--texto);
+  color: var(--color-texto);
 }
 
 /* ---- Títulos ---- */
@@ -171,7 +171,7 @@
 }
 .ayudaPagina {
   font-size: var(--tam-subtitulo);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   line-height: 1.45;
   max-width: 60ch;
 }
@@ -182,5 +182,5 @@
 }
 .nota {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }

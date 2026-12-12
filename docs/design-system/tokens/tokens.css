@@ -20,17 +20,4 @@
   --radio-s: 11px;
   --radio-m: 14px;
   --radio-l: 14px;
-  /* Alias con los nombres que ya usa el producto */
-  --fondo: var(--color-fondo);
-  --superficie: var(--color-superficie);
-  --texto: var(--color-tinta);
-  --texto-suave: var(--color-texto-suave);
-  --borde: var(--color-linea);
-  --primario: var(--color-accion);
-  --pendiente: var(--color-aviso);
-  --deuda: var(--color-peligro);
-  --ia: var(--color-info);
-  --fuente: var(--tipo-cuerpo);
-  --radio-chico: var(--radio-s);
-  --radio: var(--radio-m);
 }

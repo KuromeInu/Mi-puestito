@@ -1,5 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Ícono de la app: toldo de puesto de mercado sobre fondo verde --primario -->
+  <title>Mi Puestito - Icono de la app</title>
+  <!-- Icono de la app: toldo de puesto de mercado -->
+  <!-- Los marcadores de abajo se sustituyen con los valores de tokens/tokens.css. -->
+  <!-- COLOR_FONDO = color.fondo (blanco hueso) -->
+  <!-- COLOR_ACCION = color.accion (verde billete) -->
+  <!-- COLOR_AVISO = color.aviso (ambar tierra) -->
+  <!-- COLOR_PELIGRO = color.peligro (rojo ladrillo) -->
+  <!-- COLOR_SUPERFICIE = color.superficie (blanco puro) -->
   <rect width="512" height="512" rx="96" fill="#1E6E42"/>
   <g>
     <rect x="96" y="232" width="320" height="184" rx="16" fill="#FAF7F2"/>

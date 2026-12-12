@@ -3,8 +3,8 @@
 .indicador {
   font-size: var(--tam-nota);
   font-weight: 600;
-  color: var(--texto);
-  background: var(--tinte-pendiente);
+  color: var(--color-texto);
+  background: var(--tinte-aviso);
   border-bottom: 1px solid var(--borde-fuerte);
   padding: var(--esp-1) var(--esp-3);
   text-align: center;

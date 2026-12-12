@@ -3,10 +3,10 @@
 .limite {
   max-width: 920px;
   margin: var(--esp-4) auto;
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-left: var(--esp-1) solid var(--deuda);
-  border-radius: var(--radio);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  border-left: var(--esp-1) solid var(--color-peligro);
+  border-radius: var(--radio-m);
   padding: var(--esp-3) var(--esp-4);
   display: flex;
   flex-direction: column;
@@ -17,5 +17,5 @@
 .titulo {
   font-size: var(--tam-seccion);
   font-weight: 700;
-  color: var(--deuda);
+  color: var(--color-peligro);
 }

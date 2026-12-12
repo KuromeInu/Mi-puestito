@@ -36,6 +36,7 @@ pytest                                        # tests
 - Estilos: usar exclusivamente los tokens de `docs/design-system/`: `tokens/tokens.css` (generado desde `tokens.json`:
   colores, fuente, radios) y `producto/tokens-producto.css` (espaciado, tamaños, tintes). Ningún color, tamaño o espaciado
   "a mano". Un color se cambia en `tokens/tokens.json` y se regenera con `py run.py ds-generar` (Estudio-Contenido).
+  Los íconos de `frontend/public/` se regeneran con `npm run iconos` desde `producto/assets/icono.plantilla.svg`.
 
 ## Documentación obligatoria
 

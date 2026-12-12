@@ -45,26 +45,26 @@
 .quien {
   font-size: var(--tam-rotulo);
   font-weight: 700;
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .burbuja {
   font-size: var(--tam-subtitulo);
   line-height: 1.55;
   padding: var(--esp-2) var(--esp-3);
-  border-radius: var(--radio);
+  border-radius: var(--radio-m);
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
 .burbujaIa {
-  background: var(--superficie);
+  background: var(--color-superficie);
   border: 1.5px solid var(--borde-fuerte);
 }
 
 .burbujaOperador {
-  background: var(--ia);
-  color: var(--superficie);
+  background: var(--color-info);
+  color: var(--color-superficie);
 }
 
 .valoracion {
@@ -76,7 +76,7 @@
 
 .gracias {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .sugerencias {
@@ -100,8 +100,8 @@
   align-items: flex-end;
   gap: var(--esp-2);
   padding: var(--esp-2) 0 var(--esp-3);
-  background: var(--fondo);
-  border-top: 1px solid var(--borde);
+  background: var(--color-fondo);
+  border-top: 1px solid var(--color-linea);
 }
 
 .formulario > div {
@@ -126,7 +126,7 @@
   background: none;
   font: inherit;
   font-weight: 700;
-  color: var(--ia);
+  color: var(--color-info);
   text-decoration: underline;
   text-underline-offset: 0.18em;
   cursor: pointer;
@@ -138,9 +138,9 @@
 }
 
 .enlaceProducto:focus-visible {
-  outline: 3px solid var(--ia);
+  outline: 3px solid var(--color-info);
   outline-offset: 2px;
-  border-radius: var(--radio-chico);
+  border-radius: var(--radio-s);
 }
 
 .pie {
@@ -183,9 +183,9 @@
   justify-content: space-between;
   gap: var(--esp-2);
   padding: var(--esp-2) var(--esp-3);
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-m);
   overflow-wrap: anywhere;
 }
 
@@ -202,10 +202,10 @@
   height: 55vh;
   display: flex;
   flex-direction: column;
-  background: var(--fondo);
-  border-top: 2px solid var(--ia);
-  border-radius: var(--radio) var(--radio) 0 0;
-  box-shadow: 0 -6px 24px color-mix(in srgb, var(--texto) 25%, transparent);
+  background: var(--color-fondo);
+  border-top: 2px solid var(--color-info);
+  border-radius: var(--radio-m) var(--radio-m) 0 0;
+  box-shadow: var(--sombra-ventana);
   overflow: hidden;
 }
 
@@ -225,8 +225,8 @@
   justify-content: space-between;
   gap: var(--esp-1);
   padding: var(--esp-1) var(--esp-2);
-  background: var(--ia);
-  color: var(--superficie);
+  background: var(--color-info);
+  color: var(--color-superficie);
   flex-shrink: 0;
 }
 
@@ -318,7 +318,7 @@
     width: min(26rem, 42vw);
     height: 100vh;
     border-top: 0;
-    border-left: 2px solid var(--ia);
+    border-left: 2px solid var(--color-info);
     border-radius: 0;
     box-shadow: none;
   }

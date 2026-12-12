@@ -65,7 +65,7 @@ fieldset.grupo {
 
 .nota {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .estantes {
@@ -92,8 +92,8 @@ fieldset.grupo {
   gap: var(--esp-1);
   text-align: center;
   padding: var(--esp-2);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-m);
   break-inside: avoid;
 }
 
@@ -115,7 +115,7 @@ fieldset.grupo {
 
 .codigo {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 @media print {

@@ -12,18 +12,20 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 
 | Token | Hex | Uso |
 |---|---|---|
-| `--fondo` | `#FAF7F2` | Fondo general (blanco hueso cálido, no brilla bajo luz natural) |
-| `--texto` | `#2B2620` | Texto principal (marrón casi negro, contraste alto sin dureza) |
-| `--texto-suave` | `#6E6357` | Notas, rótulos secundarios |
-| `--primario` | `#1E6E42` | Acciones principales e ingresos (verde billete) |
-| `--pendiente` | `#B45F06` | Montos por cobrar / órdenes abiertas (ámbar tierra) |
-| `--deuda` | `#A33A2E` | Fiado, vencidos, errores (rojo ladrillo) |
-| `--superficie` | `#FFFFFF` | Cards, barra superior, campos |
-| `--borde` | `#E8E0D4` | Bordes suaves de cards |
+| `--color-fondo` | `#FAF7F2` | Fondo general (blanco hueso cálido, no brilla bajo luz natural) |
+| `--color-tinta` | `#2B2620` | Texto principal (marrón casi negro, contraste alto sin dureza) |
+| `--color-texto-suave` | `#6E6357` | Notas, rótulos secundarios |
+| `--color-accion` | `#1E6E42` | Acciones principales e ingresos (verde billete) |
+| `--color-aviso` | `#B45F06` | Montos por cobrar / órdenes abiertas (ámbar tierra) |
+| `--color-peligro` | `#A33A2E` | Fiado, vencidos, errores (rojo ladrillo) |
+| `--color-superficie` | `#FFFFFF` | Cards, barra superior, campos |
+| `--color-linea` | `#E8E0D4` | Bordes suaves de cards |
 | `--borde-fuerte` | `#C9BFAF` | Bordes de campos y separadores |
-| `--ia` | `#1A5A8A` | Identidad del [[AI-Companion]] (azul, único color fuera de la lógica del dinero) |
+| `--color-info` | `#1A5A8A` | Identidad del [[AI-Companion]] (azul, único color fuera de la lógica del dinero) |
 
 **Regla del color:** salvo el azul del Asistente, el color SOLO comunica dinero — verde entra, ámbar pendiente, rojo deuda/vencido. El color nunca va solo: siempre acompañado de palabra (también cubre daltonismo).
+
+> **Nota (ADR-068):** los nombres estándar son `--color-fondo`, `--color-tinta`, `--color-texto-suave`, `--color-accion`, `--color-aviso`, `--color-peligro`, `--color-superficie`, `--color-linea`, `--color-info`. Los alias (`--fondo`, `--primario`, `--pendiente`, `--deuda`, `--ia`, `--texto`, `--superficie`, `--borde`) se eliminaron: un solo nombre por significado.
 
 ## 2. Tipografía
 
@@ -72,7 +74,7 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 - Cada opción lleva **ícono + nombre + para qué sirve** ("Fiados · Quién te debe"). La pantalla actual se marca con
   color fuerte **y** con las palabras "Aquí estás".
 - Al final del menú, separadas, las acciones del negocio: copia de los datos, reiniciar la práctica y **Salir**.
-- **Barra superior** (`sticky top`, fondo `--superficie`, borde y `--sombra-barra`): a la izquierda **Menú** (solo en
+- **Barra superior** (`sticky top`, fondo `--color-superficie`, borde y `--sombra-barra`): a la izquierda **Menú** (solo en
   pantalla angosta) y **Asistente**; a la derecha "Tamaño de letra" con los tres tamaños. En pantalla angosta el selector
   baja a una segunda fila.
 
@@ -118,7 +120,7 @@ El [[AI-Companion]] tiene dos formas, con **la misma conversación**:
 
 ## 8. Identidad del Asistente
 
-- Color `--ia` (`#1A5A8A`) reservado para el [[AI-Companion]].
+- Color `--color-info` (`#1A5A8A`) reservado para el [[AI-Companion]].
 - Siempre el mismo color y lugar (botón "Asistente" en la barra y su opción en el menú). Única excepción a la regla
   del color del dinero.
 

@@ -21,7 +21,7 @@
 .fecha {
   font-size: var(--tam-subtitulo);
   font-weight: 500;
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .filaAviso {
@@ -55,22 +55,22 @@
 
 /* Cards tocables: llevan al módulo de origen */
 .orden {
-  font-family: var(--fuente);
+  font-family: var(--tipo-cuerpo);
   display: flex;
   flex-direction: column;
   gap: var(--esp-1);
   text-align: left;
   cursor: pointer;
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-m);
   padding: var(--esp-3);
-  color: var(--texto);
+  color: var(--color-texto);
   min-height: var(--tactil-min);
 }
 
 .orden:focus-visible {
-  outline: 3px solid var(--ia);
+  outline: 3px solid var(--color-info);
   outline-offset: 2px;
 }
 
@@ -83,7 +83,7 @@
   font-size: var(--tam-monto);
   font-weight: 700;
   line-height: 1.1;
-  color: var(--pendiente);
+  color: var(--color-aviso);
   font-variant-numeric: tabular-nums;
 }
 
@@ -91,13 +91,13 @@
 .estadoAbierta {
   font-size: var(--tam-nota);
   font-weight: 500;
-  color: var(--pendiente);
+  color: var(--color-aviso);
 }
 
 .estadoFiado {
   font-size: var(--tam-nota);
   font-weight: 500;
-  color: var(--deuda);
+  color: var(--color-peligro);
 }
 
 .listaPedidos {
@@ -116,13 +116,13 @@
 
 .notaPedido {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .notaAtrasada {
   font-size: var(--tam-nota);
   font-weight: 600;
-  color: var(--deuda);
+  color: var(--color-peligro);
 }
 
 .acciones {
@@ -164,7 +164,7 @@
 }
 
 .acceso {
-  font-family: var(--fuente);
+  font-family: var(--tipo-cuerpo);
   min-height: calc(var(--tactil-min) * 2);
   display: flex;
   flex-direction: column;
@@ -173,39 +173,39 @@
   gap: var(--esp-1);
   padding: var(--esp-3);
   text-align: left;
-  color: var(--primario);
-  background: var(--superficie);
-  border: 2px solid var(--primario);
-  border-radius: var(--radio);
+  color: var(--color-accion);
+  background: var(--color-superficie);
+  border: 2px solid var(--color-accion);
+  border-radius: var(--radio-m);
   cursor: pointer;
 }
 
 .acceso:hover {
-  background: var(--tinte-primario);
+  background: var(--tinte-accion);
 }
 
 .acceso:focus-visible {
-  outline: 3px solid var(--ia);
+  outline: 3px solid var(--color-info);
   outline-offset: 2px;
 }
 
 /* El primero es lo que más se hace: relleno, para encontrarlo sin pensar */
 .acceso:first-child {
-  background: var(--primario);
-  color: var(--superficie);
+  background: var(--color-accion);
+  color: var(--color-superficie);
 }
 
 .acceso:first-child .ayudaAcceso {
-  color: var(--superficie);
+  color: var(--color-superficie);
 }
 
 .accesoIa {
-  color: var(--ia);
-  border-color: var(--ia);
+  color: var(--color-info);
+  border-color: var(--color-info);
 }
 
 .accesoIa:hover {
-  background: var(--tinte-ia);
+  background: var(--tinte-info);
 }
 
 .iconoAcceso {
@@ -221,7 +221,7 @@
 
 .ayudaAcceso {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   line-height: 1.3;
 }
 
@@ -262,7 +262,7 @@
   display: flex;
   flex-direction: column;
   font-size: var(--tam-subtitulo);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }
 
 .botonesApertura {

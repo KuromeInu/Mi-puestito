@@ -40,5 +40,5 @@
 
 .nota {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
 }

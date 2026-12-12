@@ -50,20 +50,20 @@ Tema principal: claro. Fuente única: `tokens/tokens.json` (W3C DTCG 2025.10); `
 
 | Rol | claro | Alias en el producto | Uso |
 |---|---|---|---|
-| `color.fondo` | `#FAF7F2` | `--fondo` | Blanco hueso cálido: no brilla bajo luz natural |
-| `color.superficie` | `#FFFFFF` | `--superficie` | Tarjetas, barra superior, campos |
-| `color.tinta` | `#2B2620` | `--texto` | Marrón casi negro: contraste alto sin dureza |
+| `color.fondo` | `#FAF7F2` | — | Blanco hueso cálido: no brilla bajo luz natural |
+| `color.superficie` | `#FFFFFF` | — | Tarjetas, barra superior, campos |
+| `color.tinta` | `#2B2620` | — | Marrón casi negro: contraste alto sin dureza |
 | `color.texto` | `#2B2620` | — | Texto de lectura |
-| `color.texto-suave` | `#6E6357` | `--texto-suave` | Notas y rótulos secundarios |
-| `color.linea` | `#E8E0D4` | `--borde` | Bordes suaves de tarjetas |
-| `color.accion` | `#1E6E42` | `--primario` | Verde billete: acciones principales e ingresos |
+| `color.texto-suave` | `#6E6357` | — | Notas y rótulos secundarios |
+| `color.linea` | `#E8E0D4` | — | Bordes suaves de tarjetas |
+| `color.accion` | `#1E6E42` | — | Verde billete: acciones principales e ingresos |
 | `color.sobre-accion` | `#FFFFFF` | — | Texto sobre color.accion |
 | `color.acento` | `#1E6E42` | — | Lo que hay que recordar va en el mismo verde |
 | `color.sobre-acento` | `#FFFFFF` | — | Texto sobre color.acento |
 | `color.exito` | `#1E6E42` | — | Entra dinero |
-| `color.aviso` | `#B45F06` | `--pendiente` | Ámbar tierra: por cobrar, órdenes abiertas |
-| `color.peligro` | `#A33A2E` | `--deuda` | Rojo ladrillo: fiado, vencidos, errores |
-| `color.info` | `#1A5A8A` | `--ia` | Azul del Asistente: el único color fuera de la lógica del dinero |
+| `color.aviso` | `#B45F06` | — | Ámbar tierra: por cobrar, órdenes abiertas |
+| `color.peligro` | `#A33A2E` | — | Rojo ladrillo: fiado, vencidos, errores |
+| `color.info` | `#1A5A8A` | — | Azul del Asistente: el único color fuera de la lógica del dinero |
 
 - Salvo el azul del Asistente color.info (#1A5A8A), el color solo comunica dinero: verde color.accion (#1E6E42) entra, ámbar color.aviso (#B45F06) pendiente, rojo color.peligro (#A33A2E) deuda o vencido.
 - El color nunca va solo: siempre acompañado de la palabra.

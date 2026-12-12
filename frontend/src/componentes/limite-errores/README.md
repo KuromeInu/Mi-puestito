@@ -19,7 +19,7 @@ props: `nombreModulo` (texto que lee el usuario, p. ej. "Caja de hoy") e
 | --------------------- | -------------------------------------------------------------------- |
 | **Volver a intentar** | Desmonta y vuelve a montar el módulo desde cero, sin recargar la app |
 
-El aviso lleva texto completo (nunca solo un ícono) y usa `--deuda` acompañado
+El aviso lleva texto completo (nunca solo un ícono) y usa `--color-peligro` acompañado
 de palabras, respetando la regla del color del Design System.
 
 ## Cómo interactúa la IA

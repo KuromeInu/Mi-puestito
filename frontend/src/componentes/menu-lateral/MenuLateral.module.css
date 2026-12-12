@@ -8,7 +8,7 @@
   left: 0;
   z-index: 201;
   width: min(21rem, 88vw);
-  background: var(--superficie);
+  background: var(--color-superficie);
   border-right: 1.5px solid var(--borde-fuerte);
   padding: var(--esp-3);
   display: flex;
@@ -43,7 +43,7 @@
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: color-mix(in srgb, var(--texto) 45%, transparent);
+  background: var(--velo-menu);
 }
 
 /* ---- Computadora y tablet echada: fijo, siempre visible ---- */
@@ -71,25 +71,25 @@
   flex-direction: column;
   gap: var(--esp-1);
   padding-bottom: var(--esp-2);
-  border-bottom: 1px solid var(--borde);
+  border-bottom: 1px solid var(--color-linea);
 }
 
 .marca {
   font-size: var(--tam-seccion);
   font-weight: 700;
-  color: var(--primario);
+  color: var(--color-accion);
 }
 
 .negocio {
   font-size: var(--tam-nota);
   font-weight: 600;
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   overflow-wrap: anywhere;
 }
 
 .cuenta {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   overflow-wrap: anywhere;
 }
 
@@ -97,7 +97,7 @@
 .zona {
   font-size: var(--tam-nota);
   font-weight: 700;
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin: var(--esp-3) 0 var(--esp-1);
@@ -119,22 +119,22 @@
   gap: var(--esp-2);
   padding: var(--esp-2);
   text-align: left;
-  font-family: var(--fuente);
-  color: var(--texto);
-  background: var(--fondo);
-  border: 2px solid var(--borde);
-  border-radius: var(--radio);
+  font-family: var(--tipo-cuerpo);
+  color: var(--color-texto);
+  background: var(--color-fondo);
+  border: 2px solid var(--color-linea);
+  border-radius: var(--radio-m);
   cursor: pointer;
 }
 
 .opcion:hover {
-  border-color: var(--primario);
+  border-color: var(--color-accion);
 }
 
 .opcion:focus-visible,
 .cerrar:focus-visible,
 .salir:focus-visible {
-  outline: 3px solid var(--ia);
+  outline: 3px solid var(--color-info);
   outline-offset: 2px;
 }
 
@@ -144,9 +144,9 @@
   flex-shrink: 0;
   width: 2.6rem;
   height: 2.6rem;
-  border-radius: var(--radio-chico);
-  background: var(--tinte-primario);
-  color: var(--primario);
+  border-radius: var(--radio-s);
+  background: var(--tinte-accion);
+  color: var(--color-accion);
 }
 
 .textos {
@@ -163,42 +163,42 @@
 
 .ayuda {
   font-size: var(--tam-nota);
-  color: var(--texto-suave);
+  color: var(--color-texto-suave);
   line-height: 1.3;
 }
 
 /* Dónde estoy: color fuerte Y la palabra "Aquí estás" */
 .actual {
-  background: var(--primario);
-  border-color: var(--primario);
-  color: var(--superficie);
+  background: var(--color-accion);
+  border-color: var(--color-accion);
+  color: var(--color-superficie);
 }
 
 .actual .icono {
-  background: var(--superficie);
+  background: var(--color-superficie);
 }
 
 .actual .ayuda {
-  color: var(--superficie);
+  color: var(--color-superficie);
   font-weight: 600;
 }
 
 /* El Asistente conserva su color propio (Design-System §8) */
 .opcionIa .icono {
-  background: var(--tinte-ia);
-  color: var(--ia);
+  background: var(--tinte-info);
+  color: var(--color-info);
 }
 
 .opcionIa.actual {
-  background: var(--ia);
-  border-color: var(--ia);
+  background: var(--color-info);
+  border-color: var(--color-info);
 }
 
 /* ---- Acciones del negocio, al final y separadas ---- */
 .extras {
   margin-top: auto;
   padding-top: var(--esp-3);
-  border-top: 1px solid var(--borde);
+  border-top: 1px solid var(--color-linea);
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
@@ -210,15 +210,15 @@
 
 .cerrar,
 .salir {
-  font-family: var(--fuente);
+  font-family: var(--tipo-cuerpo);
   font-size: var(--tam-boton);
   font-weight: 600;
   min-height: var(--tactil-min);
   padding: var(--esp-1) var(--esp-3);
-  border-radius: var(--radio-chico);
+  border-radius: var(--radio-s);
   border: 2px solid var(--borde-fuerte);
-  background: var(--fondo);
-  color: var(--texto);
+  background: var(--color-fondo);
+  color: var(--color-texto);
   cursor: pointer;
 }
 
