@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { VentaCable } from '../../api/contrato'
+import { Pantalla } from '../../ui/Pantalla'
 import { DetalleOrden } from './DetalleOrden'
 
 /** Orden de práctica con un producto. */
@@ -36,9 +37,9 @@ describe('DetalleOrden: cobrar siempre a la vista (Orden 5, P1)', () => {
 
   it('la zona de cobro es hija directa de la pantalla (fija desde que se entra) y trae el total', () => {
     render(
-      <main data-ai-id="ventas">
+      <Pantalla ancho="amplio" aiId="ventas">
         <DetalleOrden cable={ORDEN} posicion={1} />
-      </main>,
+      </Pantalla>,
     )
     const zona = screen.getByRole('region', { name: 'Cobrar Mesa 1' })
     expect(zona.getAttribute('data-ai-id')).toBe('ventas.orden-orden-prueba.zona-cobro')
