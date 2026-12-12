@@ -52,6 +52,17 @@
   border-color: var(--borde-fuerte);
   color: var(--color-texto);
 }
+/* Botón elegido (aria-pressed): relleno y una marca, no solo el color. La marca no se lee en voz
+   alta: el lector de pantalla ya dice "presionado" */
+.secundario[aria-pressed='true'],
+.discreto[aria-pressed='true'] {
+  background: var(--color-accion);
+  border-color: var(--color-accion);
+  color: var(--color-superficie);
+}
+.boton[aria-pressed='true']::before {
+  content: '✓ ' / '';
+}
 
 /* ---- Card ---- */
 .tarjeta {

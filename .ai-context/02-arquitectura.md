@@ -88,6 +88,9 @@ flowchart TB
 - **Páginas y cortes (ADR-069):** cada pantalla es `<Pantalla>` (`frontend/src/ui/Pantalla.tsx`), contenedor `pantalla`
   de las container queries con los cortes de `frontend/src/ui/cortes.ts`; `@media` solo en el armazón
   (`App`, `MenuLateral`, `BarraSuperior`, Asistente). `frontend/src/pruebas/medidas.test.ts` y ESLint lo vigilan.
+- **Componentes comunes:** `frontend/src/ui/componentes.tsx` + `ui.module.css` (Boton, Campo, Monto, Aviso…). Un `Boton`
+  con `presionado` (`aria-pressed`) se rellena y lleva ✓ cuando está elegido; la pantalla «Equipos y ticket» vive en
+  `frontend/src/modules/equipos`.
 - **Contrato:** `backend/exportar_openapi.py` → `frontend/src/api/openapi.json`, comparado por `backend/tests/test_contrato.py`
   y `frontend/src/api/contrato.test.ts`.
 

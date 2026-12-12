@@ -51,6 +51,8 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 - **Objetivos táctiles ≥ 56px** de alto (botones de acción 3.2rem; controles de barra ~2.9rem).
 - Aire generoso entre cards (gap ~0.8–0.9rem) para evitar toques accidentales.
 - Los botones crecen con la letra (padding en rem): nunca quedan chicos para su texto al subir el tamaño.
+- Un botón que se elige entre varios (80 / 58 mm, «Hablar» mientras escucha) se ve **relleno y con ✓** cuando está
+  elegido (`aria-pressed`): nunca solo por el color.
 
 ## 4. Texto sobre íconos (regla dura)
 
