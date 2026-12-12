@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { SinConexion, pedir } from '../../api/cliente'
 import { aSoles, leerClienteConDeuda, leerMontoEscrito, type ClienteConDeudaCable } from '../../api/contrato'
-import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { alAplicarOperacion, encolar } from '../../sincronizacion/cola'
 import { senalar } from '../../componentes/asistente/senalar'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
@@ -101,7 +101,7 @@ export function Fiados() {
       <TituloPagina ayuda="Quién te debe y cuánto. Cuando alguien te pague, toca su nombre y anota el pago.">
         Fiados
       </TituloPagina>
-      <OperacionesRechazadas alDescartar={() => void cargar()} />
+      <OperacionesRetenidas />
       {avisos.map((aviso, indice) => (
         <Aviso key={`${indice}-${aviso}`} tipo="pendiente">
           {aviso}

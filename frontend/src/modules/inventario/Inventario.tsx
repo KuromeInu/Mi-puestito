@@ -9,7 +9,7 @@ import {
   type ProductoCable,
   type Unidad,
 } from '../../api/contrato'
-import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useSesion } from '../../stores/sesion'
 import { usePuesto } from '../../stores/puesto'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
@@ -557,7 +557,7 @@ export function Inventario() {
       <TituloPagina ayuda="Cuánto te queda de cada producto. Baja solo al vender y sube cuando llega un pedido.">
         Inventario
       </TituloPagina>
-      <OperacionesRechazadas alDescartar={() => void cargar()} />
+      <OperacionesRetenidas />
       {desdeDispositivo && (
         <Aviso tipo="info" aiId="inventario.sin-conexion">
           Mostrando lo guardado en este dispositivo. Lo que registres se envía cuando vuelva la red.

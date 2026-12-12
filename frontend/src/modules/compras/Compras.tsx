@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { aCentimos, formatearCentimos, type OrdenCompraCable } from '../../api/contrato'
-import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { estaAtrasado, formatearFechaRelativa } from '../dashboard/formato'
@@ -84,7 +84,7 @@ export function Compras() {
       <TituloPagina ayuda="Lo que pediste a tus proveedores. Cuando llegue un pedido, revisa producto por producto.">
         Compras
       </TituloPagina>
-      <OperacionesRechazadas alDescartar={() => void cargar()} />
+      <OperacionesRetenidas />
       {desdeDispositivo && (
         <Aviso tipo="info" aiId="compras.sin-conexion">
           Mostrando lo guardado en este dispositivo. Lo que registres se envía cuando vuelva la red.

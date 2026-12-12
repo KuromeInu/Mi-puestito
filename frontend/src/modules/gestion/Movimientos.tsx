@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { CausaIngreso, CausaSalida, ProductoCable } from '../../api/contrato'
-import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useNavegacion } from '../../stores/navegacion'
 import { usePuesto } from '../../stores/puesto'
 import { useSesion } from '../../stores/sesion'
@@ -145,7 +145,7 @@ export function Ingresos() {
           Recibir un pedido
         </Boton>
       </div>
-      <OperacionesRechazadas />
+      <OperacionesRetenidas />
       <MovimientoSimple tipo="ingreso" />
     </Pantalla>
   )
@@ -157,7 +157,7 @@ export function Salidas() {
       <TituloPagina ayuda="Lo que sale sin venderse: vencido, dañado, regalado, para la casa o perdido.">
         Salidas sin venta
       </TituloPagina>
-      <OperacionesRechazadas />
+      <OperacionesRetenidas />
       <MovimientoSimple tipo="salida" />
     </Pantalla>
   )
@@ -218,7 +218,7 @@ export function Traslados() {
       <TituloPagina ayuda="Mercadería que ya pasó de un puesto o estante a otro. El total no cambia: solo dónde está.">
         Traslados
       </TituloPagina>
-      <OperacionesRechazadas />
+      <OperacionesRetenidas />
       <Tarjeta aiId="traslados.formulario">
         <form className={estilos.formulario} onSubmit={guardar} noValidate>
           {error && <Aviso tipo="error">{error}</Aviso>}

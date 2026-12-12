@@ -6,7 +6,7 @@ import {
   type CategoriaGasto,
   type MedioPago,
 } from '../../api/contrato'
-import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import type { FormularioLlenadoCable } from '../../api/contrato'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useSincronizacion } from '../../sincronizacion/cola'
@@ -208,7 +208,7 @@ export function Gastos() {
         )}
       </div>
 
-      <OperacionesRechazadas alDescartar={() => void cargar()} />
+      <OperacionesRetenidas />
       {error && (
         <Aviso tipo="error" aiId="gastos.error">
           {error}

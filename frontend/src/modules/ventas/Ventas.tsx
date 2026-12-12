@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { aCentimos, formatearCentimos } from '../../api/contrato'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Nota, TituloPagina } from '../../ui/componentes'
@@ -105,7 +106,7 @@ export function Ventas() {
 
       {/* La orden que llenó el Asistente, arriba de todo hasta guardarla o descartarla (ADR-049) */}
       <BorradorAsistente />
-      <OperacionesRechazadas alDescartar={() => void cargar()} />
+      <OperacionesRetenidas />
       <TicketDeLaUltima />
       {avisos.length > 0 && (
         <div className={estilos.avisos} data-ai-id="ventas.avisos">

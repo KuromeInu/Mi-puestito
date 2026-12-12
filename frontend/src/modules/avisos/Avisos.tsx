@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { useAvisos } from './almacen'
@@ -77,7 +77,7 @@ export function Avisos() {
       <TituloPagina ayuda="Lo que el negocio te avisa, y un botón para escribirle al dueño.">
         Avisos
       </TituloPagina>
-      <OperacionesRechazadas />
+      <OperacionesRetenidas />
       {rol !== 'dueno' && <AvisarAlDueno />}
       {desdeDispositivo && <Aviso tipo="pendiente">Sin conexión: ves los últimos avisos guardados.</Aviso>}
       <TituloSeccion>Tus avisos</TituloSeccion>
