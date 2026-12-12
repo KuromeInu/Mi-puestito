@@ -67,14 +67,14 @@ function renderizarPng(svg: string, ancho: number): Buffer {
 function crearIco(pngs: Map<number, Buffer>): Buffer {
   const tamanos = Array.from(pngs.keys()).sort((a, b) => a - b)
   const header = Buffer.alloc(6)
-  header.writeUInt16LE(0, 0)           // reserved
-  header.writeUInt16LE(1, 2)           // type 1 = ICO
+  header.writeUInt16LE(0, 0) // reserved
+  header.writeUInt16LE(1, 2) // type 1 = ICO
   header.writeUInt16LE(tamanos.length, 4) // count
-  
+
   const entradas: Buffer[] = []
   let offset = 6 + 16 * tamanos.length
   const imagenes: Buffer[] = []
-  
+
   for (const tam of tamanos) {
     const png = pngs.get(tam)
     if (!png) throw new Error(`png ${tam} no encontrado para el ico`)
@@ -82,19 +82,19 @@ function crearIco(pngs: Map<number, Buffer>): Buffer {
     // En ICO, 0 significa 256
     const w = tam === 256 ? 0 : tam
     const h = tam === 256 ? 0 : tam
-    entrada.writeUInt8(w, 0)           // width (0 = 256)
-    entrada.writeUInt8(h, 1)           // height (0 = 256)
-    entrada.writeUInt8(0, 2)           // color count
-    entrada.writeUInt8(0, 3)           // reserved
-    entrada.writeUInt16LE(1, 4)        // planes
-    entrada.writeUInt16LE(32, 6)       // bits per pixel
+    entrada.writeUInt8(w, 0) // width (0 = 256)
+    entrada.writeUInt8(h, 1) // height (0 = 256)
+    entrada.writeUInt8(0, 2) // color count
+    entrada.writeUInt8(0, 3) // reserved
+    entrada.writeUInt16LE(1, 4) // planes
+    entrada.writeUInt16LE(32, 6) // bits per pixel
     entrada.writeUInt32LE(png.length, 8) // size in bytes
-    entrada.writeUInt32LE(offset, 12)  // offset
+    entrada.writeUInt32LE(offset, 12) // offset
     entradas.push(entrada)
     imagenes.push(png)
     offset += png.length
   }
-  
+
   return Buffer.concat([header, ...entradas, ...imagenes])
 }
 
@@ -106,7 +106,7 @@ export function generarIconosEnMemoria(): {
 } {
   const colores = leerTokensCss(TOKENS_CSS)
   const svg = procesarPlantilla(PLANTILLA, colores)
-  
+
   const pngs = new Map<number, Buffer>([
     [16, renderizarPng(svg, 16)],
     [32, renderizarPng(svg, 32)],
@@ -122,13 +122,15 @@ export function generarIconosEnMemoria(): {
     return b
   }
 
-  const ico = crearIco(new Map([
-    [16, getPng(16)],
-    [32, getPng(32)],
-    [48, getPng(48)],
-    [256, getPng(512)],
-  ]))
-  
+  const ico = crearIco(
+    new Map([
+      [16, getPng(16)],
+      [32, getPng(32)],
+      [48, getPng(48)],
+      [256, getPng(512)],
+    ]),
+  )
+
   return { svg, pngs, ico }
 }
 
