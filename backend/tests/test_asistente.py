@@ -1152,3 +1152,57 @@ def test_la_red_de_seguridad_no_adivina(dicho):
 def test_sin_pedir_una_venta_no_se_arma_nada(cliente, cabeceras_demo, modelo):
     modelo["respuesta"] = "El arroz está a S/ 4.20."
     assert preguntar(cliente, cabeceras_demo, "medio kilo de arroz").json()["borrador"] is None
+
+
+# ---- "Guárdala" con una orden llenada esperando (Orden 6) ----
+
+HISTORIAL_MARTHA = [
+    {"rol": "operador", "texto": "una nueva venta a la señora Martha por medio kilo de arroz"},
+    {"rol": "asistente", "texto": "Te dejé la orden llenada en Ventas. Revísala y toca «Guardar orden»."},
+]
+
+
+@pytest.mark.parametrize(
+    "dicho",
+    ["guarda la orden por favor", "si guardas la orden de la señora Martha", "grábala", "confírmala", "regístrala",
+     "sí, dale"],
+)
+def test_guardala_con_orden_pendiente_senala_el_boton(cliente, cabeceras_demo, modelo, dicho):
+    # Caso real (2026-12-12): respondía "Dime qué productos lleva…"
+    modelo["respuesta"] = "Dime qué productos lleva y cuántos de cada uno."
+    datos = preguntar(
+        cliente, cabeceras_demo, dicho, historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
+    ).json()
+    assert datos["respuesta"] == "Eso lo tocas tú: revisa la orden y toca «Guardar orden». Yo no guardo ventas."
+    assert datos["borrador"] is None
+    assert datos["acciones"] == [
+        {
+            "tipo": "resaltar",
+            "pantalla": "ventas",
+            "etiqueta": "Muéstrame el botón Guardar orden",
+            "apartado": "ventas.borrador-guardar",
+            "automatica": True,
+        }
+    ]
+
+
+def test_sin_orden_pendiente_guardar_no_inventa_un_boton(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = "Dime qué productos lleva."
+    datos = preguntar(cliente, cabeceras_demo, "guarda la orden").json()
+    assert all(a.get("apartado") != "ventas.borrador-guardar" for a in datos["acciones"])
+
+
+def test_con_orden_pendiente_revisa_la_orden_es_verdad(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = "Revisa la orden y toca «Guardar orden»."
+    datos = preguntar(
+        cliente, cabeceras_demo, "¿y ahora qué hago?", historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
+    ).json()
+    assert "Guardar orden" in datos["respuesta"]
+
+
+def test_con_orden_pendiente_una_orden_nueva_sigue_llenandose(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = "Te la dejé lista.\nVENTA: 2 x Fideos Anita"
+    datos = preguntar(
+        cliente, cabeceras_demo, "registra 2 fideos anita", historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
+    ).json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "2"

@@ -46,7 +46,6 @@
 | D-59 | P3 | No hay catálogo en línea | — | Marca `publicar_online`, precio en línea opcional, stock publicado con colchón y reservas | ADR-065 |
 | D-60 | P3 | No hay preparación de pedidos | — | Módulo `pedidos_externos`, rol `preparador`, lista por estante, pesaje, faltantes; investigar cómo PedidosYa vende por peso | ADR-065 |
 | D-61 | P3 | El 4G puede no bastar con pedidos en línea | Pedidos perdidos | Fibra como principal y el router 4G como respaldo automático; probar desconectando el cable | ADR-063, ADR-065 |
-| D-73 | P2 | El Asistente aún trae su `.pantalla` (920px), px y `@media` en px | Su ancho y sus cortes no siguen a ADR-069; si cambia el armazón (em) quedan desfasados | El arquitecto (Orden 6) usa `<Pantalla>` y los tokens `--alto-hoja*`, `--ancho-ventana-asistente*`, `--ancho-burbuja`, y pasa sus `@media` a em; luego se quita de los pendientes de `medidas.test.ts` y de la excepción de ESLint | ADR-069 |
 | D-74 | P3 | `docs/design-system/DESIGN.md` (lo genera el estándar) dice "breakpoints en 768, 1024 y 1440 px" | Contradice ADR-069 | Ajustar la plantilla del estándar en Estudio-Contenido para que no fije cortes de producto | ADR-069 |
 | D-32 | P3 | Multi-negocio en la nube | — | Neon, un esquema por negocio | ADR-055 |
 
@@ -64,6 +63,7 @@
 
 | ID | Fecha | Qué se resolvió | Evidencia |
 |---|---|---|---|
+| D-73 | 2026-12-12 | El Asistente usa `<Pantalla>`, los tokens de hoja/ventana/burbuja y `@media` en em (Orden 6) | `src/pruebas/medidas.test.ts` sin pendientes; ESLint sin excepción |
 | O5 | 2026-12-12 | Ancho de página en `<Pantalla>` (normal 46rem / amplio 54rem), medidas en rem, cortes con container queries y cobro de Ventas fijo abajo (ADR-069) | `src/pruebas/medidas.test.ts` (6), `src/ui/Pantalla.test.tsx` (2), `src/modules/ventas/DetalleOrden.test.tsx` (2), regla ESLint del `<main>` |
 | D-68 | 2026-12-12 | Cambiar el PIN de una persona cierra sus sesiones abiertas: la firma del token incluye la sal del PIN vigente (los tokens anteriores al cambio piden ingresar una vez) | `tests/test_puestos.py::test_usuarios_del_negocio` |
 | O8-1 | 2026-12-12 | Toda ruta `/api` exige sesión y toda ruta que escribe exige un rol, salvo listas explícitas con motivo | `tests/test_rutas_protegidas.py` (recorre todas las rutas montadas) |

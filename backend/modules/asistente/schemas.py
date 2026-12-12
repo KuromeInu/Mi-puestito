@@ -26,6 +26,8 @@ class PreguntaEntrada(BaseModel):
     pantalla_actual: (
         Literal["caja", "ventas", "fiados", "compras", "gastos", "analisis", "inventario", "asistente"] | None
     ) = None
+    # Hay una orden que el Asistente llenó y espera «Guardar orden» (Orden 6): "guárdala" no pide productos
+    orden_llenada_pendiente: bool = False
 
 
 class LlaveEntrada(BaseModel):

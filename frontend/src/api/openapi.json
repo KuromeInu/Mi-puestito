@@ -727,6 +727,7 @@
     "properties": [
       "historial",
       "mensaje",
+      "orden_llenada_pendiente",
       "pantalla_actual"
     ]
   },

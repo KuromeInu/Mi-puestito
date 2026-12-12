@@ -234,3 +234,16 @@ def desde_lo_dicho(dicho: list[str], productos: list[str]) -> tuple[list[dict[st
             para = next((m["nombre"] for t in dicho if (m := _CLIENTE_DICHO.search(t))), None)
             return [item], para
     return [], None
+
+
+# ---- "Guárdala" con una orden llenada esperando (Orden 6) ----
+
+# Guardar, grabar, confirmar, asentar; "regístrala" / "registra la orden"; "dale", "ya está".
+# No "registra 2 fideos": eso es otra orden (lo resuelve el modelo con líneas VENTA).
+PIDE_GUARDAR = re.compile(
+    r"\b(?:gu[aá]rd|gr[aá]b|conf[ií]rm|as[ie]nt)\w*"
+    r"|\breg[ií]str(?:al[ao]|a\s+(?:la|esa|esta)\s+(?:orden|venta))\b"
+    r"|^\s*(?:s[ií],?\s+)?(?:dale|listo|ya\s+est[aá])\b",
+    re.IGNORECASE,
+)
+YO_NO_GUARDO = "Eso lo tocas tú: revisa la orden y toca «Guardar orden». Yo no guardo ventas."

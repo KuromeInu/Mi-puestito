@@ -28,7 +28,7 @@ const PANTALLA = 'ui/Pantalla.module.css'
 
 /** Pendiente de la Orden 6 (arquitecto): el Asistente aún trae su .pantalla, px y
  *  @media en px. Cuando lo migre, quítalo de aquí (un test avisa). */
-const PENDIENTES_DEL_ARQUITECTO = new Set(['componentes/asistente/Asistente.module.css'])
+const PENDIENTES_DEL_ARQUITECTO = new Set<string>([])
 
 /** Propiedades de tamaño y espacio: nunca en px. */
 const PROPIEDADES_DE_MEDIDA =

@@ -67,3 +67,33 @@ describe('hablarle al Asistente', () => {
     expect(alTerminar).not.toHaveBeenCalled()
   })
 })
+
+describe('se nota que la app oye (Orden 6)', () => {
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition
+  })
+
+  it('distingue micrófono abierto de voz oída y expone lo entendido', () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar: vi.fn() }))
+    act(() => result.current.empezar())
+    const reconocimiento = ReconocimientoFalso.ultimo as unknown as ReconocimientoFalso & {
+      onspeechstart?: () => void
+      onspeechend?: () => void
+    }
+    expect(result.current.escuchando).toBe(true)
+    expect(result.current.oyendo).toBe(false)
+    expect(result.current.entendido).toBe('')
+
+    act(() => reconocimiento.onspeechstart?.())
+    expect(result.current.oyendo).toBe(true)
+    act(() => reconocimiento.oir('medio kilo', false))
+    expect(result.current.entendido).toBe('medio kilo')
+    act(() => reconocimiento.onspeechend?.())
+    expect(result.current.oyendo).toBe(false)
+
+    act(() => result.current.detener())
+    expect(result.current.escuchando).toBe(false)
+    expect(result.current.entendido).toBe('')
+  })
+})

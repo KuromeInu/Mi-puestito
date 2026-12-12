@@ -26,6 +26,10 @@ interface Reconocimiento {
   onresult: ((evento: EventoReconocimiento) => void) | null
   onerror: ((evento: { error: string }) => void) | null
   onend: (() => void) | null
+  /** Hay sonido o voz en el micrófono: para mostrar que de verdad está oyendo */
+  onsoundstart?: (() => void) | null
+  onspeechstart?: (() => void) | null
+  onspeechend?: (() => void) | null
   start: () => void
   stop: () => void
   abort: () => void
@@ -61,6 +65,10 @@ export function useDictado({
   alTerminar: (texto: string) => void
 }) {
   const [escuchando, setEscuchando] = useState(false)
+  /** El micrófono capta voz ahora mismo (no solo está abierto) */
+  const [oyendo, setOyendo] = useState(false)
+  /** Lo que va entendiendo, para mostrarlo grande mientras habla */
+  const [entendido, setEntendido] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
   const reconocimiento = useRef<Reconocimiento | null>(null)
   const textoFinal = useRef('')
@@ -87,8 +95,14 @@ export function useDictado({
         if (resultado.isFinal) textoFinal.current += resultado[0].transcript
         else provisional += resultado[0].transcript
       }
-      llamadas.current.alEscuchar(`${textoFinal.current}${provisional}`.trim())
+      const hastaAhora = `${textoFinal.current}${provisional}`.trim()
+      setOyendo(true)
+      setEntendido(hastaAhora)
+      llamadas.current.alEscuchar(hastaAhora)
     }
+    nuevo.onsoundstart = () => setOyendo(true)
+    nuevo.onspeechstart = () => setOyendo(true)
+    nuevo.onspeechend = () => setOyendo(false)
     nuevo.onerror = (evento) => {
       if (evento.error !== 'aborted')
         setAviso(AVISOS[evento.error] ?? 'No pude escucharte. Puedes escribir tu pregunta.')
@@ -96,11 +110,15 @@ export function useDictado({
     nuevo.onend = () => {
       reconocimiento.current = null
       setEscuchando(false)
+      setOyendo(false)
+      setEntendido('')
       const texto = textoFinal.current.trim()
       if (texto) llamadas.current.alTerminar(texto)
     }
     reconocimiento.current = nuevo
     setAviso(null)
+    setOyendo(false)
+    setEntendido('')
     setEscuchando(true)
     try {
       nuevo.start()
@@ -114,5 +132,5 @@ export function useDictado({
   /** Deja de escuchar y envía lo entendido hasta ahora */
   const detener = useCallback(() => reconocimiento.current?.stop(), [])
 
-  return { soportado, escuchando, aviso, empezar, detener }
+  return { soportado, escuchando, oyendo, entendido, aviso, empezar, detener }
 }

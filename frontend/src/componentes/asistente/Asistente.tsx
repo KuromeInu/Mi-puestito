@@ -14,6 +14,7 @@ import { useConversacion } from '../../stores/conversacion'
 import { PANTALLAS, rolDePantalla, useNavegacion, type Pantalla } from '../../stores/navegacion'
 import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, TituloPagina } from '../../ui/componentes'
+import { Pantalla as PaginaDelModulo } from '../../ui/Pantalla'
 import estilos from './Asistente.module.css'
 import { useDictado } from './dictado'
 import { Recuerdos, motivoDeFallo } from './Recuerdos'
@@ -268,6 +269,9 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
         historial,
         // Para que pueda decir "toca este botón" donde el operador está
         pantalla_actual: useNavegacion.getState().pantalla,
+        // Hay una orden llenada esperando «Guardar orden»: "guárdala" no vuelve a pedir productos
+        orden_llenada_pendiente:
+          Boolean(proyecto) && useBorradorAsistente.getState().borrador?.proyecto === proyecto,
       })
       // Pidió registrar una venta: el Asistente la deja llenada en Ventas para que la confirme
       const items = respuesta.borrador?.items ?? []
@@ -491,14 +495,51 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
           </Boton>
         </div>
       </form>
+      {dictado.escuchando && (
+        <IndicadorEscucha
+          aiId={`${prefijo}.escuchando`}
+          oyendo={dictado.oyendo}
+          entendido={dictado.entendido}
+        />
+      )}
       {avisoMemoria && <Aviso tipo="error">{avisoMemoria}</Aviso>}
-      {dictado.escuchando && <Nota>Te escucho… habla y toca «Listo, enviar» al terminar.</Nota>}
       {dictado.aviso && <Nota>{dictado.aviso}</Nota>}
       {/* La voz no se puede seudonimizar: en un negocio real se avisa a dónde va (ADR-049) */}
       {dictado.soportado && esReal && (
         <Nota>Si hablas, tu navegador envía tu voz a Google o Microsoft para pasarla a texto.</Nota>
       )}
     </>
+  )
+}
+
+/**
+ * Mientras dicta: se ve grande que la app escucha, cuándo de verdad oye su voz (las barras se
+ * mueven) y lo que va entendiendo. Con texto siempre, nunca solo un ícono; quieto si el
+ * sistema pide menos movimiento.
+ */
+function IndicadorEscucha({ aiId, oyendo, entendido }: { aiId: string; oyendo: boolean; entendido: string }) {
+  return (
+    <div
+      className={`${estilos.escucha} ${oyendo ? estilos.oyendo : ''}`}
+      data-ai-id={aiId}
+      data-oyendo={oyendo}
+      role="status"
+      aria-live="polite"
+    >
+      <span className={estilos.ondas} aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
+      <span className={estilos.textoEscucha}>
+        <strong>{oyendo ? 'Te oigo…' : 'Te escucho… habla ahora'}</strong>
+        {entendido ? (
+          <span className={estilos.entendido}>«{entendido}»</span>
+        ) : (
+          <span>Cuando termines, toca «Listo, enviar».</span>
+        )}
+      </span>
+    </div>
   )
 }
 
@@ -516,7 +557,7 @@ export function Asistente() {
   }
 
   return (
-    <main className={estilos.pantalla} data-ai-id="asistente" aria-label="Asistente">
+    <PaginaDelModulo aiId="asistente" etiqueta="Asistente">
       <TituloPagina ayuda="Escríbele como le hablarías a una persona. Te responde con las cifras de tu caja y te dice dónde hacer cada cosa; nunca registra nada por ti.">
         Asistente
       </TituloPagina>
@@ -561,7 +602,7 @@ export function Asistente() {
           </div>
         </>
       )}
-    </main>
+    </PaginaDelModulo>
   )
 }
 

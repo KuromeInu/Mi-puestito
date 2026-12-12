@@ -30,6 +30,7 @@ from ia.acciones import (
     corregir_destino,
     marcar_automatica,
     pide_ir_o_hacer,
+    resaltar_ahora,
     solo_las_del_rol,
 )
 from ia.privacidad import Seudonimos, seudonimizar_resumen
@@ -198,6 +199,9 @@ async def preguntar_endpoint(
     resumen["rol_del_operador"] = seguridad.NOMBRE_ROL[cuenta.rol]
     if datos.pantalla_actual:
         resumen["pantalla_actual"] = datos.pantalla_actual
+    if datos.orden_llenada_pendiente:
+        # Para que no pida productos de nuevo: la orden ya está llenada en Ventas, esperando «Guardar orden»
+        resumen["orden_llenada_sin_guardar"] = True
     anonimo, alias = seudonimizar_resumen(resumen)
     # Recuerdos (D-26, ADR-052): viajan seudonimizados
     _conocer_todos_los_nombres(sesion, alias)
@@ -260,22 +264,33 @@ async def preguntar_endpoint(
             registro_de_errores.exception("No se pudo guardar lo que el Asistente debía recordar")
     texto = alias.reidentificar(respuesta.texto)
     para = borrador.nombre_de_orden(alias.reidentificar(respuesta.para or ""))
+    acciones = respuesta.acciones
+    # "Guárdala" con una orden llenada esperando: el Asistente no guarda (ADR-049); le señala el botón
+    pide_guardar = bool(borrador.PIDE_GUARDAR.search(datos.mensaje))
+    guardar_pendiente = datos.orden_llenada_pendiente and pide_guardar and not items and not formulario
+    if guardar_pendiente:
+        texto = borrador.YO_NO_GUARDO
+        acciones = [resaltar_ahora("ventas.borrador-guardar")]
     # Red de seguridad: pidió una venta, dijo el producto y ningún modelo lo escribió en VENTA
-    if lo_pidio and not items and not formulario:
-        dicho_reciente_primero = [datos.mensaje, *reversed(del_operador)]
+    elif lo_pidio and not items and not formulario:
+        # Con una orden ya llenada esperando, solo cuenta lo de ahora: no se rehace la anterior
+        anteriores = [] if datos.orden_llenada_pendiente else list(reversed(del_operador))
+        dicho_reciente_primero = [datos.mensaje, *anteriores]
         items, para = borrador.desde_lo_dicho(dicho_reciente_primero, _nombres_de_productos(sesion))
         if items:
             texto = TEXTO_SI_SOLO_HUBO_BORRADOR
     # Nunca "revisa la orden" si no hay orden llenada: el operador la buscaría y no estaría
-    if not items and not formulario and borrador.HABLA_DE_UNA_ORDEN_LLENADA.search(texto):
+    sin_orden_a_la_vista = not items and not formulario and not datos.orden_llenada_pendiente
+    if sin_orden_a_la_vista and borrador.HABLA_DE_UNA_ORDEN_LLENADA.search(texto):
         texto = borrador.PEDIR_PRODUCTOS
     return RespuestaSalida(
         respuesta=texto,
-        acciones=marcar_automatica(
+        acciones=acciones
+        if guardar_pendiente
+        else marcar_automatica(
             datos.mensaje,
             solo_las_del_rol(
-                accion_por_tema(datos.mensaje, corregir_destino(datos.mensaje, respuesta.acciones)),
-                cuenta.rol,
+                accion_por_tema(datos.mensaje, corregir_destino(datos.mensaje, acciones)), cuenta.rol
             ),
         ),
         borrador=(

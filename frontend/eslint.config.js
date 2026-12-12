@@ -33,8 +33,8 @@ export default tseslint.config(
     },
   },
   {
-    // Pantalla es el <main>. El Asistente lo migra el arquitecto (Orden 6): quitarlo de aquí entonces.
-    files: ['src/ui/Pantalla.tsx', 'src/componentes/asistente/Asistente.tsx'],
+    // Pantalla es el único <main>
+    files: ['src/ui/Pantalla.tsx'],
     rules: { 'no-restricted-syntax': 'off' },
   },
   {

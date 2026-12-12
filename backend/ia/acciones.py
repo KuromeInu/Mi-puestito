@@ -55,6 +55,8 @@ APARTADOS = {
     "ventas.rapida": ("ventas", "el botón Venta rápida"),
     "ventas.ordenes": ("ventas", "las órdenes abiertas"),
     "ventas.rapidas": ("ventas", "las ventas rápidas por completar"),
+    # Solo se señala cuando hay una orden llenada esperando (el botón no existe sin ella)
+    "ventas.borrador-guardar": ("ventas", "el botón Guardar orden"),
     "fiados.total": ("fiados", "lo que te deben en total"),
     "compras.nuevo-pedido": ("compras", "el botón Nuevo pedido"),
     "inventario.nuevo-producto": ("inventario", "el botón Nuevo producto"),
@@ -221,3 +223,8 @@ def extraer(texto: str) -> tuple[str, list[dict[str, str]]]:
             if all(a["pantalla"] != destino for a in acciones):
                 acciones.append({"tipo": "ir_a", "pantalla": destino, "etiqueta": PANTALLAS[destino]})
     return limpio, acciones[:MAX_ACCIONES]
+
+
+def resaltar_ahora(apartado: str) -> dict:
+    """Señalar un apartado sin que el operador toque nada (la app lo lleva y lo marca)."""
+    return {**_resaltar(apartado), "automatica": True}

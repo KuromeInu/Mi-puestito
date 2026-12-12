@@ -193,6 +193,16 @@ vista debajo de la barra y lo marca con el color del Asistente (`componentes/asi
 solo se marca si esa parte está dibujada en ese momento, y el aviso dice solo lo que pasó. El backend recibe además
 `pantalla_actual` para decir "toca este botón" donde el operador está.
 
+Con una orden llenada esperando «Guardar orden», el frontend envía `orden_llenada_pendiente`. Si el operador pide
+guardarla ("guárdala", "grábala", "confírmala", "regístrala", "sí, dale": `borrador.PIDE_GUARDAR`), la respuesta es fija
+(`YO_NO_GUARDO`: el Asistente no guarda, ADR-049) y la app señala sola el botón `ventas.borrador-guardar`. Con orden
+pendiente no se reemplaza "revisa la orden" por el pedido de productos, y la red de seguridad `desde_lo_dicho` solo mira
+el mensaje actual (no rehace la orden anterior).
+
+Al dictar, el Asistente muestra un aviso grande (`<prefijo>.escuchando`, `role=status`): "Te escucho… habla ahora" con el
+micrófono abierto y "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`), más lo que va
+entendiendo. Quieto con `prefers-reduced-motion`.
+
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",
 "¿cómo registro…?"), excepto el pasado ("dime que ya registraste…"). Una pregunta de cifras ("¿cuánto vendí hoy?") no
 mueve nada. Ante "¿cómo…?" el Asistente da los pasos con los nombres de los botones y ofrece hacerlo.
