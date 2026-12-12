@@ -41,6 +41,7 @@ flowchart TB
         Cola --> IDB[(IndexedDB por proyecto)]
         Caja & Ven & Fia & Com & Inv & Asis --> Api[api/cliente.ts + api/contrato.ts<br/>céntimos · snake→camel]
         UI[ui/componentes.tsx<br/>Boton · Campo · Monto · Aviso] -.usa.- Caja & Ven & Fia & Com & Inv & Asis
+        Pant[ui/Pantalla.tsx<br/>único main · ancho normal/amplio<br/>contenedor de @container · ADR-069] -.envuelve.- Caja & Ven & Fia & Com & Inv
         Tokens[(docs/design-system/<br/>tokens/tokens.css + producto/tokens-producto.css)] -.alias Vite.-> UI
         Nucleo[(docs/design-system/tokens/tokens.json<br/>núcleo de marca, ADR-048; sin alias desde ADR-068)] -.ds-validar vigila que coincidan.- Tokens
     end
@@ -83,6 +84,9 @@ flowchart TB
   del Dashboard de forma perezosa y responde sin cifras si falla (D-06 resuelto).
 - **Estilos aislados:** cada módulo usa `*.module.css`; el único CSS global es el reset `estilos-base.css`
   (`frontend/src/pruebas/estilos-aislados.test.ts` lo vigila). Colores y tamaños solo desde tokens.
+- **Páginas y cortes (ADR-069):** cada pantalla es `<Pantalla>` (`frontend/src/ui/Pantalla.tsx`), contenedor `pantalla`
+  de las container queries con los cortes de `frontend/src/ui/cortes.ts`; `@media` solo en el armazón
+  (`App`, `MenuLateral`, `BarraSuperior`, Asistente). `frontend/src/pruebas/medidas.test.ts` y ESLint lo vigilan.
 - **Contrato:** `backend/exportar_openapi.py` → `frontend/src/api/openapi.json`, comparado por `backend/tests/test_contrato.py`
   y `frontend/src/api/contrato.test.ts`.
 
