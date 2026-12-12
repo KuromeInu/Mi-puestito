@@ -54,25 +54,32 @@
   gap: var(--esp-2);
 }
 
-/* El rollo: una columna por carácter, como en la impresora */
+/* El rollo: una columna por carácter, como en la impresora. La letra se achica con el espacio
+   (unidades del contenedor) para que las 48 columnas (80 mm) o 32 (58 mm) siempre quepan enteras:
+   un carácter de ancho fijo mide unos 0.6em, más el relleno */
+.vista {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
 .papel {
   font-family: var(--tipo-ticket);
-  font-size: var(--tam-nota);
   background: var(--color-superficie);
   border: 1px dashed var(--color-linea);
   padding: var(--esp-3) var(--esp-2);
   margin: 0;
-  max-width: 100%;
-  overflow-x: auto;
+  max-inline-size: 100%;
+  inline-size: fit-content;
   white-space: pre;
+  overflow: hidden;
 }
 
 .papel80 {
-  inline-size: calc(48ch + 2 * var(--esp-2));
+  font-size: min(var(--tam-nota), 100cqi / 31);
 }
 
 .papel58 {
-  inline-size: calc(32ch + 2 * var(--esp-2));
+  font-size: min(var(--tam-nota), 100cqi / 21.5);
 }
 
 .titulo {

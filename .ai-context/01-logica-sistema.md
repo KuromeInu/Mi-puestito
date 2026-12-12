@@ -494,5 +494,6 @@ Invariantes:
 - **El ticket** lo define el dueño en «Equipos y ticket»: nombre arriba, un mensaje al pie de hasta 2 líneas (el
   contacto, p. ej. el WhatsApp) y el ancho del rollo (80 mm por defecto: la XP-365B; 58 mm posible). Siempre dice
   "No es comprobante de pago" (D-50). La vista previa y la impresión salen del mismo armado
-  (`escpos.renglones_ticket`), con una venta de ejemplo que no se guarda. En la red del puesto la práctica no cambia
+  (`escpos.renglones_ticket`), con una venta de ejemplo que no se guarda; en pantalla la letra se achica para que las
+  48 (o 32) columnas quepan enteras en cualquier ancho. En la red del puesto la práctica no cambia
   el ticket ni imprime (`403`). Los textos viven en `perifericos.json`, en la carpeta de datos, nunca en el repo.

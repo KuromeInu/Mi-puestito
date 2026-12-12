@@ -20,8 +20,9 @@ const EQUIPOS: { clave: 'balanza' | 'impresora_tickets' | 'impresora_etiquetas';
 ]
 
 /** El estado en palabras: "simulada" es la de práctica, "archivo" guarda en vez de imprimir */
-export function estadoEnPalabras(equipo: EstadoEquipoCable): string {
-  if (!equipo.conectada) return 'Sin conectar: se escribe a mano o no se imprime'
+export function estadoEnPalabras(equipo: EstadoEquipoCable, esBalanza = false): string {
+  if (!equipo.conectada)
+    return esBalanza ? 'Sin conectar: el peso se escribe a mano' : 'Sin conectar: no se imprime'
   if (equipo.tipo === 'simulada') return 'De práctica: da siempre el mismo peso'
   if (equipo.tipo === 'archivo') return 'De práctica: guarda lo que imprimiría en un archivo'
   return 'Conectada'
@@ -117,7 +118,9 @@ export function EquiposTicket() {
             {EQUIPOS.map(({ clave, nombre: rotulo }) => (
               <li key={clave} className={estilos.equipo} data-ai-id={`equipos.${clave}`}>
                 <strong>{rotulo}</strong>
-                <span className={estilos.estadoEquipo}>{estadoEnPalabras(estado[clave])}</span>
+                <span className={estilos.estadoEquipo}>
+                  {estadoEnPalabras(estado[clave], clave === 'balanza')}
+                </span>
               </li>
             ))}
           </ul>
@@ -195,7 +198,11 @@ export function EquiposTicket() {
           </form>
 
           {ticket && (
-            <section aria-label="Así sale el ticket" data-ai-id="equipos.ticket-vista">
+            <section
+              className={estilos.vista}
+              aria-label="Así sale el ticket"
+              data-ai-id="equipos.ticket-vista"
+            >
               <Nota>Así sale el ticket (con una venta de ejemplo):</Nota>
               <pre
                 className={`${estilos.papel} ${ticket.columnas >= 48 ? estilos.papel80 : estilos.papel58}`}
