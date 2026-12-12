@@ -4,6 +4,9 @@ import { Boton } from '../../ui/componentes'
 import { nombreVisible } from './DetalleOrden'
 import estilos from './Ventas.module.css'
 
+/** Píxeles de margen para decidir si se llegó a un borde. */
+const TOLERANCIA = 4
+
 interface Props {
   abiertas: VentaCable[]
   seleccionada: string | null
@@ -23,8 +26,10 @@ export function PestanasOrdenes({ abiertas, seleccionada, seleccionar }: Props) 
   const medir = useCallback(() => {
     const elemento = fila.current
     if (!elemento) return
-    setHayAntes(elemento.scrollLeft > 1)
-    setHayDespues(elemento.scrollLeft + elemento.clientWidth < elemento.scrollWidth - 1)
+    // Margen de unos píxeles: con zoom o pantallas de alta densidad el final no da exacto (Auditora 13d)
+    const fin = elemento.scrollWidth - elemento.clientWidth
+    setHayAntes(elemento.scrollLeft > TOLERANCIA)
+    setHayDespues(fin - elemento.scrollLeft > TOLERANCIA)
   }, [])
 
   useEffect(() => {
@@ -33,7 +38,12 @@ export function PestanasOrdenes({ abiertas, seleccionada, seleccionar }: Props) 
     if (!elemento || typeof ResizeObserver === 'undefined') return
     const observador = new ResizeObserver(medir)
     observador.observe(elemento)
-    return () => observador.disconnect()
+    // El desplazamiento suave de «Ver más órdenes» termina después del último evento scroll
+    elemento.addEventListener('scrollend', medir)
+    return () => {
+      observador.disconnect()
+      elemento.removeEventListener('scrollend', medir)
+    }
   }, [medir, abiertas.length])
 
   const mover = (sentido: 1 | -1) => {
@@ -81,7 +91,11 @@ export function PestanasOrdenes({ abiertas, seleccionada, seleccionar }: Props) 
       {(hayAntes || hayDespues) && (
         <div className={estilos.masOrdenes} data-ai-id="ventas.mas-ordenes">
           <span className={estilos.textoMasOrdenes}>
-            {hayDespues ? 'Hay más órdenes a la derecha.' : 'Hay más órdenes a la izquierda.'}
+            {hayAntes && hayDespues
+              ? 'Hay más órdenes a los dos lados.'
+              : hayDespues
+                ? 'Hay más órdenes a la derecha.'
+                : 'Hay más órdenes a la izquierda.'}
           </span>
           {hayAntes && (
             <Boton aiId="ventas.ordenes-anteriores" variante="discreto" onClick={() => mover(-1)}>

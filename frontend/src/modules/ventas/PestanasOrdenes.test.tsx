@@ -43,7 +43,12 @@ describe('pestañas de órdenes en una fila (Orden 5, A3)', () => {
     expect(screen.getByText('Hay más órdenes a la derecha.')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Ver más órdenes' })).toBeDefined()
 
-    medir(fila, { ancho: 600, contenido: 1500, desplazado: 900 })
+    medir(fila, { ancho: 600, contenido: 1500, desplazado: 400 })
+    expect(screen.getByText('Hay más órdenes a los dos lados.')).toBeDefined()
+
+    // Al final, aunque falte medio píxel por redondeo, ya no dice «a la derecha» (Auditora 13d)
+    medir(fila, { ancho: 600, contenido: 1500, desplazado: 898 })
+    expect(screen.queryByText('Hay más órdenes a la derecha.')).toBeNull()
     expect(screen.getByText('Hay más órdenes a la izquierda.')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Ver las de antes' })).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Ver más órdenes' })).toBeNull()
