@@ -43,13 +43,15 @@
   --tactil-min: 3.2rem;   /* >= 56px en Normal */
   --tactil-barra: 2.9rem; /* controles de la barra superior */
 
-  /* ---- Anchos de página y de layout (ADR-069) ----
-     En rem: con letra más grande la página también se ensancha. El ancho de
-     página solo lo usa src/ui/Pantalla.module.css. */
-  --ancho-pantalla: 46rem;               /* 920px con letra Normal */
-  --ancho-pantalla-amplia: 54rem;        /* 1080px: Ventas, Gastos, Gestión, Avisos, Usuarios */
+  /* ---- Anchos de página y de layout (ADR-069, enmienda del owner) ----
+     En % del espacio de contenido: la página llena la pantalla en cualquier monitor y
+     no cambia de ancho con la letra. El tope de lectura va en el texto (60ch), no en la
+     página. El ancho de página solo lo usa src/ui/Pantalla.module.css. */
+  --ancho-pantalla: 92%;                 /* Caja, Fiados, Compras, Inventario, Análisis… */
+  --ancho-pantalla-amplia: 96%;          /* Ventas, Gastos, Gestión, Avisos, Usuarios */
   --ancho-formulario-corto: 28rem;       /* tarjeta de ingreso (Login) */
   --ancho-menu: 18rem;                   /* menú fijo a la izquierda (pantalla ancha) */
+  --ancho-menu-compacto: 15rem;          /* menú fijo compacto: ícono + nombre (ADR-072) */
   --ancho-menu-movil: min(21rem, 88vw);  /* menú que se abre encima (pantalla angosta) */
   --lado-estante: 10rem;                 /* cuadro de un puesto o estante en Gestión */
   --min-columna: min(11rem, 100%);       /* columna mínima de una rejilla auto-fit (campos, tarjetas) */

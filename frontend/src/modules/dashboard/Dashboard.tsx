@@ -142,29 +142,6 @@ export function Dashboard() {
 
       <ElegirPuesto />
 
-      <section aria-labelledby="que-hacer" className={estilos.accesos} data-ai-id="dashboard.accesos">
-        <h2 id="que-hacer" className={estilos.preguntaAccesos}>
-          ¿Qué quieres hacer?
-        </h2>
-        <div className={estilos.cuadriculaAccesos}>
-          {accesos.map(({ aiId, icono, texto, ayuda, destino, ventaRapida }) => (
-            <button
-              key={aiId}
-              type="button"
-              className={`${estilos.acceso} ${destino === 'asistente' ? estilos.accesoIa : ''}`}
-              data-ai-id={aiId}
-              onClick={() => irA(destino, { ventaRapida })}
-            >
-              <span className={estilos.iconoAcceso}>
-                <Icono nombre={icono} tamano="2.1rem" />
-              </span>
-              <span className={estilos.textoAcceso}>{texto}</span>
-              <span className={estilos.ayudaAcceso}>{ayuda}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
       {/* Lo primero del día: con cuánto se empieza, y luego cuánto hay (D-24) */}
       <EnCaja />
 
@@ -199,6 +176,30 @@ export function Dashboard() {
 
       {!datos && !error && <Nota>Leyendo la caja…</Nota>}
       {datos && <ContenidoCaja resumen={datos.resumen} />}
+
+      {/* Los accesos van después de las cifras: «Vendiste hoy» se ve sin bajar (Auditora, o5-03) */}
+      <section aria-labelledby="que-hacer" className={estilos.accesos} data-ai-id="dashboard.accesos">
+        <h2 id="que-hacer" className={estilos.preguntaAccesos}>
+          ¿Qué quieres hacer?
+        </h2>
+        <div className={estilos.cuadriculaAccesos}>
+          {accesos.map(({ aiId, icono, texto, ayuda, destino, ventaRapida }) => (
+            <button
+              key={aiId}
+              type="button"
+              className={`${estilos.acceso} ${destino === 'asistente' ? estilos.accesoIa : ''}`}
+              data-ai-id={aiId}
+              onClick={() => irA(destino, { ventaRapida })}
+            >
+              <span className={estilos.iconoAcceso}>
+                <Icono nombre={icono} tamano="2.1rem" />
+              </span>
+              <span className={estilos.textoAcceso}>{texto}</span>
+              <span className={estilos.ayudaAcceso}>{ayuda}</span>
+            </button>
+          ))}
+        </div>
+      </section>
     </Pantalla>
   )
 }

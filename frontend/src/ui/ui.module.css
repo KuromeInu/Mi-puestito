@@ -129,15 +129,17 @@
 }
 
 /* ---- Montos: números tabulares, jerarquía por tamaño ---- */
+/* Un monto NUNCA se parte ("S/ 485.5" / "0"): si el espacio es poco, la letra baja (clamp) */
 .monto {
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.1;
 }
 .montoGrande {
-  font-size: var(--tam-monto);
+  /* 6cqi: proporcional al ancho de la Pantalla (contenedor), entre el monto de una orden y el de caja */
+  font-size: clamp(var(--tam-monto-orden), 6cqi, var(--tam-monto));
 }
 .montoOrden {
   font-size: var(--tam-monto-orden);

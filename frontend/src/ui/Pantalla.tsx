@@ -6,8 +6,8 @@ import estilos from './Pantalla.module.css'
  * es el único `<main>` de la app (lo vigila ESLint) y el único lugar con el ancho
  * de página (lo vigila src/pruebas/medidas.test.ts).
  *
- * - `normal` (46rem): Caja, Fiados, Compras, Inventario, Análisis, Asistente…
- * - `amplio` (54rem): pantallas con dos columnas o tablas: Ventas, Gastos,
+ * - `normal` (92% del espacio): Caja, Fiados, Compras, Inventario, Análisis, Asistente…
+ * - `amplio` (96%): pantallas con dos columnas o tablas: Ventas, Gastos,
  *   Gestión, Avisos, Usuarios.
  *
  * Declara el contenedor `pantalla`: los módulos se acomodan con
