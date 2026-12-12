@@ -573,18 +573,25 @@ def test_la_verificacion_no_guarda_la_llave(monkeypatch, tmp_path):
 # ---- Registro para fine-tuning (ADR-038) ----
 
 def test_el_registro_esta_apagado_por_defecto(cliente, cabeceras_demo, modelo, monkeypatch, tmp_path):
+    import shutil
+
     import rutas
 
+    shutil.copy(rutas.ruta_usuarios(), tmp_path)
     monkeypatch.setattr(rutas, "directorio_datos", lambda: tmp_path)
     monkeypatch.delenv("MI_PUESTITO_IA_REGISTRO", raising=False)
-    preguntar(cliente, cabeceras_demo, "¿Cuánto debe la Sra. Flora?")
+    assert preguntar(cliente, cabeceras_demo, "¿Cuánto debe la Sra. Flora?").status_code == 200
     assert list(tmp_path.glob("ia_registro_*.jsonl")) == []
 
 
 def test_en_modo_demo_registra_solo_demo_y_sin_nombres(cliente, cabeceras_demo, cabeceras_anita, modelo,
                                                         monkeypatch, tmp_path):
+    import shutil
+
     import rutas
 
+    # Las sesiones de prueba se validan contra las cuentas: van con la carpeta temporal
+    shutil.copy(rutas.ruta_usuarios(), tmp_path)
     monkeypatch.setattr(rutas, "directorio_datos", lambda: tmp_path)
     monkeypatch.setenv("MI_PUESTITO_IA_REGISTRO", "demo")
     modelo["respuesta"] = lambda p: re.search(r"Cliente \d+", p).group(0) + " debe S/ 45.00."

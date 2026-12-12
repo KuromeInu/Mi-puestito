@@ -22,6 +22,12 @@ import rutas  # noqa: E402
 # cada llamada, así que sobreescribirlo aquí redirige a TODAS las que lo usan.
 rutas.directorio_datos = lambda: Path(_directorio_temporal.name)
 
+# Las cuentas existen antes de que cualquier test arme un token, como al arrancar el programa:
+# la firma del token va ligada al PIN vigente de cada persona (D-68)
+from seguridad import asegurar_usuarios_iniciales  # noqa: E402
+
+asegurar_usuarios_iniciales()
+
 import pytest  # noqa: E402
 
 

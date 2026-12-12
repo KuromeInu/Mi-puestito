@@ -293,7 +293,7 @@
 - **Fecha**: 2026-12-10.
 - **Contexto**: las pérdidas y la gestión no deben llegarle a quien solo vende; esconder un botón no es seguridad.
 - **Decisión**: tres roles escalonados (`dueno` > `gestor` > `vendedor`) en el token; el servidor exige el rol en cada router (`exigir_rol`, `solo_gestor`, `solo_dueno`). Implementado: `backend/seguridad.py` y los routers. `usuarios.json` suma `rol` (sin `rol` = dueño). `tests/test_puestos.py` (26 tests). Humo en Staging con las tres cuentas de la demo.
-- **Consecuencias**: el menú (ADR-066) y el Asistente (ADR-037, ADR-047) filtran por rol. Cambiar PIN o rol no cierra sesiones abiertas (D-68). `GET /api/auth/cuentas` lista usuarios (D-69).
+- **Consecuencias**: el menú (ADR-066) y el Asistente (ADR-037, ADR-047) filtran por rol. Cambiar el rol vale desde la siguiente petición y cambiar el PIN cierra las sesiones abiertas (D-68, resuelto 2026-12-12). `GET /api/auth/cuentas` lista usuarios (D-69).
 
 ## ADR-060 · Puestos intercambiables, estantes con código y traslados — Aceptada (owner)
 

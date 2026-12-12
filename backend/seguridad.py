@@ -361,9 +361,25 @@ def crear_token(proyecto: str, usuario: str | None = None, rol: str = ROL_POR_DE
     si el dueño cambia o quita a alguien, vale desde la siguiente petición.
     """
     vence = int(time.time()) + DURACION_TOKEN_SEGUNDOS
-    cuerpo = f"{proyecto}:{usuario or proyecto}:{rol}:{vence}"
-    firma = hmac.new(_SECRETO, cuerpo.encode(), hashlib.sha256).hexdigest()
-    return f"{cuerpo}:{firma}"
+    usuario = usuario or proyecto
+    cuerpo = f"{proyecto}:{usuario}:{rol}:{vence}"
+    return f"{cuerpo}:{_firmar(cuerpo, _sal_vigente(_cargar_usuarios(), proyecto, usuario))}"
+
+
+def _sal_vigente(usuarios: dict, proyecto: str, usuario: str) -> str:
+    """La sal del PIN actual de esa persona ("" si no hay usuarios guardados).
+
+    Cambiar el PIN genera otra sal: la firma de los tokens anteriores deja de cuadrar y esas
+    sesiones se cierran en su siguiente petición (D-68), sin guardar una lista de sesiones.
+    """
+    datos = usuarios.get(usuario)
+    if datos is None or datos.get("proyecto") != proyecto:
+        return ""
+    return datos.get("sal", "")
+
+
+def _firmar(cuerpo: str, sal: str) -> str:
+    return hmac.new(_SECRETO, f"{cuerpo}:{sal}".encode(), hashlib.sha256).hexdigest()
 
 
 @dataclass
@@ -379,14 +395,14 @@ def _verificar_token(token: str) -> Cuenta:
         raise SesionInvalida("la sesión cambió de formato, vuelve a ingresar") from None
 
     cuerpo = f"{proyecto}:{usuario}:{rol}:{vence}"
-    firma_esperada = hmac.new(_SECRETO, cuerpo.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(firma, firma_esperada):
-        raise SesionInvalida("firma inválida")
+    usuarios = _cargar_usuarios()
+    if not hmac.compare_digest(firma, _firmar(cuerpo, _sal_vigente(usuarios, proyecto, usuario))):
+        # Token falsificado, o de antes de un cambio de PIN de esa persona: las dos se resuelven igual
+        raise SesionInvalida("la sesión ya no es válida, vuelve a ingresar")
     if int(vence) < time.time():
         raise SesionInvalida("la sesión venció, vuelve a ingresar")
     if not proyecto_valido(proyecto):
         raise SesionInvalida("proyecto desconocido")
-    usuarios = _cargar_usuarios()
     if usuarios:
         # Manda lo guardado: un usuario quitado o con otro rol no sigue con el de su token
         datos = usuarios.get(usuario)

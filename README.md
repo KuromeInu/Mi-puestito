@@ -105,3 +105,7 @@ y toca **Asistente**. Los nombres de clientes se cambian por códigos antes de s
     ├── MiPuestito.spec     # Receta de empaquetado (PyInstaller)
     └── modules/            # dashboard / ventas / compras / inventario / asistente / respaldo (router+README c/u)
 ```
+
+## Licencia
+
+[MIT](LICENSE). Las dependencias conservan sus propias licencias.

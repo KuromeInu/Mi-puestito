@@ -30,7 +30,6 @@
 | D-46 | P2 | Los avisos llegan preguntando cada 30 s, sin sonido | Un aviso urgente tarda en notarse | **Hecho en parte (2026-12-10):** módulo `avisos` por rol con «N sin leer». Falta SSE en la red local, voz y vibración, y push con internet | ADR-061 |
 | D-37 | P2 | En Linux no hay DPAPI | La llave de IA y el token del DNS quedarían en claro | **Hecho en parte (2026-12-11):** el token del DNS vive en `/etc/mi-puestito/certificado.env` (root, `0600`); no llega al servicio ni a los registros. Falta la llave de IA (`libsecret` o archivo `0600`) | ADR-056, ADR-067 |
 | D-67 | P3 | El código del QR se escribe a mano | Lento para elegir puesto o estante | Escanear con la cámara (`BarcodeDetector`) al elegir puesto, en Traslados y en Salidas; necesita HTTPS (D-65), junto con D-30 | ADR-060, D-30 |
-| D-68 | P2 | Cambiar el PIN o quitar el rol no cierra las sesiones abiertas | Quien conocía el PIN anterior sigue entrando hasta 12 h (quitar a la persona sí corta al instante) | Versión por usuario en `usuarios.json` dentro del token, comparada al verificar | ADR-059 |
 | D-70 | P2 | El modo LAN no manda `Content-Security-Policy` | Sin CSP, un script inyectado tendría menos freno | Definir una CSP que acepte el build de Vite y el service worker (`script-src 'self'`) y probarla con el humo | ADR-058 |
 | D-71 | P1 | El modo LAN no se probó con equipos reales | El router puede no dejar cambiar el DNS del DHCP; Android puede ignorar el DNS de la laptop | Prueba completa en el puesto: certificado de Let's Encrypt, `dig` desde el celular, venta sin internet, renovación forzada | ADR-067, D-53 |
 | D-72 | P2 | Las cuentas de práctica (PIN público 0000) existen también en la red del puesto | Alguien en el Wi-Fi puede entrar a la demo (sin datos reales). **Hecho en parte (2026-12-11):** en modo LAN la práctica no imprime (`403`) | Decidir con D-69 si en LAN se ocultan o se apagan las cuentas de práctica | ADR-058, D-54 |
@@ -63,6 +62,8 @@
 
 | ID | Fecha | Qué se resolvió | Evidencia |
 |---|---|---|---|
+| D-68 | 2026-12-12 | Cambiar el PIN de una persona cierra sus sesiones abiertas: la firma del token incluye la sal del PIN vigente (los tokens anteriores al cambio piden ingresar una vez) | `tests/test_puestos.py::test_usuarios_del_negocio` |
+| O8-1 | 2026-12-12 | Toda ruta `/api` exige sesión y toda ruta que escribe exige un rol, salvo listas explícitas con motivo | `tests/test_rutas_protegidas.py` (recorre todas las rutas montadas) |
 | D-43 | 2026-12-10 | Roles `dueno` > `gestor` > `vendedor` en el token; el servidor exige el rol en cada router (403) | `tests/test_puestos.py` (26 tests); humo en Staging con las tres cuentas de la demo |
 | D-62 | 2026-12-10 | Menú en zonas Vender / Gestionar / Del dueño según el rol; el Asistente solo ofrece las pantallas del rol | `tests/test_puestos.py` (26 tests); humo en Staging con las tres cuentas de la demo |
 | D-56 | 2026-12-10 | Tabla `ubicaciones` (puestos y estantes, `MP-UB-`, `P1-E01`); migración 0009 pone todo en el Puesto 1 | `tests/test_puestos.py` (26 tests); humo en Staging con las tres cuentas de la demo |

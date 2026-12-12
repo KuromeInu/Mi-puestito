@@ -148,13 +148,14 @@ flowchart LR
 |---|---|---|
 | Red | Escritorio: solo `127.0.0.1`. Puesto (`MI_PUESTITO_RED=lan`): todas las interfaces, **siempre TLS**; no arranca sin certificado válido para el nombre; solo atiende al nombre del puesto (contra DNS rebinding) y agrega HSTS, `nosniff`, `X-Frame-Options` y `Permissions-Policy` | `backend/escritorio.py`, `backend/red.py`, `backend/servidor_puesto.py` |
 | Identidad | Usuario + PIN (PBKDF2-SHA256, 100k iteraciones, sal por usuario); 5 fallos → espera exponencial | `backend/seguridad.py` |
-| Sesión | Token `proyecto:usuario:rol:vence:HMAC` de 12 h; en `production` el secreto es obligatorio; en local se conserva en `sesion.key` para sobrevivir al reinicio | `backend/seguridad.py` |
-| Permisos | Rol escalonado `vendedor` < `gestor` < `dueno`, releído de `usuarios.json` en cada petición; `solo_gestor` / `solo_dueno` en cada router; la UI solo esconde lo que el servidor ya niega (ADR-059) | `backend/seguridad.py` |
+| Sesión | Token `proyecto:usuario:rol:vence:HMAC` de 12 h, firmado junto con la sal del PIN vigente (cambiar el PIN cierra las sesiones, D-68); en `production` el secreto es obligatorio; en local se conserva en `sesion.key` para sobrevivir al reinicio | `backend/seguridad.py` |
+| Permisos | Rol escalonado `vendedor` < `gestor` < `dueno`, releído de `usuarios.json` en cada petición; `solo_gestor` / `solo_dueno` en cada router; la UI solo esconde lo que el servidor ya niega (ADR-059) | `backend/seguridad.py`, `backend/tests/test_rutas_protegidas.py` |
 | Aislamiento de datos | Un SQLite y una IndexedDB por proyecto, elegidos por el token | `backend/database.py`, `frontend/src/sincronizacion/base-local.ts` |
 | Datos personales hacia IA | Seudonimización de resumen, pregunta e historial | `backend/ia/privacidad.py` |
 | Llave de IA | Variable de entorno, o guardada desde la pantalla con DPAPI (cuenta de Windows, solo desde el mismo equipo, ADR-043). Ningún endpoint la devuelve | `scripts/staging-con-ia.ps1`, `backend/ia/llave_local.py` |
 | Copias de datos | Identifican su negocio; lo recibido se revisa antes de tocar nada y lo anterior se conserva (ADR-044) | `backend/modules/respaldo/servicio.py` |
 | Repo público | `.gitignore` + `backend/tests/test_higiene_repo.py` + gitleaks sobre todo el historial en CI; permisos de Claude Code niegan leer `.env`, bases y registros | `.gitignore`, `.claude/settings.json` |
+| Licencia | MIT (`LICENSE`); las dependencias conservan las suyas. Piper (GPL-3.0) solo como proceso aparte, nunca importado ni empaquetado (Orden 9) | `LICENSE` |
 
 ## 5. Piloto en el puesto: red local, certificado y zonas **[implementado: roles, zonas, periféricos y red local con HTTPS; falta la prueba con equipos reales, D-71]**
 

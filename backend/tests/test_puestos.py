@@ -338,6 +338,14 @@ def test_usuarios_del_negocio(http):
     # El cambio de rol vale desde la siguiente petición, sin volver a ingresar
     assert dueno.patch("/api/auth/usuarios/rosa", json={"rol": "gestor"}).json()["rol"] == "gestor"
     assert http.get("/api/auth/yo", headers=rosa).json()["rol"] == "gestor"
+    # Cambiar el PIN cierra las sesiones abiertas con el PIN anterior (D-68); el nuevo entra
+    assert dueno.patch("/api/auth/usuarios/rosa", json={"pin": "8642"}).status_code == 200
+    assert http.get("/api/auth/yo", headers=rosa).status_code == 401
+    nuevo = http.post("/api/auth/ingresar", json={"nombre_usuario": "rosa", "pin": "8642"}).json()["token"]
+    rosa = {"Authorization": f"Bearer {nuevo}"}
+    assert http.get("/api/auth/yo", headers=rosa).json() == {"usuario": "rosa", "rol": "gestor"}
+    # Cambiar el PIN de otra persona no cierra la sesión del dueño
+    assert dueno.get("/api/auth/yo").status_code == 200
     assert dueno.delete("/api/auth/usuarios/rosa").status_code == 204
     assert http.get("/api/auth/yo", headers=rosa).status_code == 401
     # Nadie se quita a sí mismo ni deja al negocio sin dueño
