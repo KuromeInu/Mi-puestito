@@ -61,9 +61,12 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 ## 5. Selector de tamaño de letra (decisión de UX)
 
 - **Presente en toda la experiencia**, en la barra superior fija — nunca enterrado en configuración.
-- Tres niveles **siempre visibles**: Normal (20px), Grande (23px), Muy grande (27px). Cada botón muestra "Aa" al tamaño real.
+- Tres niveles: Normal (20px), Grande (23px), Muy grande (27px). Cada botón muestra "Aa" al tamaño real. Con letra Normal
+  en ventana ancha los tres van a la vista; con letra grande o en ventana angosta pasan a **un botón «Letra: Grande»**
+  que abre los tres debajo, para que la barra quede en una fila (ADR-072). En la pantalla de ingreso, los tres a la vista.
 - Cambia el `font-size` de la raíz → **toda la interfaz re-escala** proporcionalmente.
-- **Persistencia:** se conserva durante toda la sesión del operador. Por defecto, Normal.
+- **Persistencia (ADR-072):** se guarda en el dispositivo por negocio y persona: cada quien la encuentra igual al volver a
+  entrar. La pantalla de ingreso usa la última letra elegida en ese dispositivo. Por defecto, Normal.
 
 ## 6. Menú lateral y barra superior
 
@@ -73,10 +76,14 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
     pantalla y con el fondo oscurecido. Se cierra con "Cerrar menú", tocando fuera, con Escape o al elegir una pantalla.
 - Cada opción lleva **ícono + nombre + para qué sirve** ("Fiados · Quién te debe"). La pantalla actual se marca con
   color fuerte **y** con las palabras "Aquí estás".
-- Al final del menú, separadas, las acciones del negocio: copia de los datos, reiniciar la práctica y **Salir**.
+- Al final de la lista, separadas, las acciones del dueño (copia de los datos, reiniciar la práctica). **Salir** va en el
+  pie, fuera de lo que se desplaza: siempre a la vista (ADR-072).
+- **Compacto** (ícono + nombre, sin la línea de ayuda; la actual conserva "Aquí estás"): por defecto con letra grande o en
+  ventanas de menos de 1280 px. **Ver menú completo** / **Achicar menú** lo cambia y se recuerda por persona.
+- **Plegado**: al abrir el Asistente con poco espacio, el menú fijo deja su lugar y se abre encima con **Menú**; vuelve al
+  cerrar el Asistente.
 - **Barra superior** (`sticky top`, fondo `--color-superficie`, borde y `--sombra-barra`): a la izquierda **Menú** (solo en
-  pantalla angosta) y **Asistente**; a la derecha "Tamaño de letra" con los tres tamaños. En pantalla angosta el selector
-  baja a una segunda fila.
+  pantalla angosta o con el menú plegado) y **Asistente**; a la derecha el tamaño de letra. Todo en una fila.
 
 ## 6 bis. Pensado para personas mayores
 
