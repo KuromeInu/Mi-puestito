@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { leerVenta, type VentaCable } from '../../api/contrato'
 import { Boton, Monto, Nota, Tarjeta } from '../../ui/componentes'
+import { useBorradorAsistente } from '../../stores/borradorAsistente'
+import { useSesion } from '../../stores/sesion'
 import { useVentas } from './almacen'
 import { FormularioProducto, SelectorCliente } from './formularios'
 import estilos from './Ventas.module.css'
@@ -18,6 +20,11 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
   const esFiado = venta.tipo === 'fiado'
   const vacia = venta.items.length === 0
   const id = `ventas.orden-${venta.uuid}`
+  const proyecto = useSesion((estado) => estado.proyecto)
+  // Con la orden que llenó el Asistente arriba, cobrar AQUÍ cobraría otra orden (Auditora o6-01)
+  const hayBorrador = useBorradorAsistente(
+    (estado) => estado.borrador !== null && estado.borrador.proyecto === proyecto,
+  )
 
   return (
     <>
@@ -85,7 +92,13 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
           encima de la hoja del Asistente (--hueco-inferior). El total y «Cobrar en efectivo» van
           al final: si falta alto, lo que se corta es lo de arriba (ADR-069).
           El buscador de cliente no se fija: si es más alto que la ventana taparía su propio campo. */}
-      {eligiendoCliente ? (
+      {hayBorrador ? (
+        <div data-ai-id={`${id}.zona-cobro`} className={estilos.cobroEnEspera}>
+          <Nota>
+            Para cobrar «{nombre}», primero guarda o descarta la orden que llenó el Asistente, arriba.
+          </Nota>
+        </div>
+      ) : eligiendoCliente ? (
         <div data-ai-id={`${id}.zona-cobro`}>
           <SelectorCliente
             alElegir={(cliente) => {

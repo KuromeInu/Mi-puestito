@@ -230,6 +230,13 @@
   padding: var(--esp-2);
 }
 
+/* Con un borrador del Asistente arriba no se cobra esta orden: solo se dice por qué */
+.cobroEnEspera {
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px dashed var(--borde-fuerte);
+  border-radius: var(--radio-m);
+}
+
 .otrosCobros {
   flex: 1 1 var(--min-boton-fila);
   display: grid;

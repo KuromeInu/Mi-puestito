@@ -4,6 +4,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { VentaCable } from '../../api/contrato'
 import { Pantalla } from '../../ui/Pantalla'
+import { useBorradorAsistente } from '../../stores/borradorAsistente'
+import { useSesion } from '../../stores/sesion'
 import { DetalleOrden } from './DetalleOrden'
 
 /** Orden de práctica con un producto. */
@@ -33,7 +35,10 @@ const ORDEN: VentaCable = {
 }
 
 describe('DetalleOrden: cobrar siempre a la vista (Orden 5, P1)', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useBorradorAsistente.getState().descartar()
+  })
 
   it('la zona de cobro es hija directa de la pantalla (fija desde que se entra) y trae el total', () => {
     render(
@@ -50,6 +55,22 @@ describe('DetalleOrden: cobrar siempre a la vista (Orden 5, P1)', () => {
     // «Cobrar en efectivo» es lo último: si falta alto, lo que se corta es lo de arriba
     const botones = [...zona.querySelectorAll('button')].map((boton) => boton.textContent)
     expect(botones.at(-1)).toBe('Cobrar en efectivo')
+  })
+
+  it('con la orden del Asistente arriba sin guardar, no se puede cobrar OTRA orden (Auditora o6-01)', () => {
+    useSesion.setState({ proyecto: 'demo' })
+    useBorradorAsistente.getState().poner('demo', [], 'Señora Martha')
+    render(<DetalleOrden cable={ORDEN} posicion={1} />)
+    expect(screen.queryByRole('button', { name: 'Cobrar en efectivo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cobrar con Yape o Plin' })).toBeNull()
+    expect(screen.getByText(/primero guarda o descarta la orden que llenó el Asistente/)).toBeDefined()
+  })
+
+  it('un borrador de OTRO negocio no bloquea el cobro', () => {
+    useSesion.setState({ proyecto: 'demo' })
+    useBorradorAsistente.getState().poner('otro', [], null)
+    render(<DetalleOrden cable={ORDEN} posicion={1} />)
+    expect(screen.getByRole('button', { name: 'Cobrar en efectivo' })).toBeDefined()
   })
 
   it('la zona de cobro es sticky abajo y se apoya sobre la hoja del Asistente', () => {
