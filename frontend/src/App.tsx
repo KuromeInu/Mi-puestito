@@ -19,6 +19,7 @@ import { usePuesto } from './stores/puesto'
 import { Puestos } from './modules/gestion/Puestos'
 import { Ingresos, Salidas, Traslados } from './modules/gestion/Movimientos'
 import { Usuarios } from './modules/usuarios/Usuarios'
+import { EquiposTicket } from './modules/equipos/EquiposTicket'
 import { pedir } from './api/cliente'
 import type { CuentaActualCable } from './api/contrato'
 import { iniciarSincronizacion } from './sincronizacion/cola'
@@ -155,6 +156,11 @@ export function App() {
         {pantalla === 'usuarios' && (
           <LimiteErrores nombreModulo="Usuarios" idModulo="usuarios">
             <Usuarios />
+          </LimiteErrores>
+        )}
+        {pantalla === 'equipos' && (
+          <LimiteErrores nombreModulo="Equipos y ticket" idModulo="equipos">
+            <EquiposTicket />
           </LimiteErrores>
         )}
       </div>

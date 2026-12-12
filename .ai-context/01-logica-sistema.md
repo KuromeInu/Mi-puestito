@@ -484,3 +484,15 @@ Invariantes:
 - Se guarda con el nombre real (solo en la base del negocio); hacia el proveedor siempre viaja con alias.
 - Máximo 20, de 160 caracteres. El operador ve todo en el panel "Lo que el Asistente recuerda" y olvida uno o todos.
 
+
+## 15. Equipos del puesto y el ticket (ADR-057, ADR-062)
+
+- Todo equipo es opcional: sin balanza el peso se escribe; sin impresora el ticket no sale y la venta sigue igual.
+- **Escanear códigos** (D-30, D-67): con la cámara del celular (`BarcodeDetector`, EAN/UPC/Code128/QR) en el buscador
+  y el código de barras de Productos, y en Gestión el QR del puesto o estante y el código del producto. Un lector USB
+  funciona como teclado. Sin soporte en el navegador el botón no aparece.
+- **El ticket** lo define el dueño en «Equipos y ticket»: nombre arriba, un mensaje al pie de hasta 2 líneas (el
+  contacto, p. ej. el WhatsApp) y el ancho del rollo (80 mm por defecto: la XP-365B; 58 mm posible). Siempre dice
+  "No es comprobante de pago" (D-50). La vista previa y la impresión salen del mismo armado
+  (`escpos.renglones_ticket`), con una venta de ejemplo que no se guarda. En la red del puesto la práctica no cambia
+  el ticket ni imprime (`403`). Los textos viven en `perifericos.json`, en la carpeta de datos, nunca en el repo.

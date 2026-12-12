@@ -141,3 +141,53 @@ def test_en_la_red_del_puesto_la_practica_no_imprime(http, equipos, monkeypatch)
     puesto = next(u for u in lugares.json() if u["nivel"] == "puesto")
     r = http.post("/api/perifericos/etiquetas", json={"ubicaciones": [puesto["uuid"]]}, headers=anita)
     assert r.status_code == 200
+
+
+# ---- Equipos y ticket (pedido del owner, 2026-12-12) ----
+
+
+def test_el_dueno_ve_y_cambia_lo_que_dice_el_ticket(http, equipos):
+    assert http.get("/api/perifericos/ticket", headers=VENDE).status_code == 403
+    antes = http.get("/api/perifericos/ticket", headers=DUENO).json()
+    assert antes["ancho_mm"] == 80 and antes["columnas"] == 48
+    nuevo = {"nombre": "Bodega Rosita", "mensaje": "Pedidos por WhatsApp: 999 111 222\nLun a sáb 7 a 21 h", "ancho_mm": 80}
+    r = http.patch("/api/perifericos/ticket", json=nuevo, headers=DUENO)
+    assert r.status_code == 200
+    textos = [renglon["texto"] for renglon in r.json()["vista_previa"]]
+    assert textos[0] == "Bodega Rosita" and "Pedidos por WhatsApp: 999 111 222" in textos
+    assert escpos.AVISO_LEGAL in textos and all(len(t) <= 48 for t in textos)
+    # Lo demás del archivo (balanza, etiquetas) queda igual
+    guardado = json.loads((rutas.directorio_datos() / "perifericos.json").read_text(encoding="utf-8"))
+    assert guardado["balanza"]["tipo"] == "simulada" and guardado["impresora_etiquetas"]["ancho_mm"] == 50
+
+    # El ticket real lleva el mensaje del pie
+    venta = vender_y_cobrar(http)
+    http.post(f"/api/ventas/{venta}/cobrar", json={"metodo_pago": "efectivo"}, headers=VENDE)
+    assert http.post(f"/api/perifericos/tickets/{venta}", headers=VENDE).status_code == 200
+    assert "999 111 222" in impreso(equipos / "tickets").decode("cp850")
+
+
+@pytest.mark.parametrize(
+    "malo",
+    [
+        {"nombre": "", "mensaje": ""},
+        {"nombre": "Puesto", "mensaje": "una\ndos\ntres"},
+        {"nombre": "Puesto\x1b@", "mensaje": ""},
+        {"nombre": "Puesto", "mensaje": "", "ancho_mm": 70},
+    ],
+)
+def test_el_ticket_no_acepta_lo_que_la_impresora_no_puede_escribir(http, equipos, malo):
+    assert http.patch("/api/perifericos/ticket", json=malo, headers=DUENO).status_code == 422
+
+
+def test_ticket_de_prueba_y_rollo_de_58(http, equipos):
+    r = http.patch("/api/perifericos/ticket", json={"nombre": "Puesto", "mensaje": "", "ancho_mm": 58}, headers=DUENO)
+    assert r.json()["columnas"] == 32 and all(len(x["texto"]) <= 32 for x in r.json()["vista_previa"])
+    assert http.post("/api/perifericos/ticket/prueba", headers=DUENO).status_code == 200
+    assert "EJEMPLO" in impreso(equipos / "tickets").decode("cp850")
+
+
+def test_en_la_red_del_puesto_la_practica_no_cambia_el_ticket(http, equipos, monkeypatch):
+    monkeypatch.setenv("MI_PUESTITO_RED", "lan")
+    r = http.patch("/api/perifericos/ticket", json={"nombre": "Otro", "mensaje": ""}, headers=DUENO)
+    assert r.status_code == 403

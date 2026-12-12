@@ -5,6 +5,7 @@ igual (el peso se escribe a mano, el ticket no sale). Lee Ventas e Inventario si
 depender de ellos: si no están, la parte que los usa responde 503.
 """
 
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,10 +16,19 @@ import red
 from database import obtener_sesion
 from fechas import ZONA_PERU
 from proyectos import PROYECTOS
-from seguridad import Cuenta, cuenta_autenticada, solo_gestor
+from seguridad import Cuenta, cuenta_autenticada, solo_dueno, solo_gestor
 
 from . import balanza, config, escpos, transporte, tspl
-from .schemas import EstadoEquipo, EstadoPerifericos, EtiquetasEntrada, ImpresionSalida, PesoSalida
+from .schemas import (
+    EstadoEquipo,
+    EstadoPerifericos,
+    EtiquetasEntrada,
+    ImpresionSalida,
+    PesoSalida,
+    RenglonSalida,
+    TicketEntrada,
+    TicketSalida,
+)
 
 router = APIRouter(
     prefix="/api/perifericos", tags=["perifericos"], dependencies=[Depends(cuenta_autenticada)]
@@ -129,9 +139,9 @@ def _nombre_del_puesto(sesion: Session, puesto_uuid: str | None) -> str | None:
 def imprimir_ticket(venta_uuid: str, sesion: Session = Depends(obtener_sesion)) -> ImpresionSalida:
     """Ticket de una venta cobrada o fiada. Volver a llamarlo lo reimprime."""
     datos, _ = config.cargar()
-    ticket = escpos.armar_ticket(
-        _datos_del_ticket(sesion, venta_uuid, datos.nombre_en_ticket), datos.impresora_tickets.ancho_mm
-    )
+    venta = _datos_del_ticket(sesion, venta_uuid, datos.nombre_en_ticket)
+    venta.mensaje = datos.mensaje_en_ticket or None
+    ticket = escpos.armar_ticket(venta, datos.impresora_tickets.ancho_mm)
     try:
         transporte.enviar(datos.impresora_tickets, ticket, f"ticket-{venta_uuid[:8]}")
     except transporte.SinImpresora as error:
@@ -174,3 +184,67 @@ def imprimir_etiquetas(
     cuantas = len(etiquetas) * entrada.copias
     palabra = "etiqueta enviada" if cuantas == 1 else "etiquetas enviadas"
     return ImpresionSalida(impreso=True, mensaje=f"{cuantas} {palabra}.")
+
+
+# ---- Equipos y ticket (pantalla del dueño): qué dice el ticket, con vista previa ----
+
+
+def _venta_de_ejemplo(datos: config.ConfigPerifericos) -> escpos.DatosTicket:
+    """Una venta inventada, solo para ver cómo sale el ticket. No se guarda en ningún lado."""
+    return escpos.DatosTicket(
+        negocio=datos.nombre_en_ticket,
+        numero="EJEMPLO",
+        momento=datetime.now(ZONA_PERU),
+        lineas=[
+            escpos.LineaTicket("Arroz Costeño 0.5 kg", Decimal("2.10")),
+            escpos.LineaTicket("Fideos Anita 2", Decimal("9.60")),
+        ],
+        total=Decimal("11.70"),
+        forma_de_pago="Efectivo",
+        mensaje=datos.mensaje_en_ticket or None,
+    )
+
+
+def _ticket(datos: config.ConfigPerifericos) -> TicketSalida:
+    ancho = datos.impresora_tickets.ancho_mm
+    return TicketSalida(
+        nombre=datos.nombre_en_ticket,
+        mensaje=datos.mensaje_en_ticket,
+        ancho_mm=ancho,
+        columnas=escpos.columnas(ancho),
+        impresora=datos.impresora_tickets.tipo,
+        vista_previa=[
+            RenglonSalida(texto=r.texto, estilo=r.estilo)
+            for r in escpos.renglones_ticket(_venta_de_ejemplo(datos), ancho)
+        ],
+    )
+
+
+@router.get("/ticket", response_model=TicketSalida, dependencies=[Depends(solo_dueno)])
+def ver_ticket() -> TicketSalida:
+    datos, _ = config.cargar()
+    return _ticket(datos)
+
+
+@router.patch(
+    "/ticket", response_model=TicketSalida, dependencies=[Depends(solo_dueno), Depends(impresion_permitida)]
+)
+def guardar_ticket(entrada: TicketEntrada) -> TicketSalida:
+    """Lo cambia solo el dueño del negocio real en el puesto: la práctica no toca el ticket de verdad."""
+    return _ticket(config.guardar_ticket(entrada.nombre, entrada.mensaje, entrada.ancho_mm))
+
+
+@router.post(
+    "/ticket/prueba",
+    response_model=ImpresionSalida,
+    dependencies=[Depends(solo_dueno), Depends(impresion_permitida)],
+)
+def imprimir_prueba() -> ImpresionSalida:
+    """El ticket de ejemplo en la impresora: para probarla cuando llega."""
+    datos, _ = config.cargar()
+    ticket = escpos.armar_ticket(_venta_de_ejemplo(datos), datos.impresora_tickets.ancho_mm)
+    try:
+        transporte.enviar(datos.impresora_tickets, ticket, "ticket-prueba")
+    except transporte.SinImpresora as error:
+        raise _sin_equipo(error) from error
+    return ImpresionSalida(impreso=True, mensaje="Ticket de prueba impreso.")

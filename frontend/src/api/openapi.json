@@ -916,6 +916,16 @@
       "nombre"
     ]
   },
+  "RenglonSalida": {
+    "required": [
+      "estilo",
+      "texto"
+    ],
+    "properties": [
+      "estilo",
+      "texto"
+    ]
+  },
   "RespuestaSalida": {
     "required": [
       "id_respuesta",
@@ -1013,6 +1023,34 @@
       "nombre",
       "puesto_uuid",
       "stock"
+    ]
+  },
+  "TicketEntrada": {
+    "required": [
+      "nombre"
+    ],
+    "properties": [
+      "ancho_mm",
+      "mensaje",
+      "nombre"
+    ]
+  },
+  "TicketSalida": {
+    "required": [
+      "ancho_mm",
+      "columnas",
+      "impresora",
+      "mensaje",
+      "nombre",
+      "vista_previa"
+    ],
+    "properties": [
+      "ancho_mm",
+      "columnas",
+      "impresora",
+      "mensaje",
+      "nombre",
+      "vista_previa"
     ]
   },
   "TotalesPorMedio": {

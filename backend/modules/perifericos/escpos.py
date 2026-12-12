@@ -37,6 +37,16 @@ class DatosTicket:
     forma_de_pago: str  # "Efectivo", "Yape / Plin", "Fiado"
     cliente: str | None = None
     puesto: str | None = None
+    # Lo que el dueño quiere al pie: "Pedidos por WhatsApp: 999 999 999" (Equipos y ticket)
+    mensaje: str | None = None
+
+
+@dataclass
+class Renglon:
+    """Una línea del ticket con su estilo: lo mismo sirve para imprimir y para la vista previa."""
+
+    texto: str
+    estilo: str = "izquierda"  # titulo · centro · izquierda · negrita
 
 
 def columnas(ancho_mm: int) -> int:
@@ -60,21 +70,60 @@ def _fila(izquierda: str, derecha: str, ancho: int) -> str:
     return izquierda.ljust(espacio) + " " + derecha
 
 
-def armar_ticket(datos: DatosTicket, ancho_mm: int = 80) -> bytes:
+def renglones_ticket(datos: DatosTicket, ancho_mm: int = 80) -> list[Renglon]:
+    """Qué dice el ticket, línea por línea, en el ancho del rollo."""
     ancho = columnas(ancho_mm)
     raya = "-" * ancho
-    titulo = _texto(datos.negocio[: ancho // 2] + "\n")  # en letra grande caben la mitad
-    partes = [INICIAR, TABLA_PC850, CENTRO, NEGRITA_SI, GRANDE, titulo, NORMAL]
-    partes += [NEGRITA_NO, _texto(f"{datos.momento:%d/%m/%Y %H:%M} · N.° {datos.numero}\n")]
+    renglones = [
+        Renglon(datos.negocio[: ancho // 2], "titulo"),  # en letra grande caben la mitad
+        Renglon(f"{datos.momento:%d/%m/%Y %H:%M} · N.° {datos.numero}", "centro"),
+    ]
     if datos.puesto:
-        partes.append(_texto(f"{datos.puesto}\n"))
-    partes += [IZQUIERDA, _texto(raya + "\n")]
+        renglones.append(Renglon(datos.puesto, "centro"))
+    renglones.append(Renglon(raya))
     for linea in datos.lineas:
-        partes.append(_texto(_fila(linea.descripcion, _soles(linea.monto), ancho) + "\n"))
-    partes.append(_texto(raya + "\n"))
-    partes += [NEGRITA_SI, _texto(_fila("TOTAL", _soles(datos.total), ancho) + "\n"), NEGRITA_NO]
-    partes.append(_texto(f"Pago: {datos.forma_de_pago}\n"))
+        for parte in _fila(linea.descripcion, _soles(linea.monto), ancho).split("\n"):
+            renglones.append(Renglon(parte))
+    renglones += [Renglon(raya), Renglon(_fila("TOTAL", _soles(datos.total), ancho), "negrita")]
+    renglones.append(Renglon(f"Pago: {datos.forma_de_pago}"))
     if datos.cliente:
-        partes.append(_texto(f"Cliente: {datos.cliente}\n"))
-    partes += [CENTRO, _texto("\n" + AVISO_LEGAL + "\n"), _texto("¡Gracias por su compra!\n\n\n"), CORTAR]
+        renglones.append(Renglon(f"Cliente: {datos.cliente}"))
+    renglones += [Renglon(""), Renglon(AVISO_LEGAL, "centro"), Renglon("¡Gracias por su compra!", "centro")]
+    if datos.mensaje:
+        for linea in datos.mensaje.splitlines():
+            for trozo in _partir(linea.strip(), ancho):
+                renglones.append(Renglon(trozo, "centro"))
+    return renglones
+
+
+def _partir(texto: str, ancho: int) -> list[str]:
+    """Parte un texto en líneas del ancho del rollo, sin cortar palabras si se puede."""
+    lineas: list[str] = []
+    actual = ""
+    for palabra in texto.split():
+        if actual and len(actual) + 1 + len(palabra) > ancho:
+            lineas.append(actual)
+            actual = ""
+        while len(palabra) > ancho:
+            lineas.append(palabra[:ancho])
+            palabra = palabra[ancho:]
+        actual = f"{actual} {palabra}".strip()
+    if actual:
+        lineas.append(actual)
+    return lineas
+
+
+_ESTILO = {
+    "titulo": CENTRO + NEGRITA_SI + GRANDE,
+    "centro": CENTRO + NEGRITA_NO + NORMAL,
+    "izquierda": IZQUIERDA + NEGRITA_NO + NORMAL,
+    "negrita": IZQUIERDA + NEGRITA_SI + NORMAL,
+}
+
+
+def armar_ticket(datos: DatosTicket, ancho_mm: int = 80) -> bytes:
+    partes = [INICIAR, TABLA_PC850]
+    for renglon in renglones_ticket(datos, ancho_mm):
+        partes += [_ESTILO[renglon.estilo], _texto(renglon.texto + "\n")]
+    partes += [NEGRITA_NO, NORMAL, _texto("\n\n"), CORTAR]
     return b"".join(partes)

@@ -29,10 +29,15 @@ responde, la venta sigue (el peso se escribe a mano y el ticket no sale).
 | `GET /api/perifericos/estado` | cualquier rol | Qué equipos hay: decide qué botones muestra la app |
 | `GET /api/perifericos/balanza/peso` | cualquier rol | `{kilos, estable}`: una **sugerencia**, la vendedora la confirma |
 | `POST /api/perifericos/tickets/{venta_uuid}` | cualquier rol | Ticket de una venta cobrada o fiada; repetir reimprime. Abierta → `409`; aún en la cola → `404`. En la red del puesto, la práctica → `403` |
+| `GET /api/perifericos/ticket` | dueño | Lo que dice el ticket y su vista previa (una venta de ejemplo, mismo armado que la impresión) |
+| `PATCH /api/perifericos/ticket` | dueño | Nombre, mensaje al pie (≤ 2 líneas: el contacto) y ancho 58/80 mm. Se guarda en `perifericos.json`. En la red del puesto, la práctica → `403` |
+| `POST /api/perifericos/ticket/prueba` | dueño | Imprime el ticket de ejemplo, para probar la impresora cuando llega |
 | `POST /api/perifericos/etiquetas` | gestor | Etiquetas de puestos y estantes (`ubicaciones`, `copias` 1–5). En la red del puesto, la práctica → `403` |
 
 El ticket dice siempre **"No es comprobante de pago"** (D-50): no puede parecer una boleta mientras un contador no lo
-confirme.
+confirme. Al pie va el mensaje del dueño (el contacto), que escribe en la pantalla «Equipos y ticket»
+(`frontend/src/modules/equipos`). `escpos.renglones_ticket` arma las líneas una sola vez: la impresión y la vista previa
+salen de ahí, así que lo que se ve en la pantalla es lo que sale en el rollo.
 
 ## Cómo debe interactuar la IA
 

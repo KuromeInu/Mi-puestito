@@ -21,6 +21,7 @@ export type Pantalla =
   | 'compras'
   | 'analisis'
   | 'usuarios'
+  | 'equipos'
   | 'asistente'
 
 /**
@@ -92,6 +93,13 @@ export const PANTALLAS: { clave: Pantalla; nombre: string; ayuda: string; zona: 
     rol: 'dueno',
   },
   { clave: 'usuarios', nombre: 'Usuarios', ayuda: 'Quién entra y qué puede', zona: 'dueno', rol: 'dueno' },
+  {
+    clave: 'equipos',
+    nombre: 'Equipos y ticket',
+    ayuda: 'Balanza, impresora y qué dice el ticket',
+    zona: 'dueno',
+    rol: 'dueno',
+  },
   {
     clave: 'asistente',
     nombre: 'Asistente',

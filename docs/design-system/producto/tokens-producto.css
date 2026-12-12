@@ -38,6 +38,8 @@
   --tam-subtitulo: 1.15rem;    /* etiqueta de card */
   --tam-nota: 1.05rem;         /* texto suave */
   --tam-rotulo: 0.92rem;       /* rótulos pequeños de la barra */
+  /* Letra de ancho fijo, solo para la vista previa del ticket (cada carácter es una columna del rollo) */
+  --tipo-ticket: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   /* ---- Control táctil ---- */
   --tactil-min: 3.2rem;   /* >= 56px en Normal */

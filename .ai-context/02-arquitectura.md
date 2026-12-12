@@ -31,6 +31,7 @@ flowchart TB
         App --> Ges[modules/gestion<br/>Puestos · Ingresos · Salidas · Traslados]
         App --> Avi[modules/avisos]
         App --> Usu[modules/usuarios<br/>solo dueño]
+        App --> Equ[modules/equipos<br/>Equipos y ticket · solo dueño]
         Menu -. zonas según rol .-> Ses[stores/sesion.ts<br/>usuario · rol]
         Caja --> Pue[componentes/puesto<br/>stores/puesto.ts]
         App --> Asis[componentes/asistente<br/>apartado + ventana al lado<br/>senalar.ts · dictado.ts]

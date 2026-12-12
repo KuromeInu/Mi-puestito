@@ -240,4 +240,7 @@ Los demás avisos los crean los módulos por el evento `aviso.nuevo` (pérdida, 
 | GET | `/api/perifericos/estado` | — | `EstadoPerifericos {balanza, impresora_tickets, impresora_etiquetas: {conectada, tipo}, error_de_configuracion}` | Cualquier rol; decide qué botones se ven |
 | GET | `/api/perifericos/balanza/peso` | — | `PesoSalida {kilos, estable}` | Sugerencia; sin balanza o sin respuesta → `503` |
 | POST | `/api/perifericos/tickets/{venta_uuid}` | — | `ImpresionSalida {impreso, mensaje}` | Venta abierta → `409`; aún no llega → `404`; sin impresora → `503`; práctica en la red del puesto → `403`. Repetir reimprime |
+| GET | `/api/perifericos/ticket` | — | `TicketSalida {nombre, mensaje, ancho_mm, columnas, impresora, vista_previa: [{texto, estilo}]}` | [dueño]. Vista previa con una venta de ejemplo, armada con el mismo código que imprime |
+| PATCH | `/api/perifericos/ticket` | `TicketEntrada {nombre (1–40), mensaje (≤ 2 líneas, sin caracteres de control), ancho_mm: 58\|80}` | `TicketSalida` | [dueño]. Guarda en `perifericos.json` (carpeta de datos) sin tocar lo demás. Práctica en la red del puesto → `403` |
+| POST | `/api/perifericos/ticket/prueba` | — | `ImpresionSalida` | [dueño]. Imprime el ticket de ejemplo; sin impresora → `503`; práctica en la red del puesto → `403` |
 | POST | `/api/perifericos/etiquetas` | `EtiquetasEntrada {ubicaciones (1–100), copias (1–5)}` | `ImpresionSalida` | [gestor]. TSPL con el código fijo en el QR. Práctica en la red del puesto → `403` |

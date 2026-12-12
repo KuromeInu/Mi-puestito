@@ -1,5 +1,6 @@
 {
   "nombre_en_ticket": "Nombre del negocio",
+  "mensaje_en_ticket": "Pedidos por WhatsApp: 999 999 999",
   "balanza": {
     "tipo": "ninguna",
     "puerto": "/dev/ttyUSB0",

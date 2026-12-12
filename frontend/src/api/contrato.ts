@@ -574,6 +574,29 @@ export interface ImpresionCable {
   mensaje: string
 }
 
+/** Una línea del ticket con su estilo: la vista previa usa el mismo armado que la impresora */
+export interface RenglonCable {
+  texto: string
+  estilo: 'titulo' | 'centro' | 'izquierda' | 'negrita'
+}
+
+/** Lo que dice el ticket (Equipos y ticket, solo el dueño) */
+export interface TicketCable {
+  nombre: string
+  /** Hasta 2 líneas separadas por \n */
+  mensaje: string
+  ancho_mm: number
+  columnas: number
+  impresora: string
+  vista_previa: RenglonCable[]
+}
+
+export interface TicketEntradaCable {
+  nombre: string
+  mensaje: string
+  ancho_mm: 58 | 80
+}
+
 // ------------------------------------------------------------------ asistente
 
 export interface EstadoAsistenteCable {
@@ -756,6 +779,16 @@ export const CAMPOS_DEL_CONTRATO = {
   EstadoEquipo: camposDe<EstadoEquipoCable>()(['conectada', 'tipo']),
   PesoSalida: camposDe<PesoCable>()(['kilos', 'estable']),
   ImpresionSalida: camposDe<ImpresionCable>()(['impreso', 'mensaje']),
+  RenglonSalida: camposDe<RenglonCable>()(['texto', 'estilo']),
+  TicketSalida: camposDe<TicketCable>()([
+    'nombre',
+    'mensaje',
+    'ancho_mm',
+    'columnas',
+    'impresora',
+    'vista_previa',
+  ]),
+  TicketEntrada: camposDe<TicketEntradaCable>()(['nombre', 'mensaje', 'ancho_mm']),
   SaludSalida: camposDe<SaludCable>()(['estado', 'modulos_degradados', 'eventos_con_fallas', 'red']),
   RedSalida: camposDe<RedCable>()(['modo', 'nombre', 'certificado_vence_en_dias', 'certificado_por_vencer']),
   ResumenDashboard: camposDe<ResumenDashboardCable>()([

@@ -8,6 +8,7 @@ La plantilla con todas las opciones está en `config/perifericos.example.json`.
 """
 
 import json
+import os
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
@@ -48,6 +49,9 @@ class ConfigPerifericos(BaseModel):
     impresora_etiquetas: ConfigImpresora = ConfigImpresora(ancho_mm=50, alto_mm=25)
     # Lo que va arriba del ticket. Nunca va en el repo: está en este archivo, en la carpeta de datos
     nombre_en_ticket: str = "Mi Puestito"
+    # Al pie del ticket, p. ej. "Pedidos por WhatsApp: 999 999 999". Lo escribe el dueño en
+    # «Equipos y ticket»; vive aquí (carpeta de datos), nunca en el repo
+    mensaje_en_ticket: str = ""
 
 
 def ruta_config():
@@ -63,3 +67,23 @@ def cargar() -> tuple[ConfigPerifericos, str | None]:
         return ConfigPerifericos.model_validate(json.loads(ruta.read_text(encoding="utf-8"))), None
     except (ValueError, ValidationError) as error:
         return ConfigPerifericos(), f"perifericos.json no se pudo leer: {error}"
+
+
+def guardar_ticket(nombre: str, mensaje: str, ancho_mm: int) -> ConfigPerifericos:
+    """Guarda lo que dice el ticket y el ancho del rollo; lo demás del archivo queda igual."""
+    ruta = ruta_config()
+    actual: dict = {}
+    if ruta.exists():
+        try:
+            actual = json.loads(ruta.read_text(encoding="utf-8"))
+        except ValueError:
+            actual = {}  # mal escrito: se rehace con lo que se sabe
+    actual["nombre_en_ticket"] = nombre
+    actual["mensaje_en_ticket"] = mensaje
+    actual.setdefault("impresora_tickets", {})["ancho_mm"] = ancho_mm
+    nueva = ConfigPerifericos.model_validate(actual)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_suffix(".json.tmp")
+    temporal.write_text(json.dumps(actual, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(temporal, ruta)  # nunca queda a medio escribir
+    return nueva
