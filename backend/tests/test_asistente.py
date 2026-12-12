@@ -853,6 +853,22 @@ def test_si_ninguno_trae_los_productos_se_los_pide_al_operador(cliente, cabecera
     assert not datos["borrador"]
 
 
+@pytest.mark.parametrize("afirmacion", [
+    "Te lo dejé llenado. Revísalo y toca «Guardar».",
+    "Te la dejé lista, revísala.",
+    "Ya lo llené, toca «Guardar».",
+])
+def test_dice_que_lleno_un_formulario_vacio_y_no_llega_al_operador(monkeypatch, afirmacion):
+    import asyncio
+
+    from ia import servicio
+
+    llamadas = _falsear_modelos(monkeypatch, {"a": afirmacion, "b": afirmacion})
+    respuesta = asyncio.run(servicio.preguntar("anota un pago", "{}"))
+    assert llamadas == ["a", "b"]
+    assert respuesta.texto == servicio.NO_LO_LLENE
+
+
 def test_guardar_orden_a_secas_no_se_descarta(monkeypatch):
     # Con una orden ya llenada, "toca «Guardar orden»" es la respuesta correcta: no hay que repreguntar
     import asyncio

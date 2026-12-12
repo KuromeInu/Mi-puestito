@@ -11,6 +11,7 @@ cualquier API compatible con OpenAI a través de `compatible_openai.py`.
 """
 
 import logging
+import re
 from dataclasses import dataclass, field
 
 from . import borrador, configuracion, formularios, memoria
@@ -113,7 +114,8 @@ MERMA: <cantidad> x <producto> | <qué pasó>
 Ejemplos: "anota que Cliente 9 me pagó 10 soles" → ABONO: Cliente 9 | 10.00 | efectivo
 "anota un gasto de 5 soles de pasaje" → GASTO: 5.00 | transporte | efectivo | puesto | pasaje
 "se vencieron 2 leches gloria" → MERMA: 2 x Leche Gloria | vencido
-Háblale de tú, con una frase como «Te lo dejé llenado. Revísalo y toca «Guardar».». En ese caso no \
+Háblale de tú en una frase corta que le pida revisarlo y tocar «Guardar»; esa frase nunca va sin la \
+línea del formulario. En ese caso no \
 agregues ACCION.
 - Si preguntan CÓMO hacer algo, explica los pasos con los nombres exactos de los botones, en 2 o \
 3 frases, y ofrece hacerlo por él. Ejemplo para una venta: toca «Nueva orden», agrega lo que \
@@ -163,6 +165,7 @@ TEXTO_SI_SOLO_HUBO_FORMULARIO = (
     "Te lo dejé llenado. Revísalo y toca «Guardar»: hasta entonces no se guarda nada."
 )
 TEXTO_SI_SOLO_HUBO_BORRADOR = "Te dejé la orden llenada en Ventas. Revísala y toca «Guardar orden»."
+NO_LO_LLENE = "No logré llenarlo. Dime otra vez qué pago, gasto o pérdida anoto, con el monto, y lo intento."
 
 
 def armar_mensajes(
@@ -231,7 +234,9 @@ async def preguntar(
         if not items and not formulario and borrador.DICE_QUE_LLENO_UNA_ORDEN.search(limpio):
             registro.warning("Respuesta de %s descartada: dice que llenó la orden sin productos", modelo)
             if orden_sin_productos is None:
-                orden_sin_productos = RespuestaIA(texto=limpio, modelo=modelo, acciones=acciones)
+                # Nunca llega al operador una afirmación falsa: se le pide lo que falta
+                pedido = borrador.PEDIR_PRODUCTOS if re.search(r"\borden", limpio, re.I) else NO_LO_LLENE
+                orden_sin_productos = RespuestaIA(texto=pedido, modelo=modelo, acciones=acciones)
             continue
         if not limpio and (items or formulario):
             limpio = TEXTO_SI_SOLO_HUBO_BORRADOR if items else TEXTO_SI_SOLO_HUBO_FORMULARIO

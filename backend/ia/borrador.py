@@ -46,7 +46,10 @@ PEDIR_PRODUCTOS = "Dime qué productos lleva y cuántos de cada uno, y te lleno 
 # y olvidan los productos). Más estricto que HABLA_DE_UNA_ORDEN_LLENADA: "toca «Guardar orden»" a secas
 # es una respuesta válida cuando la orden ya estaba llenada.
 DICE_QUE_LLENO_UNA_ORDEN = re.compile(
-    r"orden\s+(?:ya\s+)?llenada|dej[eé]\s+(?:lista\s+)?la\s+orden|llen[eé]\s+la\s+orden|revisa\s+la\s+orden",
+    r"orden\s+(?:ya\s+)?llenada|dej[eé]\s+(?:lista\s+)?la\s+orden|llen[eé]\s+la\s+orden|revisa\s+la\s+orden"
+    # "Te lo dejé llenado", "te la dejé lista", "ya lo llené", "toca «Guardar»" (el botón de los formularios)
+    r"|\bllenad[oa]s?\b|\bdej[eé]\s+(?:list[oa]|llenad[oa])|\b(?:te\s+)?(?:lo|la)\s+(?:dej[eé]|llen[eé])\b"
+    r"|toca\s+«?\s*guardar\s*»",
     re.IGNORECASE,
 )
 # Para quién es la orden ("PARA: Sra. Bertha"): será el nombre de la orden
