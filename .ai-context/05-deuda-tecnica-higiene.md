@@ -64,6 +64,7 @@
 | ID | Fecha | Qué se resolvió | Evidencia |
 |---|---|---|---|
 | D-73 | 2026-12-12 | El Asistente usa `<Pantalla>`, los tokens de hoja/ventana/burbuja y `@media` en em (Orden 6) | `src/pruebas/medidas.test.ts` sin pendientes; ESLint sin excepción |
+| O5-R | 2026-12-12 | Re-auditoría de la Orden 5: cobro fijo desde que se entra a Ventas, con el total y «Cobrar en efectivo» al final (A1–A3); pestañas en una fila; Caja mantiene el resumen en dos columnas hasta 28rem (A5); el aviso de módulo caído tranquiliza sobre las ventas y lleva a Caja de hoy (A8) | `DetalleOrden.test.tsx`, `LimiteErrores.test.tsx` (2 nuevos) |
 | O5 | 2026-12-12 | Ancho de página en `<Pantalla>` (normal 46rem / amplio 54rem), medidas en rem, cortes con container queries y cobro de Ventas fijo abajo (ADR-069) | `src/pruebas/medidas.test.ts` (6), `src/ui/Pantalla.test.tsx` (2), `src/modules/ventas/DetalleOrden.test.tsx` (2), regla ESLint del `<main>` |
 | D-68 | 2026-12-12 | Cambiar el PIN de una persona cierra sus sesiones abiertas: la firma del token incluye la sal del PIN vigente (los tokens anteriores al cambio piden ingresar una vez) | `tests/test_puestos.py::test_usuarios_del_negocio` |
 | O8-1 | 2026-12-12 | Toda ruta `/api` exige sesión y toda ruta que escribe exige un rol, salvo listas explícitas con motivo | `tests/test_rutas_protegidas.py` (recorre todas las rutas montadas) |
