@@ -238,7 +238,7 @@
 - **Fecha**: 2026-12-05.
 - **Contexto**: la conversación con el Asistente vivía solo en memoria (ADR-046): recargar o actualizar la PWA a mitad de una tarea perdía el hilo (D-26). El owner decidió el 2026-11-17 que la conversación se guarde y que, como en los asistentes grandes, haya una memoria que se alimente de lo que cuenta el vendedor, con un límite que obligue a repensar qué conservar. La base (tabla `memorias_asistente`, migración 0008, y las reglas de `ia/memoria.py`) ya estaba en `main`.
 - **Decisión**:
-  1. **Conversación en el dispositivo**: `stores/conversacion.ts` guarda los últimos 40 mensajes en la base local del negocio (IndexedDB v7, tabla `conversacion`, una fila). Cada negocio tiene la suya; "Empezar una conversación nueva" y "Reiniciar datos de práctica" la borran. Al modelo siguen yendo solo los últimos 6 turnos.
+  1. **Conversación en el dispositivo**: `stores/conversacion.ts` guarda los últimos 40 mensajes en la base local del negocio (IndexedDB v7, tabla `conversacion`, una fila). Cada negocio tiene la suya; "Limpiar conversación" y "Reiniciar datos de práctica" la borran. Al modelo siguen yendo solo los últimos 6 turnos.
   2. **Memoria del negocio en el servidor del negocio**: el modelo propone un hecho con una línea `RECORDAR: <hecho>`. Se guarda solo si el mensaje del operador pide recordar o cuenta algo que dura (`memoria.pide_recordar`, regla fija, no el modelo), sin repetidos, con el nombre real restituido. Los recuerdos viajan en cada pregunta como `lo_que_recuerdas` dentro del contexto (así el verificador de cifras los conoce).
   3. **Límite**: 20 recuerdos. Al pasarlo, el primer modelo de la lista reescribe la lista en 15 (une repetidos, deja lo más nuevo si se contradicen); si falla, quedan los 15 más nuevos. La llamada al modelo va antes de abrir la escritura: el candado de SQLite nunca espera a la red.
   4. **Privacidad (ADR-034)**: un recuerdo viaja en cada pregunta, así que antes de ocultar se da alias a **todos** los clientes y proveedores del negocio, no solo a los del resumen. La consolidación también ve solo alias.
@@ -390,6 +390,10 @@
   4. Mientras la confirmación está a la vista, la app escucha la respuesta y la clasifica con una regla fija en el
      frontend (`modules/ventas/respuestaConfirmacion.ts`): «sí» guarda, «no» cierra, lo ambiguo o incomprensible no
      hace nada y lo dice. Fuera de la confirmación un "sí" dicho no guarda nada. Sin dictado quedan los botones.
+     *Enmienda 2026-12-12 (re-auditoría B10b)*: escucha sola solo si la persona pidió guardar hablando; si lo
+     escribió, el micrófono se abre con «Responder hablando». Así un "sí" de otra persona en el puesto no guarda.
+     Con una orden esperando, "guárdala" se resuelve antes de llamar al modelo (funciona con el proveedor caído) y
+     las negaciones ("no la guardes", "todavía no") no la abren.
 - **Consecuencias**: la decisión de guardar sigue siendo de la persona, ahora también de viva voz. Si la regla no
   reconoce el pedido ("dale nomás" mal transcrito), el operador toca el botón como antes. Lo vigilan
   `tests/test_asistente.py` (el modelo no puede pedir la confirmación) y `BorradorAsistente.test.tsx`.

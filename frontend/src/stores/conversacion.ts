@@ -8,7 +8,7 @@ import { baseDe } from '../sincronizacion/base-local'
  *
  * Se guarda en el dispositivo (D-26, ADR-052), en la base local del negocio: recargar o
  * actualizar la app no corta el hilo. Cada negocio tiene la suya (una base por negocio) y
- * se guardan solo los últimos `MAX_GUARDADOS` mensajes. "Empezar una conversación nueva" la
+ * se guardan solo los últimos `MAX_GUARDADOS` mensajes. "Limpiar conversación" la
  * borra también del dispositivo. Si guardar falla, la conversación sigue en memoria.
  */
 

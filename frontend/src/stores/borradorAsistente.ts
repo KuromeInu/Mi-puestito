@@ -38,7 +38,12 @@ interface EstadoBorrador {
    * "¿Guardo la venta…?". Solo lo pide el Asistente cuando el servidor marca `pedir_confirmacion`.
    */
   pedidoDeConfirmacion: number
-  pedirConfirmacion: () => void
+  /**
+   * La persona pidió guardar hablando: solo entonces la confirmación escucha «sí» o «no» sola.
+   * Si lo escribió, el micrófono no se abre (un "sí" de otra persona en el puesto no guarda).
+   */
+  confirmacionPorVoz: boolean
+  pedirConfirmacion: (porVoz?: boolean) => void
 }
 
 export const useBorradorAsistente = create<EstadoBorrador>()((set, get) => ({
@@ -56,5 +61,7 @@ export const useBorradorAsistente = create<EstadoBorrador>()((set, get) => ({
     set({ borrador: { proyecto, items, para, version: (get().borrador?.version ?? 0) + 1 } }),
   descartar: () => set({ borrador: null }),
   pedidoDeConfirmacion: 0,
-  pedirConfirmacion: () => set({ pedidoDeConfirmacion: get().pedidoDeConfirmacion + 1 }),
+  confirmacionPorVoz: false,
+  pedirConfirmacion: (porVoz = false) =>
+    set({ pedidoDeConfirmacion: get().pedidoDeConfirmacion + 1, confirmacionPorVoz: porVoz }),
 }))

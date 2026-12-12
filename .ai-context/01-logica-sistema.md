@@ -201,7 +201,9 @@ solo si la persona toca o dice «sí» mientras está a la vista. Con orden
 pendiente no se reemplaza "revisa la orden" por el pedido de productos, y la red de seguridad `desde_lo_dicho` solo mira
 el mensaje actual (no rehace la orden anterior).
 
-Al dictar, el Asistente muestra un aviso grande (`<prefijo>.escuchando`, `role=status`): "Te escucho… habla ahora" con el
+La ventana del Asistente tiene «Limpiar» (y la pantalla completa «Limpiar conversación»): borra el hilo
+también del dispositivo. Al abrir la ventana en columna con letra grande o menos de 85em, el menú lateral se
+pliega y vuelve al cerrarla (ADR-072). Al dictar, el Asistente muestra un aviso grande (`<prefijo>.escuchando`, `role=status`): "Te escucho… habla ahora" con el
 micrófono abierto y "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`), más lo que va
 entendiendo. Quieto con `prefers-reduced-motion`. «Listo» deja lo dictado en la caja: nada se envía al proveedor sin que la persona lo revise y toque
 «Enviar pregunta».

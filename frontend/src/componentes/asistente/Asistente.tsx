@@ -236,6 +236,9 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
   const [pregunta, setPregunta] = useState('')
+  // Lo que está en la caja llegó por voz (y nadie lo escribió después): decide si la
+  // confirmación de guardar escucha sola (re-auditoría B10b)
+  const porVoz = useRef(false)
   const final = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -255,6 +258,9 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
 
   const preguntar = async (texto: string) => {
     if (!texto || enviando) return
+    // Solo cuenta como dicho lo que se envía desde la caja tal como lo dejó el dictado
+    const dicho = porVoz.current && texto === pregunta.trim()
+    porVoz.current = false
     // La memoria son los turnos reales (no el saludo), los más recientes
     const historial = mensajes
       .slice(1)
@@ -295,7 +301,7 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
       if (confirmar) {
         const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
         if (pantalla !== 'ventas' || !asistenteFlotante) llevarConAsistente('ventas')
-        useBorradorAsistente.getState().pedirConfirmacion()
+        useBorradorAsistente.getState().pedirConfirmacion(dicho)
       }
       agregar({
         quienHabla: 'asistente',
@@ -330,7 +336,10 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
   // y nada sale al proveedor sin que la persona lo vea y toque «Enviar» (re-auditoría B11)
   const dictado = useDictado({
     alEscuchar: setPregunta,
-    alTerminar: setPregunta,
+    alTerminar: (texto) => {
+      porVoz.current = true
+      setPregunta(texto)
+    },
   })
 
   const valorar = (indice: number, util: boolean) => {
@@ -478,7 +487,10 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
           etiqueta="Escribe tu pregunta"
           placeholder="Por ejemplo: ¿cuánto vendí hoy?"
           valor={pregunta}
-          alCambiar={setPregunta}
+          alCambiar={(texto) => {
+            porVoz.current = false
+            setPregunta(texto)
+          }}
           maxLength={500}
           autoComplete="off"
         />
@@ -589,12 +601,12 @@ export function Asistente() {
           <div className={estilos.pie}>
             {mensajes.length > 1 && (
               <Boton
-                aiId="asistente.empezar-de-nuevo"
+                aiId="asistente.limpiar"
                 variante="discreto"
                 deshabilitado={enviando}
                 onClick={empezarDeNuevo}
               >
-                Empezar una conversación nueva
+                Limpiar conversación
               </Boton>
             )}
             {estado?.llave_guardada && estado.puede_guardar_llave && (
@@ -625,11 +637,21 @@ export function AsistenteFlotante() {
   const cerrar = useNavegacion((estado) => estado.cerrarAsistenteFlotante)
   const achicado = useNavegacion((estado) => estado.asistenteAchicado)
   const alternarAchicado = useNavegacion((estado) => estado.alternarAchicado)
+  const { mensajes, enviando, empezarDeNuevo } = useConversacion()
   const [estado] = useEstadoAsistente()
   const panel = useRef<HTMLElement>(null)
 
   useEffect(() => {
     panel.current?.focus()
+    // Con letra grande o poca pantalla, la columna del Asistente deja la página muy angosta: el
+    // menú se pliega mientras está abierta y vuelve solo al cerrarla (ADR-072). En la hoja de
+    // abajo (teléfono, tablet) el menú ya no ocupa el costado y no se toca
+    const letraGrande =
+      document.documentElement.dataset.letra !== undefined &&
+      document.documentElement.dataset.letra !== 'normal'
+    const enColumna = window.matchMedia?.('(width >= 62.5em)').matches ?? false
+    const angosta = window.matchMedia?.('(width < 85em)').matches ?? false
+    if (enColumna && (letraGrande || angosta)) useNavegacion.getState().plegarMenu()
   }, [])
 
   const sinLlave = estado && !estado.listo && estado.puede_guardar_llave
@@ -661,6 +683,16 @@ export function AsistenteFlotante() {
               Pantalla completa
             </Boton>
           </span>
+          {mensajes.length > 1 && (
+            <Boton
+              aiId="asistente-ventana.limpiar"
+              variante="discreto"
+              deshabilitado={enviando}
+              onClick={empezarDeNuevo}
+            >
+              Limpiar
+            </Boton>
+          )}
           <Boton aiId="asistente-ventana.cerrar" variante="discreto" onClick={cerrar}>
             Cerrar
           </Boton>

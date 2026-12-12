@@ -34,7 +34,7 @@ describe('la conversación con el Asistente se guarda en el dispositivo (D-26)',
     expect(textos).toEqual([SALUDO, '¿Cuánto vendí hoy?', 'Vendiste S/ 485.50.'])
   })
 
-  it('"Empezar una conversación nueva" la borra también del dispositivo', async () => {
+  it('"Limpiar conversación" la borra también del dispositivo', async () => {
     await recargar('demo')
     useConversacion.getState().agregar({ quienHabla: 'operador', texto: 'hola' })
     await guardado()

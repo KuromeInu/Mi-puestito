@@ -10,18 +10,18 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 
 ## 1. Colores (tokens)
 
-| Token | Hex | Uso |
-|---|---|---|
-| `--color-fondo` | `#FAF7F2` | Fondo general (blanco hueso cálido, no brilla bajo luz natural) |
-| `--color-tinta` | `#2B2620` | Texto principal (marrón casi negro, contraste alto sin dureza) |
-| `--color-texto-suave` | `#6E6357` | Notas, rótulos secundarios |
-| `--color-accion` | `#1E6E42` | Acciones principales e ingresos (verde billete) |
-| `--color-aviso` | `#B45F06` | Montos por cobrar / órdenes abiertas (ámbar tierra) |
-| `--color-peligro` | `#A33A2E` | Fiado, vencidos, errores (rojo ladrillo) |
-| `--color-superficie` | `#FFFFFF` | Cards, barra superior, campos |
-| `--color-linea` | `#E8E0D4` | Bordes suaves de cards |
-| `--borde-fuerte` | `#C9BFAF` | Bordes de campos y separadores |
-| `--color-info` | `#1A5A8A` | Identidad del [[AI-Companion]] (azul, único color fuera de la lógica del dinero) |
+| Token                 | Hex       | Uso                                                                              |
+| --------------------- | --------- | -------------------------------------------------------------------------------- |
+| `--color-fondo`       | `#FAF7F2` | Fondo general (blanco hueso cálido, no brilla bajo luz natural)                  |
+| `--color-tinta`       | `#2B2620` | Texto principal (marrón casi negro, contraste alto sin dureza)                   |
+| `--color-texto-suave` | `#6E6357` | Notas, rótulos secundarios                                                       |
+| `--color-accion`      | `#1E6E42` | Acciones principales e ingresos (verde billete)                                  |
+| `--color-aviso`       | `#B45F06` | Montos por cobrar / órdenes abiertas (ámbar tierra)                              |
+| `--color-peligro`     | `#A33A2E` | Fiado, vencidos, errores (rojo ladrillo)                                         |
+| `--color-superficie`  | `#FFFFFF` | Cards, barra superior, campos                                                    |
+| `--color-linea`       | `#E8E0D4` | Bordes suaves de cards                                                           |
+| `--borde-fuerte`      | `#C9BFAF` | Bordes de campos y separadores                                                   |
+| `--color-info`        | `#1A5A8A` | Identidad del [[AI-Companion]] (azul, único color fuera de la lógica del dinero) |
 
 **Regla del color:** salvo el azul del Asistente, el color SOLO comunica dinero — verde entra, ámbar pendiente, rojo deuda/vencido. El color nunca va solo: siempre acompañado de palabra (también cubre daltonismo).
 
@@ -33,15 +33,15 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 - **Escala en `rem`** sobre una raíz de 20px (tamaño "Normal"). Toda la UI escala desde la raíz — ver selector de tamaño (sección 5).
 - **Números tabulares** (`font-variant-numeric: tabular-nums`) en todos los montos.
 
-| Elemento | Tamaño (en Normal) | Peso |
-|---|---|---|
-| Monto principal (caja) | 2.5rem (50px) | 700 |
-| Título de página | 1.8rem (36px) | 700 |
-| Título de sección | 1.45rem (29px) | 700 |
-| Nombre de cliente / monto de orden | 1.25–1.7rem | 600–700 |
-| Subtítulo de card (etiqueta) | 1.15rem (23px) | 600 |
-| Botón | 1.2rem (24px) | 600 |
-| Nota / texto suave | 1.05rem (21px) | 400–500 |
+| Elemento                           | Tamaño (en Normal) | Peso    |
+| ---------------------------------- | ------------------ | ------- |
+| Monto principal (caja)             | 2.5rem (50px)      | 700     |
+| Título de página                   | 1.8rem (36px)      | 700     |
+| Título de sección                  | 1.45rem (29px)     | 700     |
+| Nombre de cliente / monto de orden | 1.25–1.7rem        | 600–700 |
+| Subtítulo de card (etiqueta)       | 1.15rem (23px)     | 600     |
+| Botón                              | 1.2rem (24px)      | 600     |
+| Nota / texto suave                 | 1.05rem (21px)     | 400–500 |
 
 **Jerarquía que debe leerse de lejos:** monto > título > subtítulo > nota.
 
@@ -105,7 +105,7 @@ adultos mayores) y de las pautas WCAG 2.2:
 El [[AI-Companion]] tiene dos formas, con **la misma conversación**:
 
 - **Apartado** (opción "Asistente" del menú): chat a pantalla completa, con quién habla dicho con palabras ("Tú",
-  "Asistente"), preguntas sugeridas para empezar, la caja para escribir fija abajo y "Empezar una conversación nueva".
+  "Asistente"), preguntas sugeridas para empezar, la caja para escribir fija abajo y "Limpiar conversación".
 - **Ventana** (botón "Asistente" de la barra): **junto a** la pantalla de trabajo, para llenar un formulario mientras se
   conversa. En pantalla ancha (o teléfono acostado) es una columna a la derecha que no tapa nada; en teléfono y tablet de
   pie, una hoja abajo con **"Achicar"** / **"Agrandar"**, y la pantalla gana espacio al final para que todo campo quede por
@@ -138,5 +138,6 @@ El [[AI-Companion]] tiene dos formas, con **la misma conversación**:
 - Decisiones registradas en [[Decisiones-Tecnicas]] (entradas 11–17 y 19–20).
 
 ## Estado
+
 - Paleta, tipografía, escala, reglas de UX: **definidas y aprobadas**.
 - Pendiente: tokens finos de componentes específicos (modales, tablas) se definirán al construir cada módulo.

@@ -159,7 +159,7 @@ erDiagram
 | Orden de modelos de IA | `ia_modelos.json` en la carpeta de datos | Nombres de modelos, latencias, fecha. **Nunca la llave** | Se regenera con `python -m ia.verificar` |
 | Registro para fine-tuning | `ia_registro_<proyecto>.jsonl` en la carpeta de datos | Intercambios en formato chat, seudonimizados, y valoraciones (ADR-038) | Opt-in; `*.jsonl` ignorado y vigilado |
 | Cola offline | IndexedDB `mi-puestito-<proyecto>` en el navegador | `operaciones`, `ventasAbiertas`, `clientes`, `instantaneas`, `ordenesCompra`, `proveedores`, `productos`, `ubicaciones`, `avisos`, `cajas`, `gastos`, `analisis` (v6) | Por proyecto; vive en el dispositivo |
-| Conversación con el Asistente | IndexedDB `mi-puestito-<proyecto>`, tabla `conversacion` (v7, clave `actual`) | Los últimos 40 mensajes, con nombres reales (ADR-052) | Por proyecto; se borra con "Empezar una conversación nueva" y al reiniciar la práctica |
+| Conversación con el Asistente | IndexedDB `mi-puestito-<proyecto>`, tabla `conversacion` (v7, clave `actual`) | Los últimos 40 mensajes, con nombres reales (ADR-052) | Por proyecto; se borra con "Limpiar conversación" y al reiniciar la práctica |
 | Puesto del aparato | `localStorage` `puesto-del-dispositivo` | uuid y nombre del puesto donde está este celular | Solo en el dispositivo |
 | Secreto de sesión | `sesion.key` en la carpeta de datos | Firma los tokens en modo local | `*.key` en `.gitignore` y en el test de higiene |
 | Llave de IA | `ia_llave.dpapi` en la carpeta de datos | Cifrada con DPAPI, ligada a la cuenta de Windows (ADR-043) | `*.dpapi` en `.gitignore` y en el test de higiene |

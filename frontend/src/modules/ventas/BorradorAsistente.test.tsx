@@ -97,7 +97,8 @@ describe('guardar con confirmación de la persona (Orden 7)', () => {
     ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
     conOrdenLlenada()
     render(<BorradorAsistente />)
-    act(() => useBorradorAsistente.getState().pedirConfirmacion())
+    // Lo pidió hablando: escucha la respuesta sola
+    act(() => useBorradorAsistente.getState().pedirConfirmacion(true))
     expect(ReconocimientoFalso.ultimo?.start).toHaveBeenCalled()
 
     act(() => ReconocimientoFalso.ultimo?.decir('mmm medio kilo'))
@@ -107,6 +108,18 @@ describe('guardar con confirmación de la persona (Orden 7)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Responder hablando' }))
     await act(async () => ReconocimientoFalso.ultimo?.decir('sí, guárdala'))
     expect(abrirOrden).toHaveBeenCalledTimes(1)
+  })
+
+  it('si lo pidió escribiendo, el micrófono no se abre solo (un "sí" ajeno no guarda)', () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    ReconocimientoFalso.ultimo = null
+    conOrdenLlenada()
+    render(<BorradorAsistente />)
+    act(() => useBorradorAsistente.getState().pedirConfirmacion(false))
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
+    const reconocedor = ReconocimientoFalso.ultimo as ReconocimientoFalso | null
+    expect(reconocedor === null || !reconocedor.start.mock.calls.length).toBe(true)
+    expect(screen.getByRole('button', { name: 'Responder hablando' })).toBeTruthy()
   })
 
   it('si falta el precio, no ofrece guardar: pide revisar', () => {

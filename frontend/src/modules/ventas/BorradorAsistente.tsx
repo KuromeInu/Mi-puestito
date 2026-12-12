@@ -54,6 +54,8 @@ export function BorradorAsistente() {
   // Candado inmediato: dos toques (o un «sí» y un toque) seguidos guardan una sola vez
   const enCurso = useRef(false)
   const pedidoDeConfirmacion = useBorradorAsistente((estado) => estado.pedidoDeConfirmacion)
+  const confirmacionPorVoz = useBorradorAsistente((estado) => estado.confirmacionPorVoz)
+  const botonGuardar = useRef<HTMLButtonElement>(null)
   const [confirmando, setConfirmando] = useState(false)
   const yaPedido = useRef(pedidoDeConfirmacion)
 
@@ -141,8 +143,13 @@ export function BorradorAsistente() {
           resumen={resumenDeLaOrden(nombreOrden, lineas, total)}
           falta={falta()}
           guardando={guardando}
+          escucharAlAbrir={confirmacionPorVoz}
           alConfirmar={() => void guardar()}
-          alRevisar={() => setConfirmando(false)}
+          alRevisar={() => {
+            setConfirmando(false)
+            // El foco vuelve a la orden, no al inicio de la página
+            requestAnimationFrame(() => botonGuardar.current?.focus())
+          }}
         />
       )}
       <TituloSeccion>El Asistente llenó esta orden</TituloSeccion>
@@ -208,7 +215,12 @@ export function BorradorAsistente() {
       <div className={estilos.pie}>
         <span className={estilos.total}>Total {formatearCentimos(total)}</span>
         <div className={estilos.botones}>
-          <Boton aiId="ventas.borrador-guardar" deshabilitado={guardando} onClick={() => void guardar()}>
+          <Boton
+            aiId="ventas.borrador-guardar"
+            referencia={botonGuardar}
+            deshabilitado={guardando}
+            onClick={() => void guardar()}
+          >
             {guardando ? 'Guardando…' : 'Guardar orden'}
           </Boton>
           <Boton aiId="ventas.borrador-descartar" variante="discreto" onClick={descartar}>
@@ -230,19 +242,22 @@ export function resumenDeLaOrden(nombreOrden: string, lineas: Linea[], total: nu
 /**
  * La confirmación de "guárdala" (Orden 7, enmienda ADR-049). El resumen y el total salen de la
  * tarjeta (lo que la persona ve y pudo corregir), nunca del texto del modelo. «Sí, guardar» es el
- * mismo camino que «Guardar orden». Mientras está a la vista escucha la respuesta: «sí» guarda,
- * «no» cierra, y si no entiende no hace nada. Fuera de aquí, un "sí" dicho no guarda nada.
+ * mismo camino que «Guardar orden». Si la persona pidió guardar hablando, escucha la respuesta sola:
+ * «sí» guarda, «no» cierra, y si no entiende no hace nada. Si lo escribió, el micrófono se abre solo
+ * con «Responder hablando». Fuera de aquí, un "sí" dicho no guarda nada.
  */
 function ConfirmarGuardado({
   resumen,
   falta,
   guardando,
+  escucharAlAbrir,
   alConfirmar,
   alRevisar,
 }: {
   resumen: string
   falta: string | null
   guardando: boolean
+  escucharAlAbrir: boolean
   alConfirmar: () => void
   alRevisar: () => void
 }) {
@@ -263,7 +278,7 @@ function ConfirmarGuardado({
   // Foco en «Sí, guardar» (o en «Revisar» si falta algo) y, si se puede, escucha la respuesta
   useEffect(() => {
     ;(falta ? botonRevisar : botonSi).current?.focus()
-    if (soportado && !falta) empezar()
+    if (soportado && !falta && escucharAlAbrir) empezar()
     return detener
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- solo al abrirse
 
