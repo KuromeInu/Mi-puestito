@@ -6,6 +6,7 @@
       "uuid"
     ],
     "properties": [
+      "a_favor",
       "cliente_uuid",
       "metodo_pago",
       "monto",

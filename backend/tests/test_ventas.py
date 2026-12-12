@@ -4,6 +4,7 @@ Se prueba contra Anita (base vacía) para que las cifras sean exactas; demo
 trae datos de muestra.
 """
 
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -273,11 +274,54 @@ def test_no_se_puede_fiar_sin_cliente(api):
     assert api.post(f"/api/ventas/{orden}/fiar", json={}).status_code == 422
 
 
-def test_pagar_de_mas_deja_saldo_a_favor(api):
+def test_abono_mayor_que_la_deuda_se_rechaza(api):
     flora = crear_cliente(api)
     respuesta = api.post("/api/ventas/abonos", json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "3.00"})
+    assert respuesta.status_code == 422
+    assert "debe" in respuesta.json()["detail"]
+    assert Decimal(api.get(f"/api/ventas/clientes/{flora}").json()["deuda"]) == Decimal("0")
+
+
+def test_abono_mayor_que_la_deuda_con_a_favor_deja_saldo_a_favor(api):
+    flora = crear_cliente(api)
+    respuesta = api.post(
+        "/api/ventas/abonos",
+        json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "3.00", "a_favor": True},
+    )
+    assert respuesta.status_code == 201
     assert respuesta.json()["deuda_restante"] == "-3.00"
     assert "a favor" in respuesta.json()["avisos"][0]
+
+
+def test_el_saldo_a_favor_se_descuenta_del_siguiente_fiado(api):
+    flora = crear_cliente(api)
+    api.post(
+        "/api/ventas/abonos",
+        json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "10.00", "a_favor": True},
+    )
+    uuid = api.post("/api/ventas/", json={"uuid": nuevo(), "tipo": "fiado", "cliente_uuid": flora}).json()["venta"]["uuid"]
+    agregar(api, uuid, "Pan", "4.00")
+    api.post(f"/api/ventas/{uuid}/fiar", json={})
+    assert api.get(f"/api/ventas/clientes/{flora}").json()["deuda"] == "-6.00"
+
+
+def test_abono_por_toda_la_deuda_queda_en_cero(api):
+    flora = crear_cliente(api)
+    uuid = api.post("/api/ventas/", json={"uuid": nuevo(), "tipo": "fiado", "cliente_uuid": flora}).json()["venta"]["uuid"]
+    agregar(api, uuid, "Leche", "12.00")
+    api.post(f"/api/ventas/{uuid}/fiar", json={})
+    respuesta = api.post("/api/ventas/abonos", json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "12.00"})
+    assert respuesta.status_code == 201
+    assert respuesta.json()["deuda_restante"] == "0.00"
+
+
+def test_reintento_de_abono_rechazado_no_duplica(api):
+    flora = crear_cliente(api)
+    operacion = {"uuid": nuevo(), "cliente_uuid": flora, "monto": "5.00"}
+    assert api.post("/api/ventas/abonos", json=operacion).status_code == 422
+    # Reenviar la misma operación (la cola offline reintenta) sigue rechazándose, no duplica
+    assert api.post("/api/ventas/abonos", json=operacion).status_code == 422
+    assert Decimal(api.get(f"/api/ventas/clientes/{flora}").json()["deuda"]) == Decimal("0")
 
 
 def test_lista_de_fiados_del_que_mas_debe_al_que_menos(api):
