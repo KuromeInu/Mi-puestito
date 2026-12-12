@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useNavegacion } from '../../stores/navegacion'
 import { LimiteErrores } from './LimiteErrores'
 
 /** Módulo que falla mientras `fallando` sea true. */
@@ -47,6 +48,26 @@ describe('LimiteErrores', () => {
     )
     expect(avisoDeFallo().textContent).toBe('El módulo Caja de hoy tuvo un problema')
     expect(screen.getByText('Volver a intentar')).toBeDefined()
+  })
+
+  it('tranquiliza sobre las ventas y lleva a Caja de hoy desde otro módulo', () => {
+    render(
+      <LimiteErrores nombreModulo="Ventas" idModulo="ventas">
+        <ModuloDePrueba />
+      </LimiteErrores>,
+    )
+    expect(screen.getByText(/Tus ventas guardadas no se perdieron/)).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Caja de hoy' }))
+    expect(useNavegacion.getState().pantalla).toBe('caja')
+  })
+
+  it('en la propia Caja de hoy no ofrece ir a Caja de hoy', () => {
+    render(
+      <LimiteErrores nombreModulo="Caja de hoy" idModulo="dashboard">
+        <ModuloDePrueba />
+      </LimiteErrores>,
+    )
+    expect(screen.queryByRole('button', { name: 'Ir a Caja de hoy' })).toBeNull()
   })
 
   it('"Volver a intentar" vuelve a montar el módulo y lo recupera', () => {

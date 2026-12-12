@@ -1,6 +1,7 @@
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
 import { Boton, Nota } from '../../ui/componentes'
 import { Pantalla } from '../../ui/Pantalla'
+import { useNavegacion } from '../../stores/navegacion'
 import estilos from './LimiteErrores.module.css'
 
 /**
@@ -54,14 +55,27 @@ export class LimiteErrores extends Component<Props, Estado> {
       <Pantalla aiId={`error-modulo.${this.props.idModulo}.pantalla`}>
         <div className={estilos.limite} data-ai-id={`error-modulo.${this.props.idModulo}`}>
           <p className={estilos.titulo}>El módulo {this.props.nombreModulo} tuvo un problema</p>
-          <Nota>Los demás módulos siguen funcionando. Puedes intentar abrirlo de nuevo.</Nota>
-          <Boton
-            aiId={`error-modulo.${this.props.idModulo}.reintentar`}
-            variante="secundario"
-            onClick={this.reintentar}
-          >
-            Volver a intentar
-          </Boton>
+          <Nota>
+            Tus ventas guardadas no se perdieron. Los demás módulos siguen funcionando: puedes intentar
+            abrirlo de nuevo.
+          </Nota>
+          <div className={estilos.acciones}>
+            <Boton
+              aiId={`error-modulo.${this.props.idModulo}.reintentar`}
+              variante="secundario"
+              onClick={this.reintentar}
+            >
+              Volver a intentar
+            </Boton>
+            {this.props.idModulo !== 'dashboard' && (
+              <Boton
+                aiId={`error-modulo.${this.props.idModulo}.ir-caja`}
+                onClick={() => useNavegacion.getState().irA('caja')}
+              >
+                Ir a Caja de hoy
+              </Boton>
+            )}
+          </div>
         </div>
       </Pantalla>
     )

@@ -17,3 +17,9 @@
   font-weight: 700;
   color: var(--color-peligro);
 }
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
