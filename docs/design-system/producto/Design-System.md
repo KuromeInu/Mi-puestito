@@ -30,7 +30,9 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 ## 2. Tipografía
 
 - **Familia única: Lexend** — diseñada para mejorar la lectura en personas con baja fluidez lectora (nuestro [[Publico-Objetivo]]).
-- **Escala en `rem`** sobre una raíz de 20px (tamaño "Normal"). Toda la UI escala desde la raíz — ver selector de tamaño (sección 5).
+- **Todo en `rem`**, nunca en px (salvo bordes y sombras). La raíz **se adapta a la pantalla**: en Normal mide ~16px en un
+  teléfono de 375px y 20px desde una laptop (≥ 1024px), y parte de la letra que la persona eligió en su teléfono o navegador.
+  Toda la UI escala desde la raíz — ver selector de tamaño (sección 5). Las medidas de la tabla son en laptop.
 - **Números tabulares** (`font-variant-numeric: tabular-nums`) en todos los montos.
 
 | Elemento                           | Tamaño (en Normal) | Peso    |
@@ -63,7 +65,8 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 ## 5. Selector de tamaño de letra (decisión de UX)
 
 - **Presente en toda la experiencia**, en la barra superior fija — nunca enterrado en configuración.
-- Tres niveles: Normal (20px), Grande (23px), Muy grande (27px). Cada botón muestra "Aa" al tamaño real. Con letra Normal
+- Tres niveles: Normal, Grande (×1.15) y Muy grande (×1.35): 16 / 18 / 22px en teléfono y 20 / 23 / 27px en laptop.
+  Cada botón muestra "Aa" al tamaño real. Con letra Normal
   en ventana ancha los tres van a la vista; con letra grande o en ventana angosta pasan a **un botón «Letra: Grande»**
   que abre los tres debajo, para que la barra quede en una fila (ADR-072). En la pantalla de ingreso, los tres a la vista.
 - Cambia el `font-size` de la raíz → **toda la interfaz re-escala** proporcionalmente.

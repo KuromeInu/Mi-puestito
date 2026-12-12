@@ -78,11 +78,15 @@
   --velo: color-mix(in srgb, var(--color-tinta) 45%, transparent);  /* fondo detrás de lo que se abre encima: menú lateral móvil, confirmaciones */
 }
 
-/* El tamaño de letra vive en la raíz: cambiarlo re-escala TODA la UI.
-   El selector de tamaño de letra cambia este valor y lo persiste en la sesión. */
-html { font-size: 20px; }          /* Normal (por defecto) */
-html[data-letra="grande"]    { font-size: 23px; }
-html[data-letra="muygrande"] { font-size: 27px; }
+/* El tamaño de letra vive en la raíz: toda la UI está en rem y se re-escala desde aquí.
+   La raíz se adapta al ancho de la pantalla (pedido del owner, 2026-12-12): en un teléfono de
+   375 px Normal mide ~16 px y en una laptop (≥ 1024 px) llega a 20 px, como antes. Parte de
+   1rem = la letra que la persona eligió en su navegador o su teléfono, así que también respeta
+   esa preferencia. Grande y Muy grande son la misma curva x1.15 y x1.35.
+   El selector de tamaño de letra cambia data-letra (ADR-072). */
+html { font-size: clamp(1rem, 0.875rem + 0.6vw, 1.25rem); }                       /* Normal: 16 → 20 px */
+html[data-letra="grande"]    { font-size: clamp(1.15rem, 1rem + 0.7vw, 1.4375rem); }   /* 18 → 23 px */
+html[data-letra="muygrande"] { font-size: clamp(1.35rem, 1.2rem + 0.8vw, 1.6875rem); } /* 22 → 27 px */
 
 body { font-family: var(--tipo-cuerpo); background: var(--color-fondo); color: var(--color-tinta); }
 

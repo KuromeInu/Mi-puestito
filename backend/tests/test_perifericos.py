@@ -97,7 +97,7 @@ def test_ticket_de_una_venta_cobrada(http, equipos):
     assert r.status_code == 409  # sigue abierta
     assert http.post(
         f"/api/ventas/{venta}/cobrar",
-        json={"uuid": uuid4(), "metodo_pago": "yape_plin"},
+        json={"uuid": str(uuid4()), "metodo_pago": "yape_plin"},
         headers=VENDE,
     ).status_code == 200
     assert http.post(f"/api/perifericos/tickets/{venta}", headers=VENDE).status_code == 200
@@ -166,7 +166,7 @@ def test_el_dueno_ve_y_cambia_lo_que_dice_el_ticket(http, equipos):
 
     # El ticket real lleva el mensaje del pie
     venta = vender_y_cobrar(http)
-    http.post(f"/api/ventas/{venta}/cobrar", json={"metodo_pago": "efectivo"}, headers=VENDE)
+    http.post(f"/api/ventas/{venta}/cobrar", json={"uuid": str(uuid4()), "metodo_pago": "efectivo"}, headers=VENDE)
     assert http.post(f"/api/perifericos/tickets/{venta}", headers=VENDE).status_code == 200
     assert "999 111 222" in impreso(equipos / "tickets").decode("cp850")
 
@@ -236,3 +236,19 @@ def test_el_ticket_es_de_cada_negocio_y_la_practica_se_olvida_al_reiniciar(http,
     assert http.get("/api/perifericos/ticket", headers=anita).json()["nombre"] == "Puesto de prueba"
     assert http.post("/api/dashboard/demo/reiniciar", headers=DUENO).status_code == 204
     assert http.get("/api/perifericos/ticket", headers=DUENO).json()["nombre"] == "Puesto de prueba"
+
+
+def test_la_practica_no_cambia_el_rollo_del_negocio_real(http, equipos):
+    # Re-auditoría O8 #7: el rollo es de la impresora, uno para todos los negocios del equipo
+    r = http.patch("/api/perifericos/ticket", json={"nombre": "Práctica", "mensaje": "", "ancho_mm": 58}, headers=DUENO)
+    assert r.json()["ancho_mm"] == 58
+    guardado = json.loads((rutas.directorio_datos() / "perifericos.json").read_text(encoding="utf-8"))
+    assert guardado["impresora_tickets"].get("ancho_mm", 80) == 80
+    anita = {"Authorization": f"Bearer {crear_token('anita')}"}
+    assert http.get("/api/perifericos/ticket", headers=anita).json()["ancho_mm"] == 80
+    http.post("/api/dashboard/demo/reiniciar", headers=DUENO)
+    assert http.get("/api/perifericos/ticket", headers=DUENO).json()["ancho_mm"] == 80
+    # El negocio real sí cambia el rollo de la impresora
+    http.patch("/api/perifericos/ticket", json={"nombre": "Anita", "mensaje": "", "ancho_mm": 58}, headers=anita)
+    guardado = json.loads((rutas.directorio_datos() / "perifericos.json").read_text(encoding="utf-8"))
+    assert guardado["impresora_tickets"]["ancho_mm"] == 58

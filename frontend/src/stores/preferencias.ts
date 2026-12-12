@@ -67,7 +67,7 @@ function escribir(clave: string, datos: Guardadas) {
 }
 
 function aplicarTamanoLetra(tamano: TamanoLetra) {
-  // tokens-producto.css define html[data-letra="…"]; sin atributo aplica Normal (20px)
+  // tokens-producto.css define html[data-letra="…"]; sin atributo aplica Normal (16 px en teléfono, 20 px en laptop)
   if (tamano === 'normal') {
     delete document.documentElement.dataset.letra
   } else {

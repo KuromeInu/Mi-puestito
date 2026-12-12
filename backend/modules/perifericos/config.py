@@ -44,6 +44,8 @@ class ConfigImpresora(BaseModel):
 class TextoTicket(BaseModel):
     nombre: str
     mensaje: str = ""
+    # Solo la práctica guarda su ancho aquí: el rollo real es de la impresora, uno para todos
+    ancho_mm: int | None = Field(None, ge=40, le=112)
 
 
 class ConfigPerifericos(BaseModel):
@@ -61,6 +63,10 @@ class ConfigPerifericos(BaseModel):
     # quedan como valor por defecto del archivo). Así la práctica no cambia el ticket del
     # negocio real, y reiniciar la práctica borra solo lo suyo
     tickets: dict[str, TextoTicket] = {}
+
+    def ancho_ticket(self, proyecto: str) -> int:
+        texto = self.tickets.get(proyecto)
+        return (texto.ancho_mm if texto else None) or self.impresora_tickets.ancho_mm
 
     def texto_ticket(self, proyecto: str) -> TextoTicket:
         return self.tickets.get(proyecto) or TextoTicket(
@@ -94,11 +100,21 @@ def _leer_crudo() -> dict:
     return crudo if isinstance(crudo, dict) else {}
 
 
-def guardar_ticket(proyecto: str, nombre: str, mensaje: str, ancho_mm: int) -> ConfigPerifericos:
-    """Guarda lo que dice el ticket de ese negocio y el ancho del rollo; lo demás queda igual."""
+def guardar_ticket(
+    proyecto: str, nombre: str, mensaje: str, ancho_mm: int, *, es_real: bool
+) -> ConfigPerifericos:
+    """Guarda lo que dice el ticket de ese negocio y el ancho del rollo; lo demás queda igual.
+
+    El rollo es de la impresora del equipo: solo un negocio real lo cambia. La práctica guarda
+    su ancho aparte (y el reinicio lo olvida), así no cambia el rollo del negocio de verdad.
+    """
     actual = _leer_crudo()
-    actual.setdefault("tickets", {})[proyecto] = {"nombre": nombre, "mensaje": mensaje}
-    actual.setdefault("impresora_tickets", {})["ancho_mm"] = ancho_mm
+    texto: dict = {"nombre": nombre, "mensaje": mensaje}
+    if es_real:
+        actual.setdefault("impresora_tickets", {})["ancho_mm"] = ancho_mm
+    else:
+        texto["ancho_mm"] = ancho_mm
+    actual.setdefault("tickets", {})[proyecto] = texto
     return _escribir(actual)
 
 

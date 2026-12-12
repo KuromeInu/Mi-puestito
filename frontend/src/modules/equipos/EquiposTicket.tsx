@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErrorApi, SinConexion, pedir } from '../../api/cliente'
 import type { EstadoEquipoCable, ImpresionCable, TicketCable } from '../../api/contrato'
 import { usePerifericos } from '../perifericos/almacen'
+import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { Pantalla } from '../../ui/Pantalla'
 import estilos from './EquiposTicket.module.css'
@@ -37,6 +38,7 @@ function mensajeDe(error: unknown): string {
 export function EquiposTicket() {
   const estado = usePerifericos((e) => e.estado)
   const cargarEstado = usePerifericos((e) => e.cargarEstado)
+  const esReal = useSesion((e) => e.esReal)
   const [ticket, setTicket] = useState<TicketCable | null>(null)
   const [vista, setVista] = useState<TicketCable | null>(null)
   const [nombre, setNombre] = useState('')
@@ -46,6 +48,19 @@ export function EquiposTicket() {
   const [error, setError] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // En un teléfono el rollo entero no cabe legible: se desliza, y se avisa solo si hace falta
+  const papel = useRef<HTMLPreElement>(null)
+  const [noCabe, setNoCabe] = useState(false)
+  useEffect(() => {
+    const elemento = papel.current
+    if (!elemento) return
+    const medir = () => setNoCabe(elemento.scrollWidth > elemento.clientWidth + 1)
+    medir()
+    if (typeof ResizeObserver === 'undefined') return
+    const observador = new ResizeObserver(medir)
+    observador.observe(elemento)
+    return () => observador.disconnect()
+  }, [vista])
 
   const mostrar = (datos: TicketCable) => {
     setTicket(datos)
@@ -71,7 +86,10 @@ export function EquiposTicket() {
           setVista(vista)
           setError(null)
         })
-        .catch((fallo: unknown) => setError(mensajeDe(fallo)))
+        .catch((fallo: unknown) => {
+          setHecho(null)
+          setError(mensajeDe(fallo))
+        })
     }, 350)
     return () => clearTimeout(espera)
   }, [nombre, linea1, linea2, ancho]) // eslint-disable-line react-hooks/exhaustive-deps -- ticket solo marca que ya cargó
@@ -200,6 +218,11 @@ export function EquiposTicket() {
                 </Boton>
               ))}
             </fieldset>
+            <Nota>
+              {esReal
+                ? 'El ancho es de la impresora del puesto: vale para los tickets de todos los negocios de este equipo.'
+                : 'En la práctica el ancho solo cambia tu ticket de práctica: la impresora del negocio real no se toca.'}
+            </Nota>
             <div className={estilos.acciones}>
               <Boton tipo="submit" aiId="equipos.ticket-guardar" deshabilitado={ocupado || !nombre.trim()}>
                 Guardar
@@ -225,7 +248,13 @@ export function EquiposTicket() {
               data-ai-id="equipos.ticket-vista"
             >
               <Nota>Así sale el ticket (con una venta de ejemplo; cambia mientras escribes):</Nota>
-              <pre className={`${estilos.papel} ${vista.columnas >= 48 ? estilos.papel80 : estilos.papel58}`}>
+              {noCabe && <p className={estilos.desliza}>Desliza el ticket de lado para verlo completo.</p>}
+              <pre
+                className={`${estilos.papel} ${vista.columnas >= 48 ? estilos.papel80 : estilos.papel58}`}
+                ref={papel}
+                tabIndex={0}
+                aria-label="Ticket de ejemplo"
+              >
                 {vista.vista_previa.map((renglon, indice) => (
                   <span key={indice} className={estilos[renglon.estilo]}>
                     {renglon.texto || ' '}

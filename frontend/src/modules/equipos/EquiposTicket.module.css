@@ -71,15 +71,23 @@
   max-inline-size: 100%;
   inline-size: fit-content;
   white-space: pre;
-  overflow: hidden;
+  /* En un teléfono el rollo entero no cabe legible: la letra no baja de ~10 px y se desliza */
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .papel80 {
-  font-size: min(var(--tam-nota), 100cqi / 31);
+  font-size: max(0.65rem, min(var(--tam-nota), 100cqi / 31));
 }
 
 .papel58 {
-  font-size: min(var(--tam-nota), 100cqi / 21.5);
+  font-size: max(0.65rem, min(var(--tam-nota), 100cqi / 21.5));
+}
+
+.desliza {
+  font-size: var(--tam-nota);
+  color: var(--color-texto-suave);
+  margin: 0 0 var(--esp-1);
 }
 
 .titulo {

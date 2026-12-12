@@ -10,8 +10,8 @@ tamaño de letra.
 ## Qué datos maneja
 
 - **Tamaño de letra** del operador, leído/escrito en el store Zustand
-  `src/stores/preferencias.ts`. Tres niveles: Normal (20px), Grande (23px),
-  Muy grande (27px). Se guarda en el dispositivo por negocio y persona (ADR-072).
+  `src/stores/preferencias.ts`. Tres niveles: Normal, Grande y Muy grande
+  (16/18/22px en teléfono, 20/23/27px desde 1024px: la raíz se adapta a la pantalla). Se guarda en el dispositivo por negocio y persona (ADR-072).
   El cambio escribe `data-letra` en `<html>` y toda la UI re-escala vía la escala
   rem. El control es `componentes/selector-letra/SelectorLetra.tsx`: con letra
   grande o ventana angosta es un solo botón «Aa Letra» (se anuncia «Letra: Grande») que abre los tres «Aa»

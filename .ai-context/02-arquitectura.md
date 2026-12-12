@@ -88,6 +88,9 @@ flowchart TB
 - **Páginas y cortes (ADR-069):** cada pantalla es `<Pantalla>` (`frontend/src/ui/Pantalla.tsx`), contenedor `pantalla`
   de las container queries con los cortes de `frontend/src/ui/cortes.ts`; `@media` solo en el armazón
   (`App`, `MenuLateral`, `BarraSuperior`, Asistente). `frontend/src/pruebas/medidas.test.ts` y ESLint lo vigilan.
+- **Letra:** todo en `rem`; la raíz (`docs/design-system/producto/tokens-producto.css`) se adapta al ancho con `clamp`
+  (Normal ~16px en un teléfono de 375px, 20px desde 1024px; Grande ×1.15, Muy grande ×1.35) y parte de la letra que la
+  persona eligió en su teléfono. `frontend/src/pruebas/letra-raiz.test.ts` impide volver a una raíz fija en px.
 - **Componentes comunes:** `frontend/src/ui/componentes.tsx` + `ui.module.css` (Boton, Campo, Monto, Aviso…). Un `Boton`
   con `presionado` (`aria-pressed`) se rellena y lleva ✓ cuando está elegido; la pantalla «Equipos y ticket» vive en
   `frontend/src/modules/equipos`.

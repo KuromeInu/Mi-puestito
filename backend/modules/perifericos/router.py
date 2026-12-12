@@ -144,7 +144,7 @@ def imprimir_ticket(
     texto = datos.texto_ticket(cuenta.proyecto)
     venta = _datos_del_ticket(sesion, venta_uuid, texto.nombre)
     venta.mensaje = texto.mensaje or None
-    ticket = escpos.armar_ticket(venta, datos.impresora_tickets.ancho_mm)
+    ticket = escpos.armar_ticket(venta, datos.ancho_ticket(cuenta.proyecto))
     try:
         transporte.enviar(datos.impresora_tickets, ticket, f"ticket-{venta_uuid[:8]}")
     except transporte.SinImpresora as error:
@@ -224,8 +224,7 @@ def _ticket(nombre: str, mensaje: str, ancho: int, impresora: str) -> TicketSali
 
 def _ticket_guardado(datos: config.ConfigPerifericos, proyecto: str) -> TicketSalida:
     texto = datos.texto_ticket(proyecto)
-    impresora = datos.impresora_tickets
-    return _ticket(texto.nombre, texto.mensaje, impresora.ancho_mm, impresora.tipo)
+    return _ticket(texto.nombre, texto.mensaje, datos.ancho_ticket(proyecto), datos.impresora_tickets.tipo)
 
 
 @router.get("/ticket", response_model=TicketSalida)
@@ -244,7 +243,14 @@ def ver_sin_guardar(entrada: TicketEntrada) -> TicketSalida:
 @router.patch("/ticket", response_model=TicketSalida, dependencies=[Depends(impresion_permitida)])
 def guardar_ticket(entrada: TicketEntrada, cuenta: Cuenta = Depends(solo_dueno)) -> TicketSalida:
     """El texto es de cada negocio; el ancho es de la impresora. En el puesto, la práctica no lo cambia."""
-    datos = config.guardar_ticket(cuenta.proyecto, entrada.nombre, entrada.mensaje, entrada.ancho_mm)
+    negocio = PROYECTOS.get(cuenta.proyecto)
+    datos = config.guardar_ticket(
+        cuenta.proyecto,
+        entrada.nombre,
+        entrada.mensaje,
+        entrada.ancho_mm,
+        es_real=negocio is not None and negocio.es_real,
+    )
     return _ticket_guardado(datos, cuenta.proyecto)
 
 
@@ -258,7 +264,7 @@ def imprimir_prueba(cuenta: Cuenta = Depends(solo_dueno)) -> ImpresionSalida:
     datos, _ = config.cargar()
     texto = datos.texto_ticket(cuenta.proyecto)
     ejemplo = _venta_de_ejemplo(texto.nombre, texto.mensaje)
-    ticket = escpos.armar_ticket(ejemplo, datos.impresora_tickets.ancho_mm)
+    ticket = escpos.armar_ticket(ejemplo, datos.ancho_ticket(cuenta.proyecto))
     try:
         transporte.enviar(datos.impresora_tickets, ticket, "ticket-prueba")
     except transporte.SinImpresora as error:
