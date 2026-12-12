@@ -23,6 +23,7 @@ import { pedir } from './api/cliente'
 import type { CuentaActualCable } from './api/contrato'
 import { iniciarSincronizacion } from './sincronizacion/cola'
 import { rolDePantalla, useNavegacion } from './stores/navegacion'
+import { usePreferencias } from './stores/preferencias'
 import { rolAlcanza, useSesion } from './stores/sesion'
 
 /** Cada cuánto se preguntan los avisos nuevos (en la red local es barato) */
@@ -43,6 +44,11 @@ export function App() {
   const pantalla = rolAlcanza(rol ?? 'vendedor', rolDePantalla(pedida)) ? pedida : 'caja'
   const asistenteFlotante = useNavegacion((estado) => estado.asistenteFlotante)
   const asistenteAchicado = useNavegacion((estado) => estado.asistenteAchicado)
+
+  // Letra y menú de quien entró, guardados en este dispositivo; al salir, los del dispositivo (ADR-072)
+  useEffect(() => {
+    usePreferencias.getState().usarPerfil(autenticado ? proyecto : null, autenticado ? usuario : null)
+  }, [autenticado, proyecto, usuario])
 
   // La cola de cambios offline de ESTE proyecto se envía en segundo plano
   useEffect(() => {

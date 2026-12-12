@@ -3,6 +3,7 @@ import { NOMBRE_ROL, type CuentaVisibleCable } from '../../api/contrato'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina } from '../../ui/componentes'
 import { Pantalla } from '../../ui/Pantalla'
+import { SelectorLetra } from '../selector-letra/SelectorLetra'
 import estilos from './Login.module.css'
 
 /**
@@ -32,6 +33,10 @@ export function Login() {
   return (
     <Pantalla aiId="login">
       <div className={estilos.login}>
+        {/* Antes de entrar ya se puede agrandar la letra: los tres «Aa» a la vista (ADR-072) */}
+        <div className={estilos.letra}>
+          <SelectorLetra aiId="login" compacto={false} />
+        </div>
         <TituloPagina>Mi Puestito</TituloPagina>
         <p className={estilos.subtitulo}>¿Con qué negocio quieres entrar?</p>
 

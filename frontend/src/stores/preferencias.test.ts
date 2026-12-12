@@ -1,32 +1,74 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { usePreferencias } from './preferencias'
+import { CLAVE_DISPOSITIVO, clavePerfil, usePreferencias } from './preferencias'
 
-describe('store de preferencias — tamaño de letra', () => {
-  beforeEach(() => {
-    usePreferencias.getState().cambiarTamanoLetra('normal')
-    sessionStorage.clear()
-  })
+/** Vuelve al estado de una tablet recién encendida, sin nadie adentro. */
+function reiniciar() {
+  localStorage.clear()
+  usePreferencias.getState().usarPerfil(null, null)
+  usePreferencias.setState({ tamanoLetra: 'normal', menuCompleto: null })
+  delete document.documentElement.dataset.letra
+  localStorage.clear()
+}
 
-  it('arranca en Normal (sin atributo data-letra)', () => {
+describe('preferencias guardadas en el dispositivo por proyecto y usuario (Orden 13)', () => {
+  beforeEach(reiniciar)
+
+  it('arranca en Normal (sin atributo data-letra) y con el menú automático', () => {
     expect(usePreferencias.getState().tamanoLetra).toBe('normal')
+    expect(usePreferencias.getState().menuCompleto).toBeNull()
     expect(document.documentElement.dataset.letra).toBeUndefined()
   })
 
-  it('al elegir "Muy grande" escribe data-letra en <html> y re-escala la UI', () => {
+  it('al elegir "Muy grande" escribe data-letra en <html>; volver a Normal lo quita', () => {
     usePreferencias.getState().cambiarTamanoLetra('muygrande')
+    expect(document.documentElement.dataset.letra).toBe('muygrande')
+    usePreferencias.getState().cambiarTamanoLetra('normal')
+    expect(document.documentElement.dataset.letra).toBeUndefined()
+  })
+
+  it('la letra y el menú de cada persona se guardan en localStorage (sobreviven a cerrar la app)', () => {
+    usePreferencias.getState().usarPerfil('demo', 'rosa')
+    usePreferencias.getState().cambiarTamanoLetra('grande')
+    usePreferencias.getState().cambiarMenuCompleto(true)
+    const guardado = JSON.parse(localStorage.getItem(clavePerfil('demo', 'rosa')) ?? '{}')
+    expect(guardado).toEqual({ tamanoLetra: 'grande', menuCompleto: true })
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('al volver a entrar, cada persona encuentra lo suyo; otra persona en la misma tablet, lo de ella', () => {
+    const { usarPerfil, cambiarTamanoLetra, cambiarMenuCompleto } = usePreferencias.getState()
+    usarPerfil('demo', 'rosa')
+    cambiarTamanoLetra('muygrande')
+    cambiarMenuCompleto(false)
+    usarPerfil(null, null) // sale
+    usarPerfil('demo', 'luis')
+    cambiarTamanoLetra('normal')
+    usarPerfil(null, null)
+
+    usarPerfil('demo', 'rosa')
+    expect(usePreferencias.getState().tamanoLetra).toBe('muygrande')
+    expect(usePreferencias.getState().menuCompleto).toBe(false)
     expect(document.documentElement.dataset.letra).toBe('muygrande')
   })
 
-  it('persiste la elección en sessionStorage (dura la sesión del operador)', () => {
+  it('la pantalla de ingreso usa la última letra elegida en el dispositivo', () => {
+    usePreferencias.getState().usarPerfil('demo', 'rosa')
     usePreferencias.getState().cambiarTamanoLetra('grande')
-    const guardado = sessionStorage.getItem('preferencias-operador')
-    expect(guardado).not.toBeNull()
-    expect(JSON.parse(guardado ?? '{}').state.tamanoLetra).toBe('grande')
+    usePreferencias.getState().usarPerfil(null, null)
+    expect(JSON.parse(localStorage.getItem(CLAVE_DISPOSITIVO) ?? '{}').tamanoLetra).toBe('grande')
+    expect(usePreferencias.getState().tamanoLetra).toBe('grande')
   })
 
-  it('volver a Normal quita el atributo data-letra', () => {
-    usePreferencias.getState().cambiarTamanoLetra('muygrande')
-    usePreferencias.getState().cambiarTamanoLetra('normal')
-    expect(document.documentElement.dataset.letra).toBeUndefined()
+  it('la primera vez que alguien entra, conserva la letra que eligió en el ingreso', () => {
+    usePreferencias.getState().cambiarTamanoLetra('muygrande') // en la pantalla de ingreso
+    usePreferencias.getState().usarPerfil('demo', 'nueva')
+    expect(usePreferencias.getState().tamanoLetra).toBe('muygrande')
+  })
+
+  it('un valor dañado en el almacenamiento vuelve a lo de siempre en vez de romper', () => {
+    localStorage.setItem(clavePerfil('demo', 'rosa'), '{"tamanoLetra":"enorme","menuCompleto":"si"}')
+    usePreferencias.getState().usarPerfil('demo', 'rosa')
+    expect(usePreferencias.getState().tamanoLetra).toBe('normal')
+    expect(usePreferencias.getState().menuCompleto).toBeNull()
   })
 })

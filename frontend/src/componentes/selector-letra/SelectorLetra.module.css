@@ -1,0 +1,101 @@
+/* Tamaño de letra (ADR-072). CSS Module. Solo tokens. */
+
+.grupo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+}
+
+.rotulo {
+  font-size: var(--tam-rotulo);
+  font-weight: 600;
+  color: var(--color-texto-suave);
+}
+
+.opciones {
+  display: flex;
+  gap: var(--esp-1);
+}
+
+/* En un botón: las tres opciones se abren debajo, encima de la pantalla, sin agrandar la barra */
+.desplegadas {
+  position: absolute;
+  top: calc(100% + var(--esp-1));
+  right: 0;
+  z-index: 210;
+  padding: var(--esp-1);
+  background: var(--color-superficie);
+  border: 1.5px solid var(--borde-fuerte);
+  border-radius: var(--radio-m);
+  box-shadow: var(--sombra-barra);
+}
+
+.boton,
+.opcion {
+  font-family: var(--tipo-cuerpo);
+  border: 1.5px solid var(--color-linea);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  border-radius: var(--radio-s);
+  min-height: var(--tactil-barra);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.boton {
+  font-size: var(--tam-nota);
+  padding-inline: var(--esp-2);
+  white-space: nowrap;
+}
+
+.opcion {
+  min-width: 3.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0.2rem;
+}
+
+.desplegadas .opcion {
+  min-width: calc(var(--tactil-barra) * 1.6);
+}
+
+.boton:focus-visible,
+.opcion:focus-visible {
+  outline: 3px solid var(--color-info);
+  outline-offset: 2px;
+}
+
+.nombre {
+  font-size: 0.55rem;
+  font-weight: 500;
+  color: var(--color-texto-suave);
+  margin-top: 0.15rem;
+}
+
+.desplegadas .nombre {
+  font-size: var(--tam-rotulo);
+}
+
+/* Cada botón muestra "Aa" a su tamaño real */
+.opcion[data-tam='normal'] {
+  font-size: 0.85rem;
+}
+.opcion[data-tam='grande'] {
+  font-size: 1.05rem;
+}
+.opcion[data-tam='muygrande'] {
+  font-size: 1.3rem;
+}
+
+.activo {
+  background: var(--color-accion);
+  border-color: var(--color-accion);
+  color: var(--color-superficie);
+}
+.activo .nombre {
+  color: var(--color-superficie);
+}
