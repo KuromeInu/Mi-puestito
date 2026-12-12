@@ -228,7 +228,12 @@ def quitar_item(uuid: str, item_uuid: str, sesion: Session = Depends(obtener_ses
 
 
 @router.post("/{uuid}/cobrar", response_model=ResultadoVenta)
-def cobrar(uuid: str, datos: CobroEntrada, respuesta: Response, sesion: Session = Depends(obtener_sesion_escritura)):
+def cobrar(
+    uuid: str,
+    datos: CobroEntrada,
+    respuesta: Response,
+    sesion: Session = Depends(obtener_sesion_escritura),
+):
     """Cierra una orden cobrándola: queda "Pagada y Cerrada".
 
     Idempotente por el uuid del cobro (ADR-032, R1): reenviar la misma
