@@ -415,6 +415,16 @@ def registrar_abono(sesion: Session, datos: AbonoEntrada) -> tuple[Pago, Decimal
     if existente is not None:
         return existente, deuda_de(sesion, cliente.id), []
 
+    deuda_actual = deuda_de(sesion, cliente.id)
+    # Si no trae a_favor=true, el abono no puede ser mayor que la deuda actual
+    if not datos.a_favor and datos.monto > max(deuda_actual, CERO):
+        raise ErrorDeVenta(
+            f"{cliente.nombre} debe {soles(deuda_actual)}. "
+            "El abono no puede ser mayor que la deuda. "
+            "Si pagó de más, usa la opción «Dejar a favor».",
+            422,
+        )
+
     abono = Pago(
         uuid=datos.uuid,
         cliente=cliente,

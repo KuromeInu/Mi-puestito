@@ -104,6 +104,9 @@ class AbonoEntrada(_Operacion):
     cliente_uuid: Uuid
     monto: MontoPositivo
     metodo_pago: MetodoPago = MetodoPago.EFECTIVO
+    # Si true, el abono puede ser mayor que la deuda actual y el exceso
+    # queda como saldo a favor del cliente (se descuenta del siguiente fiado)
+    a_favor: bool = False
 
 
 class ItemVentaSalida(BaseModel):
