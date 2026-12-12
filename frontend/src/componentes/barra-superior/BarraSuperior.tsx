@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useNavegacion } from '../../stores/navegacion'
 import { Boton } from '../../ui/componentes'
 import { SelectorLetra } from '../selector-letra/SelectorLetra'
-import { IndicadorConexion } from '../sincronizacion/EstadoSincronizacion'
+import { IndicadorConexion, OperacionesRechazadas } from '../sincronizacion/EstadoSincronizacion'
 import { AvisoVersionNueva } from './AccionesBarra'
 import { AvisoCertificado } from './AvisoCertificado'
+import { useSincronizacion } from '../../sincronizacion/cola'
 import estilos from './BarraSuperior.module.css'
 
 /**
@@ -13,11 +15,13 @@ import estilos from './BarraSuperior.module.css'
  * actual (su apartado completo está en el menú). Derecha: tamaño de letra (`SelectorLetra`,
  * un solo botón con letra grande o ventana angosta: la barra queda en una fila).
  * Debajo, cuando aplica: el aviso de versión nueva, el del certificado del puesto (solo al
- * dueño) y el estado de conexión.
+ * dueño), el estado de conexión y el contador global de operaciones rechazadas.
  */
 export function BarraSuperior() {
   const { pantalla, menuAbierto, menuPlegado, asistenteFlotante, alternarMenu, alternarAsistenteFlotante } =
     useNavegacion()
+  const rechazadas = useSincronizacion((estado) => estado.rechazadas.length)
+  const [mostrarRechazadas, setMostrarRechazadas] = useState(false)
 
   return (
     <header className={estilos.barra} data-ai-id="barra">
@@ -42,11 +46,22 @@ export function BarraSuperior() {
 
         <div className={estilos.derecha}>
           <SelectorLetra aiId="barra" />
+          {rechazadas > 0 && (
+            <Boton
+              aiId="barra.rechazadas"
+              variante="peligro"
+              onClick={() => setMostrarRechazadas((v) => !v)}
+              className={estilos.rechazadasBoton}
+            >
+              {rechazadas === 1 ? '1 cosa no se guardó' : `${rechazadas} cosas no se guardaron`} · Ver
+            </Boton>
+          )}
         </div>
       </div>
       <AvisoVersionNueva />
       <AvisoCertificado />
       <IndicadorConexion />
+      {mostrarRechazadas && <OperacionesRechazadas alDescartar={() => setMostrarRechazadas(false)} />}
     </header>
   )
 }

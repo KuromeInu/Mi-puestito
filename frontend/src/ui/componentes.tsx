@@ -29,6 +29,8 @@ interface PropsBoton {
   presionado?: boolean
   /** Para llevar el foco al botón (p. ej. «Sí, guardar» al abrir una confirmación) */
   referencia?: Ref<HTMLButtonElement>
+  /** Clase extra del módulo: solo para ajustes de lugar, nunca de color */
+  className?: string
 }
 
 export function Boton({
@@ -41,12 +43,13 @@ export function Boton({
   anchoCompleto = false,
   presionado,
   referencia,
+  className,
 }: PropsBoton) {
   return (
     <button
       ref={referencia}
       type={tipo}
-      className={unir(estilos.boton, estilos[variante], anchoCompleto && estilos.anchoCompleto)}
+      className={unir(estilos.boton, estilos[variante], anchoCompleto && estilos.anchoCompleto, className)}
       data-ai-id={aiId}
       onClick={onClick}
       disabled={deshabilitado}
