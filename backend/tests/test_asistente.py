@@ -1274,3 +1274,10 @@ def test_va_a_llevar_describe_una_venta(cliente, cabeceras_demo, modelo):
     datos = preguntar(cliente, cabeceras_demo, "básicamente va a llevar medio kilo de arroz").json()
     items = datos["borrador"]["items"]
     assert items[0]["cantidad"] == "0.5" and "arroz" in items[0]["nombre"].lower()
+
+
+def test_por_medio_kilo_en_una_sola_frase(cliente, cabeceras_demo, modelo):
+    # Re-auditoría O6 (B7): "por medio kilo" salía como 1 kg porque se excluía todo "por medio"
+    modelo["respuesta"] = "Listo.\nPARA: señora Martha\nVENTA: Arroz Costeño | 1"
+    datos = preguntar(cliente, cabeceras_demo, "una nueva venta a la señora Martha por medio kilo de arroz").json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"

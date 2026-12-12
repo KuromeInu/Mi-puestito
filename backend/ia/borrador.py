@@ -111,7 +111,9 @@ _ENTEROS = {"un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinc
 # "un cuarto (de kilo)", "tres cuartos", "1/2 kilo". Los enteros con cifras los escribe bien el modelo.
 _FRACCION = re.compile(
     rf"\b(?P<entero>\d+|un|una|uno|dos|tres|cuatro|cinco)?\s*{_UNIDAD}\s+y\s+medio\b"
-    rf"|(?<!por )(?<!en )\bmedio\s+(?:{_UNIDAD}\b|de\b)"
+    rf"|\bmedio\s+{_UNIDAD}\b"
+    # "medio de arroz" sí; "por medio de Yape" o "en medio de" no ("por medio kilo" sí: va arriba)
+    r"|(?<!por )(?<!en )\bmedio\s+de\b"
     r"|\btres\s+cuartos\b"
     rf"|\b(?:un\s+)?cuarto\s+(?:de\s+)?(?:{_UNIDAD}\b|de\b)"
     r"|(?<![\d/])(?P<num>1|3)\s*/\s*(?P<den>2|4)(?![\d/])",

@@ -248,8 +248,10 @@ async def preguntar_endpoint(
             {**item, "nombre": alias.reidentificar(item["nombre"])}
             for item in borrador.validar(respuesta.borrador, dicho)
         ]
-        # "Medio kilo" que el modelo escribió como 1: manda lo que dijo el operador
-        items = borrador.corregir_cantidad(items, [datos.mensaje, *reversed(del_operador)])
+        # "Medio kilo" que el modelo escribió como 1: manda lo que dijo el operador. Con una orden
+        # ya llenada esperando, solo lo de ahora: el "medio kilo" de esa orden no pasa a la nueva
+        antes = [] if datos.orden_llenada_pendiente else list(reversed(del_operador))
+        items = borrador.corregir_cantidad(items, [datos.mensaje, *antes])
     # Pago de fiado, gasto o merma llenados (D-28): mismas reglas que la orden de venta
     formulario = None
     if respuesta.formulario and lo_pidio:

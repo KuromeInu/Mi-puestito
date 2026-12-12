@@ -21,21 +21,21 @@ Si el operador pide ir o hacer algo, abre la pantalla solo; si pregunta dónde e
 
 ## Qué acciones permite
 
-| Acción                                     | Botón                                                                            |
-| ------------------------------------------ | -------------------------------------------------------------------------------- |
-| Preguntar                                  | Campo "Escribe tu pregunta" + **Enviar pregunta**, o tocar una pregunta sugerida |
-| Empezar de cero                            | **Empezar una conversación nueva**                                               |
-| Pasar a ventana o a pantalla completa      | **Usar en ventana mientras trabajo** / **Pantalla completa**; **Cerrar**         |
-| Ver la pantalla de atrás (teléfono/tablet) | **Achicar** / **Agrandar**                                                       |
-| Ir a la pantalla que el Asistente sugiere  | Botón con texto completo ("Ir a Ventas"), solo de la lista blanca                |
-| Ver la parte que el Asistente señala       | Botón "Muéstrame el botón Nuevo pedido": lleva y marca esa parte 4 s             |
+| Acción                                     | Botón                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Preguntar                                  | Campo "Escribe tu pregunta" + **Enviar pregunta**, o tocar una pregunta sugerida    |
+| Empezar de cero                            | **Empezar una conversación nueva**                                                  |
+| Pasar a ventana o a pantalla completa      | **Usar en ventana mientras trabajo** / **Pantalla completa**; **Cerrar**            |
+| Ver la pantalla de atrás (teléfono/tablet) | **Achicar** / **Agrandar**                                                          |
+| Ir a la pantalla que el Asistente sugiere  | Botón con texto completo ("Ir a Ventas"), solo de la lista blanca                   |
+| Ver la parte que el Asistente señala       | Botón "Muéstrame el botón Nuevo pedido": lleva y marca esa parte 4 s                |
 | Hablar en vez de escribir                  | **Hablar** / **Listo** (deja lo dictado en la caja; se envía con «Enviar pregunta») |
-| Ver un producto que se nombra              | Tocar su nombre subrayado: lleva a su tarjeta en Inventario                      |
-| Ir a la orden que llenó                    | **Revisar la orden por guardar**                                                 |
-| Valorar una respuesta                      | **Me sirvió** / **No me sirvió** (ayuda a entrenar un modelo local, ADR-038)     |
-| Olvidar lo que acaba de anotar             | **Olvidar esto**, junto a "Lo anoté para recordarlo: …"                          |
-| Ver lo que recuerda (solo en el apartado)  | **Ver lo que el Asistente recuerda** / **Cerrar lo que recuerda**                |
-| Olvidar un recuerdo o todos                | **Olvidar** por recuerdo; **Olvidar todo** → **Sí, olvidar todo** / **No…**      |
+| Ver un producto que se nombra              | Tocar su nombre subrayado: lleva a su tarjeta en Inventario                         |
+| Ir a la orden que llenó                    | **Revisar la orden por guardar**                                                    |
+| Valorar una respuesta                      | **Me sirvió** / **No me sirvió** (ayuda a entrenar un modelo local, ADR-038)        |
+| Olvidar lo que acaba de anotar             | **Olvidar esto**, junto a "Lo anoté para recordarlo: …"                             |
+| Ver lo que recuerda (solo en el apartado)  | **Ver lo que el Asistente recuerda** / **Cerrar lo que recuerda**                   |
+| Olvidar un recuerdo o todos                | **Olvidar** por recuerdo; **Olvidar todo** → **Sí, olvidar todo** / **No…**         |
 
 Sin internet dice que necesita conexión y que lo demás de la app sigue funcionando.
 
