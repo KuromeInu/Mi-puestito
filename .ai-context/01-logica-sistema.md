@@ -230,8 +230,10 @@ guardado hasta tocar **«Guardar orden»**. Invariantes, ninguna depende del mod
   - con un solo producto, una fracción dicha ("medio kilo", "kilo y medio", "un cuarto", "1/2") reemplaza la
     cantidad del modelo (`corregir_cantidad`); con dos fracciones no se adivina;
   - un tratamiento solo ("señor", "la clienta", "doña") no es nombre de orden: queda sin nombre (`nombre_de_orden`);
-  - red de seguridad: si pidió una venta, nombró UN producto del inventario sin dudas y ningún modelo escribió
-    `VENTA`, la app arma la orden con lo dicho, sin precio (lo pone el inventario) (`desde_lo_dicho`). Con dos
+  - red de seguridad: si pidió o describió una venta ("va a llevar…", `LLEVA`), nombró UN producto del inventario
+    sin dudas EN EL MENSAJE ACTUAL y ningún modelo escribió `VENTA`, la app arma la orden con lo dicho, sin precio
+    (lo pone el inventario) (`desde_lo_dicho`). De los mensajes anteriores solo toma para quién es: así nunca
+    rehace la orden anterior ante un "hola, ¿me escuchas?". Con dos
     candidatos, una pregunta o nada reconocible no se llena nada.
 - "Genera", "véndele", "haz", "nueva venta/orden" cuentan como pedido de hacer (`acciones.pide_ir_o_hacer`); el
   pasado ("vendí", "generaste") no.

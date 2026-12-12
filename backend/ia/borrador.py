@@ -207,9 +207,12 @@ def _cantidad_antes(texto_plano: str, palabra: str) -> Decimal | None:
 def desde_lo_dicho(dicho: list[str], productos: list[str]) -> tuple[list[dict[str, str | None]], str | None]:
     """La orden a partir de lo que dijo el operador, si nombró UN producto del inventario sin dudas.
 
-    `dicho`: mensajes del operador, el más reciente primero. Un producto se reconoce por su nombre
-    completo o por su primera palabra si ningún otro producto la comparte ("arroz" con un solo arroz).
-    Con dos candidatos, una pregunta o nada reconocible, no se llena nada: se le piden los productos.
+    `dicho`: mensajes del operador, el más reciente primero. El producto tiene que estar en el
+    mensaje de AHORA: de los anteriores solo se toma para quién es. Si no, "hola, ¿me escuchas?"
+    volvía a llenar la orden del mensaje anterior y el Asistente parecía responder con retraso.
+    Un producto se reconoce por su nombre completo o por su primera palabra si ningún otro producto
+    la comparte ("arroz" con un solo arroz). Con dos candidatos, una pregunta o nada reconocible, no
+    se llena nada: se le piden los productos.
     """
     if not dicho or _PREGUNTA.search(dicho[0]):
         return [], None
@@ -218,7 +221,7 @@ def desde_lo_dicho(dicho: list[str], productos: list[str]) -> tuple[list[dict[st
         palabras = [w for w in _plano(producto).split() if len(w) >= 3]
         if palabras:
             claves.append((producto, palabras))
-    for texto in dicho:
+    for texto in dicho[:1]:
         plano = _plano(texto)
         completos = [p for p, palabras in claves if all(_menciona(plano, w) for w in palabras)]
         candidatos = completos or [p for p, palabras in claves if _menciona(plano, palabras[0])]
@@ -256,3 +259,7 @@ def pide_guardar(mensaje: str) -> bool:
 
 
 CONFIRMA_TU = "Te muestro la orden: si está bien, dime «sí» o toca «Sí, guardar». Yo solo no la guardo."
+
+
+# "Va a llevar medio kilo de arroz", "se lleva 2 leches", "lleva un aceite": describe una venta
+LLEVA = re.compile(r"\b(?:va\s+a\s+llevar|se\s+lleva|lleva|llevar[aá]|me\s+compra|quiere)\b", re.IGNORECASE)

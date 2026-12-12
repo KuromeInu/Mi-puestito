@@ -277,7 +277,8 @@ async def preguntar_endpoint(
     para = borrador.nombre_de_orden(alias.reidentificar(respuesta.para or ""))
     acciones = respuesta.acciones
     # Red de seguridad: pidió una venta, dijo el producto y ningún modelo lo escribió en VENTA
-    if lo_pidio and not items and not formulario:
+    describe_venta = lo_pidio or bool(borrador.LLEVA.search(datos.mensaje))
+    if describe_venta and not items and not formulario:
         # Con una orden ya llenada esperando, solo cuenta lo de ahora: no se rehace la anterior
         anteriores = [] if datos.orden_llenada_pendiente else list(reversed(del_operador))
         dicho_reciente_primero = [datos.mensaje, *anteriores]

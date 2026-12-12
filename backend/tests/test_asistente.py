@@ -1252,3 +1252,25 @@ def test_negar_el_guardado_no_abre_la_confirmacion(cliente, cabeceras_demo, mode
         cliente, cabeceras_demo, dicho, historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
     ).json()
     assert datos["pedir_confirmacion"] is False
+
+
+
+def test_sin_producto_ahora_no_se_rehace_la_orden_anterior(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): "hola creo que no me escuchas" volvía a llenar el arroz del mensaje anterior
+    modelo["respuesta"] = "Aquí estoy, te escucho."
+    historial = [
+        {"rol": "operador", "texto": "genera una venta para el señor Eduardo"},
+        {"rol": "asistente", "texto": "Dime qué productos lleva."},
+        {"rol": "operador", "texto": "medio kilo de arroz"},
+        {"rol": "asistente", "texto": "Te dejé la orden llenada en Ventas."},
+    ]
+    datos = preguntar(cliente, cabeceras_demo, "hola creo que no me escuchas", historial=historial).json()
+    assert datos["borrador"] is None
+    assert datos["respuesta"] == "Aquí estoy, te escucho."
+
+
+def test_va_a_llevar_describe_una_venta(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = "Revísalo y toca «Guardar orden»."
+    datos = preguntar(cliente, cabeceras_demo, "básicamente va a llevar medio kilo de arroz").json()
+    items = datos["borrador"]["items"]
+    assert items[0]["cantidad"] == "0.5" and "arroz" in items[0]["nombre"].lower()
