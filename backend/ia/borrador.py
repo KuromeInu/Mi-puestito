@@ -246,4 +246,13 @@ PIDE_GUARDAR = re.compile(
     r"|^\s*(?:s[ií],?\s+)?(?:dale|listo|ya\s+est[aá])\b",
     re.IGNORECASE,
 )
+# "No la guardes", "todavía no", "aún no", "espera": no es un pedido de guardar
+_NEGACION = re.compile(r"\b(?:no|todav[ií]a|a[uú]n|espera\w*|nunca|mejor\s+no)\b", re.IGNORECASE)
+
+
+def pide_guardar(mensaje: str) -> bool:
+    """El operador pide guardar la orden llenada, sin negarlo."""
+    return bool(PIDE_GUARDAR.search(mensaje)) and not _NEGACION.search(mensaje)
+
+
 CONFIRMA_TU = "Te muestro la orden: si está bien, dime «sí» o toca «Sí, guardar». Yo solo no la guardo."

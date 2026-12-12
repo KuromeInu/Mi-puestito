@@ -194,7 +194,8 @@ solo se marca si esa parte está dibujada en ese momento, y el aviso dice solo l
 `pantalla_actual` para decir "toca este botón" donde el operador está.
 
 Con una orden llenada esperando «Guardar orden», el frontend envía `orden_llenada_pendiente`. Si el operador pide
-guardarla ("guárdala", "grábala", "confírmala", "regístrala", "sí, dale": `borrador.PIDE_GUARDAR`), la respuesta es fija
+guardarla sin negarlo ("guárdala", "grábala", "sí, dale"; no "no la guardes": `borrador.pide_guardar`), la respuesta es fija,
+sin llamar al modelo (funciona con el proveedor caído)
 (`CONFIRMA_TU`), lleva `pedir_confirmacion: true` y la tarjeta de la orden abre «¿Guardo la venta…?» (ADR-070): guarda
 solo si la persona toca o dice «sí» mientras está a la vista. Con orden
 pendiente no se reemplaza "revisa la orden" por el pedido de productos, y la red de seguridad `desde_lo_dicho` solo mira
@@ -202,7 +203,8 @@ el mensaje actual (no rehace la orden anterior).
 
 Al dictar, el Asistente muestra un aviso grande (`<prefijo>.escuchando`, `role=status`): "Te escucho… habla ahora" con el
 micrófono abierto y "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`), más lo que va
-entendiendo. Quieto con `prefers-reduced-motion`.
+entendiendo. Quieto con `prefers-reduced-motion`. «Listo» deja lo dictado en la caja: nada se envía al proveedor sin que la persona lo revise y toque
+«Enviar pregunta».
 
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",
 "¿cómo registro…?"), excepto el pasado ("dime que ya registraste…"). Una pregunta de cifras ("¿cuánto vendí hoy?") no

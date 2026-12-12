@@ -194,6 +194,17 @@ async def preguntar_endpoint(
     cuenta: Cuenta = Depends(cuenta_autenticada),
 ) -> RespuestaSalida:
     proyecto = cuenta.proyecto
+    # "Guárdala" con una orden llenada esperando (Orden 7, ADR-070): regla fija, sin el modelo. Así
+    # funciona aunque el proveedor de IA esté caído, y el modelo no puede cambiar lo que pasa.
+    # La persona confirma en la app; el botón queda señalado por si cierra la confirmación.
+    if datos.orden_llenada_pendiente and borrador.pide_guardar(datos.mensaje):
+        return RespuestaSalida(
+            respuesta=borrador.CONFIRMA_TU,
+            acciones=[resaltar_ahora("ventas.borrador-guardar")],
+            pedir_confirmacion=True,
+            id_respuesta=str(uuid4()),
+            modelo="regla",
+        )
     # El Asistente responde con el mismo resumen que ve el operador: no inventa cifras
     resumen = _resumen_del_proyecto(sesion, ve_resultados=cuenta.puede("dueno"))
     resumen["rol_del_operador"] = seguridad.NOMBRE_ROL[cuenta.rol]
@@ -265,15 +276,8 @@ async def preguntar_endpoint(
     texto = alias.reidentificar(respuesta.texto)
     para = borrador.nombre_de_orden(alias.reidentificar(respuesta.para or ""))
     acciones = respuesta.acciones
-    # "Guárdala" con una orden llenada esperando: el Asistente no guarda (ADR-049); le señala el botón
-    pide_guardar = bool(borrador.PIDE_GUARDAR.search(datos.mensaje))
-    guardar_pendiente = datos.orden_llenada_pendiente and pide_guardar and not items and not formulario
-    if guardar_pendiente:
-        # La persona confirma en la app (Orden 7); el botón queda señalado por si la confirmación se cierra
-        texto = borrador.CONFIRMA_TU
-        acciones = [resaltar_ahora("ventas.borrador-guardar")]
     # Red de seguridad: pidió una venta, dijo el producto y ningún modelo lo escribió en VENTA
-    elif lo_pidio and not items and not formulario:
+    if lo_pidio and not items and not formulario:
         # Con una orden ya llenada esperando, solo cuenta lo de ahora: no se rehace la anterior
         anteriores = [] if datos.orden_llenada_pendiente else list(reversed(del_operador))
         dicho_reciente_primero = [datos.mensaje, *anteriores]
@@ -286,9 +290,7 @@ async def preguntar_endpoint(
         texto = borrador.PEDIR_PRODUCTOS
     return RespuestaSalida(
         respuesta=texto,
-        acciones=acciones
-        if guardar_pendiente
-        else marcar_automatica(
+        acciones=marcar_automatica(
             datos.mensaje,
             solo_las_del_rol(
                 accion_por_tema(datos.mensaje, corregir_destino(datos.mensaje, acciones)), cuenta.rol
@@ -301,7 +303,6 @@ async def preguntar_endpoint(
         ),
         formulario=formulario,
         recordado=recordado,
-        pedir_confirmacion=guardar_pendiente,
         id_respuesta=id_respuesta,
         modelo=respuesta.modelo,
     )

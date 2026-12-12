@@ -326,9 +326,11 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
     }
   }
 
+  // Lo dictado queda en la caja para revisarlo: el micrófono también capta lo que se dice cerca,
+  // y nada sale al proveedor sin que la persona lo vea y toque «Enviar» (re-auditoría B11)
   const dictado = useDictado({
     alEscuchar: setPregunta,
-    alTerminar: (texto) => void preguntar(texto),
+    alTerminar: setPregunta,
   })
 
   const valorar = (indice: number, util: boolean) => {
@@ -489,7 +491,7 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
               presionado={dictado.escuchando}
               onClick={dictado.escuchando ? dictado.detener : dictado.empezar}
             >
-              {dictado.escuchando ? 'Listo, enviar' : 'Hablar'}
+              {dictado.escuchando ? 'Listo' : 'Hablar'}
             </Boton>
           )}
           <Boton
@@ -543,7 +545,7 @@ function IndicadorEscucha({ aiId, oyendo, entendido }: { aiId: string; oyendo: b
         {entendido ? (
           <span className={estilos.entendido}>«{entendido}»</span>
         ) : (
-          <span>Cuando termines, toca «Listo, enviar».</span>
+          <span>Cuando termines, toca «Listo» y revisa antes de enviar.</span>
         )}
       </span>
     </div>

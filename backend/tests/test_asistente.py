@@ -1229,3 +1229,26 @@ def test_el_modelo_no_puede_pedir_la_confirmacion(cliente, cabeceras_demo, model
             orden_llenada_pendiente=orden_pendiente,
         ).json()
         assert datos["pedir_confirmacion"] is False
+
+
+def test_guardala_funciona_con_el_proveedor_caido(cliente, cabeceras_demo, monkeypatch):
+    # Re-auditoría (B8a): la regla es fija, no depende de que el modelo responda
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.delenv("MI_PUESTITO_IA_PROVEEDOR", raising=False)
+    respuesta = preguntar(
+        cliente, cabeceras_demo, "guárdala", historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["pedir_confirmacion"] is True
+    assert respuesta.json()["modelo"] == "regla"
+
+
+@pytest.mark.parametrize(
+    "dicho", ["no la guardes", "todavía no la guardes", "no, no la grabes", "aún no la confirmes", "espera, no la guardes"]
+)
+def test_negar_el_guardado_no_abre_la_confirmacion(cliente, cabeceras_demo, modelo, dicho):
+    modelo["respuesta"] = "Está bien, la dejo así."
+    datos = preguntar(
+        cliente, cabeceras_demo, dicho, historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
+    ).json()
+    assert datos["pedir_confirmacion"] is False

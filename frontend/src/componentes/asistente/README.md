@@ -29,7 +29,7 @@ Si el operador pide ir o hacer algo, abre la pantalla solo; si pregunta dónde e
 | Ver la pantalla de atrás (teléfono/tablet) | **Achicar** / **Agrandar**                                                       |
 | Ir a la pantalla que el Asistente sugiere  | Botón con texto completo ("Ir a Ventas"), solo de la lista blanca                |
 | Ver la parte que el Asistente señala       | Botón "Muéstrame el botón Nuevo pedido": lleva y marca esa parte 4 s             |
-| Hablar en vez de escribir                  | **Hablar** / **Listo, enviar** (solo si el navegador tiene dictado)              |
+| Hablar en vez de escribir                  | **Hablar** / **Listo** (deja lo dictado en la caja; se envía con «Enviar pregunta») |
 | Ver un producto que se nombra              | Tocar su nombre subrayado: lleva a su tarjeta en Inventario                      |
 | Ir a la orden que llenó                    | **Revisar la orden por guardar**                                                 |
 | Valorar una respuesta                      | **Me sirvió** / **No me sirvió** (ayuda a entrenar un modelo local, ADR-038)     |
