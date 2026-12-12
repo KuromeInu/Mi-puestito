@@ -33,6 +33,12 @@ interface EstadoBorrador {
   tomarFormulario: (tipo: FormularioLlenadoCable['tipo'], proyecto: string) => FormularioLlenadoCable | null
   poner: (proyecto: string, items: ItemBorradorCable[], para?: string | null) => void
   descartar: () => void
+  /**
+   * El operador pidió guardarla (Orden 7): cambia en cada pedido y la tarjeta de Ventas abre
+   * "¿Guardo la venta…?". Solo lo pide el Asistente cuando el servidor marca `pedir_confirmacion`.
+   */
+  pedidoDeConfirmacion: number
+  pedirConfirmacion: () => void
 }
 
 export const useBorradorAsistente = create<EstadoBorrador>()((set, get) => ({
@@ -49,4 +55,6 @@ export const useBorradorAsistente = create<EstadoBorrador>()((set, get) => ({
   poner: (proyecto, items, para = null) =>
     set({ borrador: { proyecto, items, para, version: (get().borrador?.version ?? 0) + 1 } }),
   descartar: () => set({ borrador: null }),
+  pedidoDeConfirmacion: 0,
+  pedirConfirmacion: () => set({ pedidoDeConfirmacion: get().pedidoDeConfirmacion + 1 }),
 }))

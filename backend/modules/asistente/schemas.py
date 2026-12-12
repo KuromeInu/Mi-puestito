@@ -95,6 +95,10 @@ class RespuestaSalida(BaseModel):
     formulario: FormularioLlenado | None = None
     # Lo que el Asistente anotó con esta respuesta para recordarlo (D-26): la app dice "Lo anoté"
     recordado: list["RecuerdoAnotado"] = []
+    # Pidió guardar la orden llenada (Orden 7, enmienda ADR-049): la app muestra "¿Guardo la venta…?"
+    # y guarda solo si la persona dice o toca «Sí». Lo pone una regla fija sobre lo que dijo el
+    # operador, nunca el modelo.
+    pedir_confirmacion: bool = False
     # Para valorar la respuesta ("Me sirvió" / "No me sirvió")
     id_respuesta: str
     modelo: str

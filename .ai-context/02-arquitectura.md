@@ -137,7 +137,7 @@ flowchart LR
   nombre por significado, `--color-fondo`, `--color-tinta`, `--color-texto-suave`, `--color-accion`, `--color-aviso`,
   `--color-peligro`, `--color-superficie`, `--color-linea`, `--color-info`), y `producto/tokens-producto.css` (espaciado,
   escala tipográfica, tamaños táctiles, tintes `--tinte-accion|aviso|peligro|info`, sombras `--sombra-barra`,
-  `--sombra-ventana` y `--velo-menu`). `vite.config.ts` lee los colores de la PWA de `tokens.css`, y
+  `--sombra-ventana` y `--velo`). `vite.config.ts` lee los colores de la PWA de `tokens.css`, y
   `frontend/src/pruebas/estilos-aislados.test.ts` falla si un CSS usa un token que no existe, si aparece un color literal en
   cualquier archivo del frontend, si dos variables de color comparten valor o si los íconos de `public/` quedaron viejos
   (se regeneran con `npm run iconos`, que corre `frontend/src/scripts/iconos.ts` y usa `@resvg/resvg-js`, desde

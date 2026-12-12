@@ -195,7 +195,8 @@ solo se marca si esa parte está dibujada en ese momento, y el aviso dice solo l
 
 Con una orden llenada esperando «Guardar orden», el frontend envía `orden_llenada_pendiente`. Si el operador pide
 guardarla ("guárdala", "grábala", "confírmala", "regístrala", "sí, dale": `borrador.PIDE_GUARDAR`), la respuesta es fija
-(`YO_NO_GUARDO`: el Asistente no guarda, ADR-049) y la app señala sola el botón `ventas.borrador-guardar`. Con orden
+(`CONFIRMA_TU`), lleva `pedir_confirmacion: true` y la tarjeta de la orden abre «¿Guardo la venta…?» (ADR-070): guarda
+solo si la persona toca o dice «sí» mientras está a la vista. Con orden
 pendiente no se reemplaza "revisa la orden" por el pedido de productos, y la red de seguridad `desde_lo_dicho` solo mira
 el mensaje actual (no rehace la orden anterior).
 

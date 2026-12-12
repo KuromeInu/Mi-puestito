@@ -370,3 +370,26 @@
   5. **Cobro siempre a la vista en Ventas**: la zona de cobro es hija directa de la `Pantalla` (no de la orden), `position: sticky; bottom: var(--hueco-inferior)`: queda fija abajo desde que se entra, aunque la orden empiece debajo del borde. El armazón sube `--hueco-inferior` al alto de la hoja del Asistente para que el cobro se apoye encima. Trae el total, y el total con «Cobrar en efectivo» van al final: si falta alto (letra Muy grande con la hoja abierta), lo que queda tapado es lo de arriba. Las pestañas de órdenes van en una fila con desplazamiento lateral y, bajo el corte `ancha`, los tres botones de la cabecera comparten fila. El buscador de cliente no se fija (si es más alto que la ventana taparía su campo). Re-auditoría (A1–A3).
   6. **Lo hace cumplir el código**: `frontend/src/pruebas/medidas.test.ts` (px en tamaños, `.pantalla` o ancho de página fuera de `Pantalla`, `@media` con anchos fuera del armazón o en px, `@container` con un corte que no está en `cortes.ts`) y la regla ESLint del `<main>`. Mientras el arquitecto migra el Asistente (Orden 6), su CSS y su `<main>` están en una lista de pendientes del test y una excepción de ESLint; un test avisa cuando ya cumple para quitarlo.
 - **Consecuencias**: un ancho de página se cambia en un token; una pantalla nueva no puede nacer con su propio ancho, px o `@media`. Las pantallas se apilan según su propio espacio (con o sin menú fijo o ventana del Asistente), no según la ventana. El navegador mínimo pasa a soportar container queries y la sintaxis de rangos en `@media` (Chrome 105+, Safari 16+), que el build traduce.
+
+## ADR-070 · Guardar por voz con confirmación del operador (enmienda ADR-049) — Aceptada (owner)
+
+- **Fecha**: 2026-12-12.
+- **Contexto**: con una orden llenada por el Asistente esperando «Guardar orden», el owner le pidió "guarda la orden" y
+  el Asistente respondía "Dime qué productos lleva…" (Orden 6). Para la usuaria clave (una señora mayor, con la voz como
+  forma natural de usar la app) tocar el botón exacto es una traba. ADR-049 decía que el Asistente nunca guarda.
+- **Decisión**:
+  1. El Asistente sigue sin guardar nada. Cuando hay orden pendiente (`orden_llenada_pendiente`) y el operador pide
+     guardarla (regla fija `borrador.PIDE_GUARDAR`), el servidor responde `pedir_confirmacion: true`. Solo esa regla
+     sobre lo que dijo el operador lo enciende; ninguna salida del modelo puede.
+  2. La app muestra en la tarjeta de la orden "¿Guardo la venta de <nombre>: <productos>, total S/ X?". El resumen y el
+     total salen de lo que la tarjeta muestra (lo que la persona ve y pudo corregir, con precios del inventario), nunca
+     del texto del modelo. Si falta algo (un precio), no se ofrece guardar: pide revisar.
+  3. «Sí, guardar» es el mismo camino que «Guardar orden» (validación, cola sin conexión), con un candado inmediato:
+     dos toques o un «sí» y un toque guardan una sola vez. «No, revisar» cierra y deja la orden para editarla.
+  4. Mientras la confirmación está a la vista, la app escucha la respuesta y la clasifica con una regla fija en el
+     frontend (`modules/ventas/respuestaConfirmacion.ts`): «sí» guarda, «no» cierra, lo ambiguo o incomprensible no
+     hace nada y lo dice. Fuera de la confirmación un "sí" dicho no guarda nada. Sin dictado quedan los botones.
+- **Consecuencias**: la decisión de guardar sigue siendo de la persona, ahora también de viva voz. Si la regla no
+  reconoce el pedido ("dale nomás" mal transcrito), el operador toca el botón como antes. Lo vigilan
+  `tests/test_asistente.py` (el modelo no puede pedir la confirmación) y `BorradorAsistente.test.tsx`.
+

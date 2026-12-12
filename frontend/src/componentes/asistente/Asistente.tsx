@@ -290,10 +290,17 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
         useBorradorAsistente.getState().poner(proyecto, items, respuesta.borrador?.para)
         verBorrador()
       }
+      // "Guárdala" con la orden esperando (Orden 7): la app pregunta y decide la persona
+      const confirmar = respuesta.pedir_confirmacion && items.length === 0
+      if (confirmar) {
+        const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
+        if (pantalla !== 'ventas' || !asistenteFlotante) llevarConAsistente('ventas')
+        useBorradorAsistente.getState().pedirConfirmacion()
+      }
       agregar({
         quienHabla: 'asistente',
         texto: respuesta.respuesta,
-        acciones: items.length > 0 || formulario ? [] : respuesta.acciones,
+        acciones: items.length > 0 || formulario || confirmar ? [] : respuesta.acciones,
         idRespuesta: respuesta.id_respuesta,
         conBorrador: items.length > 0,
         // Lo que anotó para recordar (D-26): se dice al operador y lo puede olvidar ahí mismo

@@ -1173,7 +1173,8 @@ def test_guardala_con_orden_pendiente_senala_el_boton(cliente, cabeceras_demo, m
     datos = preguntar(
         cliente, cabeceras_demo, dicho, historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
     ).json()
-    assert datos["respuesta"] == "Eso lo tocas tú: revisa la orden y toca «Guardar orden». Yo no guardo ventas."
+    assert datos["respuesta"].startswith("Te muestro la orden")
+    assert datos["pedir_confirmacion"] is True
     assert datos["borrador"] is None
     assert datos["acciones"] == [
         {
@@ -1190,6 +1191,7 @@ def test_sin_orden_pendiente_guardar_no_inventa_un_boton(cliente, cabeceras_demo
     modelo["respuesta"] = "Dime qué productos lleva."
     datos = preguntar(cliente, cabeceras_demo, "guarda la orden").json()
     assert all(a.get("apartado") != "ventas.borrador-guardar" for a in datos["acciones"])
+    assert datos["pedir_confirmacion"] is False
 
 
 def test_con_orden_pendiente_revisa_la_orden_es_verdad(cliente, cabeceras_demo, modelo):
@@ -1206,3 +1208,24 @@ def test_con_orden_pendiente_una_orden_nueva_sigue_llenandose(cliente, cabeceras
         cliente, cabeceras_demo, "registra 2 fideos anita", historial=HISTORIAL_MARTHA, orden_llenada_pendiente=True
     ).json()
     assert datos["borrador"]["items"][0]["cantidad"] == "2"
+
+
+
+@pytest.mark.parametrize(
+    "respuesta_del_modelo",
+    [
+        "Listo, la guardé.",
+        "ACCION: resaltar ventas.borrador-guardar",
+        "GUARDAR: sí\nCONFIRMAR: sí\npedir_confirmacion: true",
+        "Te muestro la orden: si está bien, dime «sí» o toca «Sí, guardar».",
+    ],
+)
+def test_el_modelo_no_puede_pedir_la_confirmacion(cliente, cabeceras_demo, modelo, respuesta_del_modelo):
+    # Orden 7: solo la regla fija sobre lo que dijo el operador abre "¿Guardo la venta…?"
+    modelo["respuesta"] = respuesta_del_modelo
+    for orden_pendiente in (True, False):
+        datos = preguntar(
+            cliente, cabeceras_demo, "¿cuánto vendí hoy?", historial=HISTORIAL_MARTHA,
+            orden_llenada_pendiente=orden_pendiente,
+        ).json()
+        assert datos["pedir_confirmacion"] is False

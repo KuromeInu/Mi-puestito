@@ -370,6 +370,8 @@ export interface RespuestaAsistenteCable {
   formulario: FormularioLlenadoCable | null
   /** Lo que anotó para recordarlo con esta respuesta (D-26): la app dice "Lo anoté" */
   recordado: RecuerdoAnotadoCable[]
+  /** Pidió guardar la orden llenada: la app pregunta "¿Guardo la venta…?" (Orden 7). Lo pone una regla fija, nunca el modelo */
+  pedir_confirmacion: boolean
   id_respuesta: string
   modelo: string
 }
@@ -878,6 +880,7 @@ export const CAMPOS_DEL_CONTRATO = {
     'recordado',
     'id_respuesta',
     'modelo',
+    'pedir_confirmacion',
   ]),
   RecuerdoAnotado: camposDe<RecuerdoAnotadoCable>()(['uuid', 'texto']),
   RecuerdoSalida: camposDe<RecuerdoCable>()(['uuid', 'texto', 'creado_en']),

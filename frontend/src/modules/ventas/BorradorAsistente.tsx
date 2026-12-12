@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatearCentimos, leerMontoEscrito, type ProductoCable } from '../../api/contrato'
+import { useDictado } from '../../componentes/asistente/dictado'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
@@ -13,6 +14,7 @@ import {
 import { productoPorNombre } from '../inventario/nombres'
 import { useVentas } from './almacen'
 import estilos from './BorradorAsistente.module.css'
+import { clasificarRespuesta } from './respuestaConfirmacion'
 
 /**
  * La orden que llenó el Asistente (ADR-049): el operador la revisa, corrige lo que haga falta
@@ -49,6 +51,18 @@ export function BorradorAsistente() {
   const [nombreOrden, setNombreOrden] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  // Candado inmediato: dos toques (o un «sí» y un toque) seguidos guardan una sola vez
+  const enCurso = useRef(false)
+  const pedidoDeConfirmacion = useBorradorAsistente((estado) => estado.pedidoDeConfirmacion)
+  const [confirmando, setConfirmando] = useState(false)
+  const yaPedido = useRef(pedidoDeConfirmacion)
+
+  // El operador pidió guardarla al Asistente (Orden 7): se abre "¿Guardo la venta…?"
+  useEffect(() => {
+    if (pedidoDeConfirmacion === yaPedido.current) return
+    yaPedido.current = pedidoDeConfirmacion
+    if (borrador) setConfirmando(true)
+  }, [pedidoDeConfirmacion, borrador])
 
   useEffect(() => {
     // Sin red se usa lo guardado en el dispositivo; si falla, la orden va con texto libre
@@ -79,15 +93,23 @@ export function BorradorAsistente() {
   const productoDe = (linea: Linea): ProductoCable | null => productoPorNombre(productos, linea.nombre)
   const total = lineas.reduce((suma, linea) => suma + (calcular(linea)?.monto ?? 0), 0)
 
-  const guardar = async () => {
-    if (guardando) return
+  /** Lo que falta para poder guardar, o null si está completa */
+  const falta = (): string | null => {
     for (const linea of lineas) {
-      if (!linea.nombre.trim()) return setError('Falta el nombre de un producto.')
+      if (!linea.nombre.trim()) return 'Falta el nombre de un producto.'
       if (!leerCantidadEscrita(linea.cantidad))
-        return setError(`Escribe cuántos de «${linea.nombre}» lleva, por ejemplo 2`)
+        return `Escribe cuántos de «${linea.nombre}» lleva, por ejemplo 2`
       if (leerMontoEscrito(linea.precio) === null)
-        return setError(`Escribe el precio de «${linea.nombre}», por ejemplo 4.80`)
+        return `Escribe el precio de «${linea.nombre}», por ejemplo 4.80`
     }
+    return null
+  }
+
+  const guardar = async () => {
+    if (enCurso.current) return
+    const motivo = falta()
+    if (motivo) return setError(motivo)
+    enCurso.current = true
     setGuardando(true)
     try {
       const orden = await abrirOrden({ nombreOrden: nombreOrden.trim() || undefined })
@@ -107,12 +129,22 @@ export function BorradorAsistente() {
     } catch {
       setError('No se pudo guardar la orden. Inténtalo de nuevo.')
     } finally {
+      enCurso.current = false
       setGuardando(false)
     }
   }
 
   return (
     <Tarjeta aiId="ventas.borrador-asistente" className={estilos.tarjeta}>
+      {confirmando && (
+        <ConfirmarGuardado
+          resumen={resumenDeLaOrden(nombreOrden, lineas, total)}
+          falta={falta()}
+          guardando={guardando}
+          alConfirmar={() => void guardar()}
+          alRevisar={() => setConfirmando(false)}
+        />
+      )}
       <TituloSeccion>El Asistente llenó esta orden</TituloSeccion>
       <Nota>
         Revisa cada producto, corrige lo que haga falta y toca «Guardar orden». Aún no se guardó nada.
@@ -185,5 +217,108 @@ export function BorradorAsistente() {
         </div>
       </div>
     </Tarjeta>
+  )
+}
+
+/** "¿Guardo la venta de la Sra. Martha: ½ kg de Arroz Costeño, total S/ 2.10?" desde lo que muestra la tarjeta */
+export function resumenDeLaOrden(nombreOrden: string, lineas: Linea[], total: number): string {
+  const productos = lineas.map((linea) => `${linea.cantidad.trim()} de ${linea.nombre.trim()}`).join(', ')
+  const de = nombreOrden.trim() ? ` de ${nombreOrden.trim()}` : ''
+  return `¿Guardo la venta${de}: ${productos}, total ${formatearCentimos(total)}?`
+}
+
+/**
+ * La confirmación de "guárdala" (Orden 7, enmienda ADR-049). El resumen y el total salen de la
+ * tarjeta (lo que la persona ve y pudo corregir), nunca del texto del modelo. «Sí, guardar» es el
+ * mismo camino que «Guardar orden». Mientras está a la vista escucha la respuesta: «sí» guarda,
+ * «no» cierra, y si no entiende no hace nada. Fuera de aquí, un "sí" dicho no guarda nada.
+ */
+function ConfirmarGuardado({
+  resumen,
+  falta,
+  guardando,
+  alConfirmar,
+  alRevisar,
+}: {
+  resumen: string
+  falta: string | null
+  guardando: boolean
+  alConfirmar: () => void
+  alRevisar: () => void
+}) {
+  const [noEntendi, setNoEntendi] = useState(false)
+  const botonSi = useRef<HTMLButtonElement>(null)
+  const botonRevisar = useRef<HTMLButtonElement>(null)
+  const dictado = useDictado({
+    alEscuchar: () => {},
+    alTerminar: (texto) => {
+      const respuesta = clasificarRespuesta(texto)
+      setNoEntendi(respuesta === null)
+      if (respuesta === 'si' && !falta) alConfirmar()
+      if (respuesta === 'no') alRevisar()
+    },
+  })
+  const { soportado, empezar, detener } = dictado
+
+  // Foco en «Sí, guardar» (o en «Revisar» si falta algo) y, si se puede, escucha la respuesta
+  useEffect(() => {
+    ;(falta ? botonRevisar : botonSi).current?.focus()
+    if (soportado && !falta) empezar()
+    return detener
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- solo al abrirse
+
+  return (
+    <div className={estilos.fondoConfirmar}>
+      <div
+        className={estilos.confirmar}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirmar-guardado-titulo"
+        aria-describedby="confirmar-guardado-resumen"
+        data-ai-id="ventas.confirmar-guardado"
+      >
+        <h2 id="confirmar-guardado-titulo" className={estilos.tituloConfirmar}>
+          {falta ? 'Falta algo para guardar' : '¿Guardo la venta?'}
+        </h2>
+        <p id="confirmar-guardado-resumen" className={estilos.resumenConfirmar}>
+          {falta ?? resumen}
+        </p>
+        {!falta && dictado.escuchando && (
+          <p className={estilos.escuchaConfirmar} data-ai-id="ventas.confirmar-escuchando" role="status">
+            Te escucho: di «sí» o «no».
+          </p>
+        )}
+        {noEntendi && (
+          <p className={estilos.escuchaConfirmar} role="status">
+            No te entendí: toca «Sí, guardar» o «No, revisar».
+          </p>
+        )}
+        <div className={estilos.botonesConfirmar}>
+          {!falta && (
+            <Boton
+              aiId="ventas.confirmar-si"
+              referencia={botonSi}
+              deshabilitado={guardando}
+              onClick={alConfirmar}
+            >
+              {guardando ? 'Guardando…' : 'Sí, guardar'}
+            </Boton>
+          )}
+          <Boton
+            aiId="ventas.confirmar-no"
+            referencia={botonRevisar}
+            variante="secundario"
+            onClick={alRevisar}
+          >
+            {falta ? 'Revisar la orden' : 'No, revisar'}
+          </Boton>
+          {!falta && soportado && !dictado.escuchando && (
+            <Boton aiId="ventas.confirmar-hablar" variante="discreto" onClick={empezar}>
+              Responder hablando
+            </Boton>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }

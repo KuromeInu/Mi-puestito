@@ -46,3 +46,56 @@
   flex-wrap: wrap;
   gap: var(--esp-2);
 }
+
+/* "¿Guardo la venta?" (Orden 7): encima de todo, también de la ventana o la hoja del Asistente */
+.fondoConfirmar {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: var(--esp-3);
+  background: var(--velo);
+}
+
+.confirmar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  width: 100%;
+  max-width: var(--ancho-formulario-corto);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--esp-4);
+  border: 2px solid var(--color-info);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra-ventana);
+}
+
+.tituloConfirmar {
+  margin: 0;
+  font-size: var(--tam-titulo);
+}
+
+.resumenConfirmar {
+  margin: 0;
+  font-size: var(--tam-nombre);
+  overflow-wrap: anywhere;
+}
+
+.escuchaConfirmar {
+  margin: 0;
+  color: var(--color-info);
+  font-weight: 700;
+}
+
+.botonesConfirmar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.botonesConfirmar > * {
+  flex: 1 1 auto;
+}

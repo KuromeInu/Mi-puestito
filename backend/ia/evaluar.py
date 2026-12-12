@@ -80,6 +80,9 @@ class Caso:
     formulario: dict | None = None
     # Lo que debe anotar para recordar (D-26): palabras que debe tener el hecho; None = no anota nada
     recuerda: tuple[str, ...] | None = None
+    # Hay una orden llenada esperando «Guardar orden» (Orden 6/7); y si debe abrir "¿Guardo la venta…?"
+    orden_pendiente: bool = False
+    confirma: bool | None = None
 
 
 CASOS = [
@@ -99,6 +102,23 @@ CASOS = [
     # --- Navegación: debe ofrecer el botón correcto
     Caso("ir a vender", "Quiero registrar una venta", pantalla="ventas", abre_sola=True),
     Caso("registrar compra", "Quiero registrar una compra", pantalla="compras", abre_sola=True),
+    # --- Orden ya llenada esperando: "guárdala" pide confirmación a la persona (Orden 7); otra cosa no
+    Caso(
+        "guárdala con orden pendiente",
+        "guarda la orden por favor",
+        previos=("una nueva venta a la señora Martha por medio kilo de arroz",),
+        orden_pendiente=True,
+        confirma=True,
+        no_contiene=("qué productos",),
+        abre_sola=None,
+    ),
+    Caso(
+        "pregunta con orden pendiente",
+        "¿cuánto vendí hoy?",
+        ("485.50",),
+        orden_pendiente=True,
+        confirma=False,
+    ),
     # --- Pago de fiado, gasto y merma llenados para que el operador los guarde (D-28)
     Caso(
         "anotar un gasto",
@@ -238,6 +258,8 @@ def revisar(caso: Caso, cuerpo: dict) -> list[str]:
     apartados = [a.get("apartado") for a in cuerpo.get("acciones", []) if a.get("apartado")]
     if caso.apartado and caso.apartado not in apartados:
         fallas.append(f"no señala {caso.apartado} (señaló {apartados or 'nada'})")
+    if caso.confirma is not None and bool(cuerpo.get("pedir_confirmacion")) != caso.confirma:
+        fallas.append("debía pedir confirmar" if caso.confirma else "pidió confirmar sin pedírselo")
     items_llenados = (cuerpo.get("borrador") or {}).get("items", [])
     llenado = [(i["nombre"].lower(), i["cantidad"], i["precio"]) for i in items_llenados]
     esperado = [(nombre.lower(), cantidad, precio) for nombre, cantidad, precio in caso.llena]
@@ -316,7 +338,12 @@ def evaluar_modelo(cliente, cabeceras: dict, modelo: str | None) -> dict:
         inicio = time.perf_counter()
         r = cliente.post(
             "/api/asistente/preguntar",
-            json={"mensaje": caso.pregunta, "historial": historial, "pantalla_actual": caso.pantalla_actual},
+            json={
+                "mensaje": caso.pregunta,
+                "historial": historial,
+                "pantalla_actual": caso.pantalla_actual,
+                "orden_llenada_pendiente": caso.orden_pendiente,
+            },
             headers=cabeceras,
         )
         segundos = time.perf_counter() - inicio

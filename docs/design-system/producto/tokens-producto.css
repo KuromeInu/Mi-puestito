@@ -70,7 +70,7 @@
   /* ---- Sombras ---- */
   --sombra-barra: 0 2px 10px color-mix(in srgb, var(--color-tinta) 6%, transparent);  /* barra superior fija y panel lateral móvil */
   --sombra-ventana: 0 -6px 24px color-mix(in srgb, var(--color-tinta) 25%, transparent);  /* Asistente.module.css */
-  --velo-menu: color-mix(in srgb, var(--color-tinta) 45%, transparent);  /* MenuLateral.module.css fondo overlay */
+  --velo: color-mix(in srgb, var(--color-tinta) 45%, transparent);  /* fondo detrás de lo que se abre encima: menú lateral móvil, confirmaciones */
 }
 
 /* El tamaño de letra vive en la raíz: cambiarlo re-escala TODA la UI.

@@ -269,7 +269,8 @@ async def preguntar_endpoint(
     pide_guardar = bool(borrador.PIDE_GUARDAR.search(datos.mensaje))
     guardar_pendiente = datos.orden_llenada_pendiente and pide_guardar and not items and not formulario
     if guardar_pendiente:
-        texto = borrador.YO_NO_GUARDO
+        # La persona confirma en la app (Orden 7); el botón queda señalado por si la confirmación se cierra
+        texto = borrador.CONFIRMA_TU
         acciones = [resaltar_ahora("ventas.borrador-guardar")]
     # Red de seguridad: pidió una venta, dijo el producto y ningún modelo lo escribió en VENTA
     elif lo_pidio and not items and not formulario:
@@ -300,6 +301,7 @@ async def preguntar_endpoint(
         ),
         formulario=formulario,
         recordado=recordado,
+        pedir_confirmacion=guardar_pendiente,
         id_respuesta=id_respuesta,
         modelo=respuesta.modelo,
     )

@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
 import { formatearCentimos } from '../api/contrato'
 import estilos from './ui.module.css'
 
@@ -27,6 +27,8 @@ interface PropsBoton {
   deshabilitado?: boolean
   anchoCompleto?: boolean
   presionado?: boolean
+  /** Para llevar el foco al botón (p. ej. «Sí, guardar» al abrir una confirmación) */
+  referencia?: Ref<HTMLButtonElement>
 }
 
 export function Boton({
@@ -38,9 +40,11 @@ export function Boton({
   deshabilitado = false,
   anchoCompleto = false,
   presionado,
+  referencia,
 }: PropsBoton) {
   return (
     <button
+      ref={referencia}
       type={tipo}
       className={unir(estilos.boton, estilos[variante], anchoCompleto && estilos.anchoCompleto)}
       data-ai-id={aiId}

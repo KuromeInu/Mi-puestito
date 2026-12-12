@@ -43,7 +43,7 @@
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: var(--velo-menu);
+  background: var(--velo);
 }
 
 /* ---- Computadora y tablet echada: fijo, siempre visible ---- */

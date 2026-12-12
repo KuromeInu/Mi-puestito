@@ -246,4 +246,4 @@ PIDE_GUARDAR = re.compile(
     r"|^\s*(?:s[ií],?\s+)?(?:dale|listo|ya\s+est[aá])\b",
     re.IGNORECASE,
 )
-YO_NO_GUARDO = "Eso lo tocas tú: revisa la orden y toca «Guardar orden». Yo no guardo ventas."
+CONFIRMA_TU = "Te muestro la orden: si está bien, dime «sí» o toca «Sí, guardar». Yo solo no la guardo."
