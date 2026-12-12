@@ -7,6 +7,7 @@ import { usePerifericos } from '../perifericos/almacen'
 import { useGestion } from './almacen'
 import { CodigoQR } from './piezas'
 import estilos from './Gestion.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Puestos y estantes (ADR-060). Un puesto puede vender, almacenar o las dos cosas, y eso
@@ -214,7 +215,7 @@ export function Puestos() {
   const activas = ubicaciones.filter((u) => u.activa)
 
   return (
-    <main className={estilos.pantalla} data-ai-id="puestos">
+    <Pantalla ancho="amplio" aiId="puestos">
       <div className={estilos.noImprimir}>
         <TituloPagina ayuda="Cada puesto puede vender, guardar mercadería o las dos cosas. Los estantes llevan un QR para saber dónde está cada cosa.">
           Puestos y estantes
@@ -300,6 +301,6 @@ export function Puestos() {
           ))}
         </>
       )}
-    </main>
+    </Pantalla>
   )
 }

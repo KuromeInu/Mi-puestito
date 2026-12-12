@@ -25,5 +25,5 @@
 
 .fila > p {
   flex: 1;
-  min-width: min(14rem, 100%);
+  min-width: var(--min-boton-fila);
 }

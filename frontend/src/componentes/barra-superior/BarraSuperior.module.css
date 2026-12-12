@@ -109,14 +109,14 @@
   display: contents;
 }
 
-@media (min-width: 1000px) {
+@media (width >= 62.5em) {
   .soloAngosta {
     display: none;
   }
 }
 
 /* En pantalla angosta el selector baja a segunda fila sin pisar los botones */
-@media (max-width: 760px) {
+@media (width <= 47.5em) {
   .fila {
     gap: var(--esp-1);
     padding: var(--esp-1) var(--esp-2);

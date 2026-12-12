@@ -21,7 +21,21 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
+      // ADR-069: la página de cada módulo es <Pantalla> (src/ui/Pantalla.tsx), el único <main>
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXOpeningElement[name.name='main']",
+          message:
+            'Usa <Pantalla ancho="normal" | "amplio" aiId="…"> de src/ui/Pantalla.tsx: es el único <main> y el único lugar con el ancho de página (ADR-069).',
+        },
+      ],
     },
+  },
+  {
+    // Pantalla es el <main>. El Asistente lo migra el arquitecto (Orden 6): quitarlo de aquí entonces.
+    files: ['src/ui/Pantalla.tsx', 'src/componentes/asistente/Asistente.tsx'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
   {
     files: ['vite.config.ts', 'eslint.config.js'],

@@ -43,6 +43,30 @@
   --tactil-min: 3.2rem;   /* >= 56px en Normal */
   --tactil-barra: 2.9rem; /* controles de la barra superior */
 
+  /* ---- Anchos de página y de layout (ADR-069) ----
+     En rem: con letra más grande la página también se ensancha. El ancho de
+     página solo lo usa src/ui/Pantalla.module.css. */
+  --ancho-pantalla: 46rem;               /* 920px con letra Normal */
+  --ancho-pantalla-amplia: 54rem;        /* 1080px: Ventas, Gastos, Gestión, Avisos, Usuarios */
+  --ancho-formulario-corto: 28rem;       /* tarjeta de ingreso (Login) */
+  --ancho-menu: 18rem;                   /* menú fijo a la izquierda (pantalla ancha) */
+  --ancho-menu-movil: min(21rem, 88vw);  /* menú que se abre encima (pantalla angosta) */
+  --lado-estante: 10rem;                 /* cuadro de un puesto o estante en Gestión */
+  --min-columna: min(11rem, 100%);       /* columna mínima de una rejilla auto-fit (campos, tarjetas) */
+  --min-boton-fila: min(14rem, 100%);    /* ancho mínimo de un botón que comparte fila */
+
+  /* ---- Asistente (los aplica componentes/asistente) ---- */
+  --alto-hoja: 55dvh;                    /* hoja inferior en tablet de pie */
+  --alto-hoja-angosta: 72dvh;            /* hoja inferior en teléfono */
+  --alto-hoja-muygrande: 85dvh;          /* hoja inferior en teléfono con letra Muy grande */
+  --ancho-ventana-asistente: min(26rem, 42vw);      /* ventana a la derecha */
+  --ancho-ventana-asistente-baja: min(26rem, 50vw); /* ventana en pantalla baja */
+  --ancho-burbuja: min(36rem, 88%);      /* burbuja de mensaje */
+
+  /* Lo que tapa el borde inferior de la ventana (la hoja del Asistente): lo que
+     va fijo abajo (sticky) se apoya encima. El armazón (App.module.css) lo cambia. */
+  --hueco-inferior: 0rem;
+
   /* ---- Sombras ---- */
   --sombra-barra: 0 2px 10px color-mix(in srgb, var(--color-tinta) 6%, transparent);  /* barra superior fija y panel lateral móvil */
   --sombra-ventana: 0 -6px 24px color-mix(in srgb, var(--color-tinta) 25%, transparent);  /* Asistente.module.css */

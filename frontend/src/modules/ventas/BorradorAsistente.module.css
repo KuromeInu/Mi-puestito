@@ -19,7 +19,7 @@
 /* Tres columnas solo si caben de verdad: en una tablet vertical o un teléfono se apilan */
 .campos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
   gap: var(--esp-2);
 }
 

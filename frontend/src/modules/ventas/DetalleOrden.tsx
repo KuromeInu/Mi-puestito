@@ -20,58 +20,68 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
   const id = `ventas.orden-${venta.uuid}`
 
   return (
-    <section className={estilos.detalle} data-ai-id={id} aria-label={`Orden ${nombre}`}>
-      <Tarjeta className={estilos.columna}>
-        <div className={estilos.encabezadoOrden}>
-          <h2 className={estilos.nombreOrden}>{nombre}</h2>
-          <span className={estilos.tipoOrden}>
-            {esFiado ? <span className={estilos.estadoFiado}>Fiado: se cobra después</span> : 'Orden abierta'}
-          </span>
-        </div>
+    <section className={estilos.orden} data-ai-id={id} aria-label={`Orden ${nombre}`}>
+      <div className={estilos.detalle}>
+        <Tarjeta className={estilos.columna}>
+          <div className={estilos.encabezadoOrden}>
+            <h2 className={estilos.nombreOrden}>{nombre}</h2>
+            <span className={estilos.tipoOrden}>
+              {esFiado ? (
+                <span className={estilos.estadoFiado}>Fiado: se cobra después</span>
+              ) : (
+                'Orden abierta'
+              )}
+            </span>
+          </div>
 
-        {vacia ? (
-          <Nota>Todavía no tiene productos. Agrégalos a la derecha.</Nota>
-        ) : (
-          <ul className={estilos.items}>
-            {venta.items.map((item) => (
-              <li key={item.uuid} className={estilos.item} data-ai-id={`${id}.item-${item.uuid}`}>
-                <span className={estilos.itemTexto}>
-                  <span className={estilos.itemNombre}>{item.nombreProducto}</span>
-                  {item.cantidad && <span className={estilos.itemCantidad}>{item.cantidad}</span>}
-                </span>
-                <Monto centimos={item.monto} />
-                <Boton
-                  aiId={`${id}.quitar-${item.uuid}`}
-                  variante="discreto"
-                  onClick={() => void quitarItem(venta.uuid, item.uuid)}
-                >
-                  Quitar
-                </Boton>
-              </li>
-            ))}
-          </ul>
-        )}
+          {vacia ? (
+            <Nota>Todavía no tiene productos. Agrégalos con «Producto».</Nota>
+          ) : (
+            <ul className={estilos.items}>
+              {venta.items.map((item) => (
+                <li key={item.uuid} className={estilos.item} data-ai-id={`${id}.item-${item.uuid}`}>
+                  <span className={estilos.itemTexto}>
+                    <span className={estilos.itemNombre}>{item.nombreProducto}</span>
+                    {item.cantidad && <span className={estilos.itemCantidad}>{item.cantidad}</span>}
+                  </span>
+                  <Monto centimos={item.monto} />
+                  <Boton
+                    aiId={`${id}.quitar-${item.uuid}`}
+                    variante="discreto"
+                    onClick={() => void quitarItem(venta.uuid, item.uuid)}
+                  >
+                    Quitar
+                  </Boton>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <div className={estilos.total} data-ai-id={`${id}.total`}>
-          <span className={estilos.totalEtiqueta}>Total</span>
-          <Monto centimos={venta.montoTotal} tamano="grande" tono={esFiado ? 'deuda' : 'pendiente'} />
-        </div>
-        {esFiado && venta.deudaCliente !== null && venta.deudaCliente > 0 && (
-          <Nota>
-            {venta.clienteNombre} ya debía <Monto centimos={venta.deudaCliente} tono="deuda" /> antes de esta
-            orden.
-          </Nota>
-        )}
-      </Tarjeta>
-
-      <div className={estilos.columna}>
-        <Tarjeta>
-          <FormularioProducto
-            prefijo={`ventas-orden-${venta.uuid}`}
-            alAgregar={(item) => void agregarItem(venta.uuid, item)}
-          />
+          <div className={estilos.total} data-ai-id={`${id}.total`}>
+            <span className={estilos.totalEtiqueta}>Total</span>
+            <Monto centimos={venta.montoTotal} tamano="grande" tono={esFiado ? 'deuda' : 'pendiente'} />
+          </div>
+          {esFiado && venta.deudaCliente !== null && venta.deudaCliente > 0 && (
+            <Nota>
+              {venta.clienteNombre} ya debía <Monto centimos={venta.deudaCliente} tono="deuda" /> antes de
+              esta orden.
+            </Nota>
+          )}
         </Tarjeta>
 
+        <div className={estilos.columna}>
+          <Tarjeta>
+            <FormularioProducto
+              prefijo={`ventas-orden-${venta.uuid}`}
+              alAgregar={(item) => void agregarItem(venta.uuid, item)}
+            />
+          </Tarjeta>
+        </div>
+      </div>
+
+      {/* Fijo abajo mientras se ve la orden: cobrar nunca queda fuera de la pantalla (ADR-069).
+          El buscador de cliente no se fija: si es más alto que la ventana taparía su propio campo. */}
+      <div className={eligiendoCliente ? undefined : estilos.zonaCobro} data-ai-id={`${id}.zona-cobro`}>
         {eligiendoCliente ? (
           <SelectorCliente
             alElegir={(cliente) => {

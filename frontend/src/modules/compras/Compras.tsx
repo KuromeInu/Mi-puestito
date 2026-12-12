@@ -7,6 +7,7 @@ import { estaAtrasado, formatearFechaRelativa } from '../dashboard/formato'
 import { useCompras } from './almacen'
 import estilos from './Compras.module.css'
 import { ChecklistRecepcion, NuevoPedido } from './formularios'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Compras: pedidos a proveedores, de la orden a la recepción (docs/03-modulos/
@@ -79,7 +80,7 @@ export function Compras() {
   const recibidas = ordenes.filter((o) => o.estado === 'recibida')
 
   return (
-    <main className={estilos.pantalla} data-ai-id="compras">
+    <Pantalla aiId="compras">
       <TituloPagina ayuda="Lo que pediste a tus proveedores. Cuando llegue un pedido, revisa producto por producto.">
         Compras
       </TituloPagina>
@@ -189,6 +190,6 @@ export function Compras() {
           </Boton>
         </Tarjeta>
       ))}
-    </main>
+    </Pantalla>
   )
 }

@@ -1,9 +1,10 @@
 /* Pantalla de ingreso. CSS Module. Solo tokens. */
 
 .login {
-  max-width: 560px;
+  width: 100%;
+  max-width: var(--ancho-formulario-corto);
   margin: 0 auto;
-  padding: var(--esp-5) var(--esp-3);
+  padding-top: var(--esp-3);
   display: flex;
   flex-direction: column;
   gap: var(--esp-3);

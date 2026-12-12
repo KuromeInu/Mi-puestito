@@ -4,6 +4,7 @@ import { NOMBRE_ROL, type Rol, type UsuarioCable } from '../../api/contrato'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import estilos from './Usuarios.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Usuarios del negocio (ADR-059), solo para el dueño. Cada persona entra con su nombre y
@@ -100,7 +101,7 @@ export function Usuarios() {
   }
 
   return (
-    <main className={estilos.pantalla} data-ai-id="usuarios">
+    <Pantalla ancho="amplio" aiId="usuarios">
       <TituloPagina ayuda="Quién entra a la app y qué puede hacer cada uno.">Usuarios</TituloPagina>
       {error && (
         <Aviso tipo="error" aiId="usuarios.error">
@@ -239,6 +240,6 @@ export function Usuarios() {
           </form>
         </Tarjeta>
       )}
-    </main>
+    </Pantalla>
   )
 }

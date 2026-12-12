@@ -14,27 +14,32 @@
 }
 
 /* Con el Asistente en hoja abajo (teléfono y tablet de pie), el contenido gana espacio al final:
-   todo campo se puede subir por encima de la hoja y llenar mientras se conversa (ADR-047) */
-@media (max-width: 600px) {
+   todo campo se puede subir por encima de la hoja y llenar mientras se conversa (ADR-047).
+   --hueco-inferior avisa a lo que va fijo abajo (el cobro de Ventas) que se apoye encima de la hoja.
+   Cortes del armazón en em de la ventana (ADR-069): 37.5em = 600px, 62.5em = 1000px, 40em = 640px. */
+@media (width <= 37.5em) {
   .conHoja .contenido {
-    padding-bottom: 72vh;
+    --hueco-inferior: var(--alto-hoja-angosta);
+    padding-bottom: var(--hueco-inferior);
   }
 
   /* La hoja sube con letra muy grande (componentes/asistente): el espacio también */
   :global(html[data-letra='muygrande']) .conHoja .contenido {
-    padding-bottom: 85vh;
+    --hueco-inferior: var(--alto-hoja-muygrande);
   }
 }
 
-@media (min-width: 601px) and (max-width: 999px) and (min-height: 641px) {
+@media (37.5em < width < 62.5em) and (height > 40em) {
   .conHoja .contenido {
-    padding-bottom: 55vh;
+    --hueco-inferior: var(--alto-hoja);
+    padding-bottom: var(--hueco-inferior);
   }
 }
 
-@media (max-width: 999px) and (min-height: 641px), (max-width: 600px) {
+@media (width < 62.5em) and (height > 40em), (width <= 37.5em) {
   .conHojaAchicada .contenido {
     /* Alcanza también para la barra de dos filas (título arriba) con letra muy grande */
-    padding-bottom: calc(var(--tactil-barra) * 2 + var(--esp-4));
+    --hueco-inferior: calc(var(--tactil-barra) * 2 + var(--esp-4));
+    padding-bottom: var(--hueco-inferior);
   }
 }

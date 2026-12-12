@@ -19,6 +19,7 @@ import { aMilesimas, formatearCantidad, leerCantidadEscrita, useInventario } fro
 import { CAUSAS_SALIDA, NOMBRE_CAUSA } from './causas'
 import { productoPorNombre } from './nombres'
 import estilos from './Inventario.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Inventario: cuánto hay de cada producto (docs/03-modulos/Modulo-Inventario.md). El stock
@@ -546,7 +547,7 @@ export function Inventario() {
   const cuantosPorVencer = productos.filter((p) => p.vence_pronto).length
 
   return (
-    <main className={estilos.pantalla} data-ai-id="inventario">
+    <Pantalla aiId="inventario">
       <TituloPagina ayuda="Cuánto te queda de cada producto. Baja solo al vender y sube cuando llega un pedido.">
         Inventario
       </TituloPagina>
@@ -607,6 +608,6 @@ export function Inventario() {
           ))}
         </>
       )}
-    </main>
+    </Pantalla>
   )
 }

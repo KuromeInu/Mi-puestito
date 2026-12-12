@@ -11,6 +11,7 @@ import { FormularioNuevaOrden, FormularioVentaRapida, SelectorCliente } from './
 import { usePerifericos } from '../perifericos/almacen'
 import estilos from './Ventas.module.css'
 import { VentasRapidas } from './VentasRapidas'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Ventas (docs/03-modulos/Modulo-Ventas.md): panel de órdenes activas en
@@ -84,7 +85,7 @@ export function Ventas() {
   const cerrar = () => setFormulario('ninguno')
 
   return (
-    <main className={estilos.pantalla} data-ai-id="ventas">
+    <Pantalla ancho="amplio" aiId="ventas">
       <div className={estilos.cabecera}>
         <TituloPagina ayuda="Cada mesa o cliente es una orden. Agrega lo que lleva y, al terminar, cobra o déjalo fiado.">
           Ventas
@@ -181,6 +182,6 @@ export function Ventas() {
       )}
 
       <VentasRapidas />
-    </main>
+    </Pantalla>
   )
 }

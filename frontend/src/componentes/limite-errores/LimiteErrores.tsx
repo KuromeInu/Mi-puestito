@@ -1,5 +1,6 @@
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
 import { Boton, Nota } from '../../ui/componentes'
+import { Pantalla } from '../../ui/Pantalla'
 import estilos from './LimiteErrores.module.css'
 
 /**
@@ -50,17 +51,19 @@ export class LimiteErrores extends Component<Props, Estado> {
     }
 
     return (
-      <div className={estilos.limite} data-ai-id={`error-modulo.${this.props.idModulo}`}>
-        <p className={estilos.titulo}>El módulo {this.props.nombreModulo} tuvo un problema</p>
-        <Nota>Los demás módulos siguen funcionando. Puedes intentar abrirlo de nuevo.</Nota>
-        <Boton
-          aiId={`error-modulo.${this.props.idModulo}.reintentar`}
-          variante="secundario"
-          onClick={this.reintentar}
-        >
-          Volver a intentar
-        </Boton>
-      </div>
+      <Pantalla aiId={`error-modulo.${this.props.idModulo}.pantalla`}>
+        <div className={estilos.limite} data-ai-id={`error-modulo.${this.props.idModulo}`}>
+          <p className={estilos.titulo}>El módulo {this.props.nombreModulo} tuvo un problema</p>
+          <Nota>Los demás módulos siguen funcionando. Puedes intentar abrirlo de nuevo.</Nota>
+          <Boton
+            aiId={`error-modulo.${this.props.idModulo}.reintentar`}
+            variante="secundario"
+            onClick={this.reintentar}
+          >
+            Volver a intentar
+          </Boton>
+        </div>
+      </Pantalla>
     )
   }
 }

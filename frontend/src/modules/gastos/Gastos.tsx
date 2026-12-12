@@ -14,6 +14,7 @@ import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { totales, useGastos } from './almacen'
 import estilos from './Gastos.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Gastos (docs/03-modulos/Modulo-Gastos.md, D-24, ADR-051): lo que sale de la caja, del puesto
@@ -195,7 +196,7 @@ export function Gastos() {
   const suma = totales(gastos)
 
   return (
-    <main className={estilos.pantalla} data-ai-id="gastos">
+    <Pantalla ancho="amplio" aiId="gastos">
       <div className={estilos.cabecera}>
         <TituloPagina ayuda="Lo que sale de la caja, del puesto o de la casa. Anotarlo te deja ver cuánto gana de verdad el negocio.">
           Gastos
@@ -284,6 +285,6 @@ export function Gastos() {
           ))}
         </ul>
       )}
-    </main>
+    </Pantalla>
   )
 }

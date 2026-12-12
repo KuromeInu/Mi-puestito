@@ -4,6 +4,7 @@ import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { useAvisos } from './almacen'
 import estilos from './Avisos.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Avisos (D-66): lo que el negocio le dice a cada persona (llegó un traslado, falta algo
@@ -72,7 +73,7 @@ export function Avisos() {
   }, [proyecto, iniciar])
 
   return (
-    <main className={estilos.pantalla} data-ai-id="avisos">
+    <Pantalla ancho="amplio" aiId="avisos">
       <TituloPagina ayuda="Lo que el negocio te avisa, y un botón para escribirle al dueño.">
         Avisos
       </TituloPagina>
@@ -109,6 +110,6 @@ export function Avisos() {
           </li>
         ))}
       </ul>
-    </main>
+    </Pantalla>
   )
 }

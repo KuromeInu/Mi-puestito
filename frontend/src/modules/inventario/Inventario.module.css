@@ -1,14 +1,5 @@
 /* Estilos del módulo Inventario. Solo tokens. */
 
-.pantalla {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: var(--esp-4) var(--esp-3) var(--esp-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-3);
-}
-
 .tarjeta,
 .formulario,
 .bloque {
@@ -39,7 +30,7 @@
 
 .filaCampos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
   gap: var(--esp-2);
 }
 

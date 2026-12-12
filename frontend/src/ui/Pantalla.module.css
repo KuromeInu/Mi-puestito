@@ -1,0 +1,17 @@
+/* La página de cada módulo (ADR-069). ÚNICO lugar con el ancho de página.
+   Es el contenedor `pantalla` de las container queries (src/ui/cortes.ts). */
+
+.pantalla {
+  container: pantalla / inline-size;
+  width: 100%;
+  max-width: var(--ancho-pantalla);
+  margin: 0 auto;
+  padding: var(--esp-4) var(--esp-3) var(--esp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.amplio {
+  max-width: var(--ancho-pantalla-amplia);
+}

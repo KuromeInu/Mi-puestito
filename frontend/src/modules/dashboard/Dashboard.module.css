@@ -1,14 +1,5 @@
 /* Estilos del Dashboard (CSS Module: nada se filtra a otros módulos). Solo tokens. */
 
-.pantalla {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: var(--esp-4) var(--esp-3) var(--esp-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-2);
-}
-
 .cabecera {
   display: flex;
   justify-content: space-between;
@@ -134,10 +125,10 @@
 
 .acciones > button {
   flex: 1;
-  min-width: min(14rem, 100%);
+  min-width: var(--min-boton-fila);
 }
 
-@media (max-width: 760px) {
+@container pantalla (max-width: 36rem) {
   .resumen,
   .cuadricula {
     grid-template-columns: minmax(0, 1fr);
@@ -159,7 +150,7 @@
 
 .cuadriculaAccesos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
   gap: var(--esp-2);
 }
 
@@ -227,7 +218,7 @@
 
 /* Teléfono: dos por fila para que las cifras de la caja no queden muy abajo;
    "Registrar venta", lo más usado, ocupa la fila entera */
-@media (max-width: 600px) {
+@container pantalla (max-width: 28rem) {
   .cuadriculaAccesos {
     grid-template-columns: 1fr 1fr;
   }
@@ -254,7 +245,7 @@
 .camposApertura,
 .saldos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
   gap: var(--esp-2);
 }
 

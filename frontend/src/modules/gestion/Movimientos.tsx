@@ -10,6 +10,7 @@ import { CAUSAS_SALIDA } from '../inventario/causas'
 import { nombreDeLugar, useGestion } from './almacen'
 import { ElegirLugar, ElegirProducto } from './piezas'
 import estilos from './Gestion.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Ingresos (D-63) y salidas sin venta (D-64): lo que entra o sale del stock sin una compra
@@ -134,7 +135,7 @@ function MovimientoSimple({ tipo }: { tipo: 'ingreso' | 'salida' }) {
 export function Ingresos() {
   const irA = useNavegacion((estado) => estado.irA)
   return (
-    <main className={estilos.pantalla} data-ai-id="ingresos">
+    <Pantalla ancho="amplio" aiId="ingresos">
       <TituloPagina ayuda="Mercadería que entra sin comprarla: una yapa del proveedor, una devolución, lo que ya tenías.">
         Ingresos
       </TituloPagina>
@@ -146,19 +147,19 @@ export function Ingresos() {
       </div>
       <OperacionesRechazadas />
       <MovimientoSimple tipo="ingreso" />
-    </main>
+    </Pantalla>
   )
 }
 
 export function Salidas() {
   return (
-    <main className={estilos.pantalla} data-ai-id="salidas">
+    <Pantalla ancho="amplio" aiId="salidas">
       <TituloPagina ayuda="Lo que sale sin venderse: vencido, dañado, regalado, para la casa o perdido.">
         Salidas sin venta
       </TituloPagina>
       <OperacionesRechazadas />
       <MovimientoSimple tipo="salida" />
-    </main>
+    </Pantalla>
   )
 }
 
@@ -213,7 +214,7 @@ export function Traslados() {
   }
 
   return (
-    <main className={estilos.pantalla} data-ai-id="traslados">
+    <Pantalla ancho="amplio" aiId="traslados">
       <TituloPagina ayuda="Mercadería que ya pasó de un puesto o estante a otro. El total no cambia: solo dónde está.">
         Traslados
       </TituloPagina>
@@ -326,6 +327,6 @@ export function Traslados() {
           )
         })}
       </ul>
-    </main>
+    </Pantalla>
   )
 }

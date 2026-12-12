@@ -6,6 +6,7 @@ import { useSincronizacion } from '../../sincronizacion/cola'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import estilos from './Analisis.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * ¿Cómo me va? (docs/03-modulos/Modulo-Analisis.md, Fase 7): ¿el puesto es rentable?
@@ -93,7 +94,7 @@ export function Analisis() {
   )
 
   return (
-    <main className={estilos.pantalla} data-ai-id="analisis">
+    <Pantalla aiId="analisis">
       <TituloPagina ayuda="Si el puesto deja ganancia: lo que vendiste, lo que pagaste y lo que te quedó libre.">
         ¿Cómo me va?
       </TituloPagina>
@@ -222,6 +223,6 @@ export function Analisis() {
           )}
         </>
       )}
-    </main>
+    </Pantalla>
   )
 }

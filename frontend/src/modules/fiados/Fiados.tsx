@@ -9,6 +9,7 @@ import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina } from '../../ui/componentes'
 import { productoPorNombre } from '../inventario/nombres'
 import estilos from './Fiados.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Fiados: quién debe y cuánto (deuda derivada en el servidor: Σ fiado −
@@ -96,7 +97,7 @@ export function Fiados() {
   }
 
   return (
-    <main className={estilos.pantalla} data-ai-id="fiados">
+    <Pantalla aiId="fiados">
       <TituloPagina ayuda="Quién te debe y cuánto. Cuando alguien te pague, toca su nombre y anota el pago.">
         Fiados
       </TituloPagina>
@@ -214,6 +215,6 @@ export function Fiados() {
           )
         })}
       </ul>
-    </main>
+    </Pantalla>
   )
 }

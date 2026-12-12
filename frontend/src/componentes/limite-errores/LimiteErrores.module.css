@@ -1,8 +1,6 @@
 /* Aviso de módulo caído. CSS Module. Solo tokens. */
 
 .limite {
-  max-width: 920px;
-  margin: var(--esp-4) auto;
   background: var(--color-superficie);
   border: 1px solid var(--color-linea);
   border-left: var(--esp-1) solid var(--color-peligro);

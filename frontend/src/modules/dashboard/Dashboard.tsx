@@ -11,7 +11,8 @@ import { EnCaja } from './EnCaja'
 import { ElegirPuesto } from '../../componentes/puesto/ElegirPuesto'
 import { estaAtrasado, formatearFechaLarga, formatearFechaRelativa } from './formato'
 import { Icono, type NombreIcono } from '../../ui/iconos'
-import type { Pantalla } from '../../stores/navegacion'
+import type { Pantalla as Destino } from '../../stores/navegacion'
+import { Pantalla } from '../../ui/Pantalla'
 
 /**
  * Lo que más se hace en el puesto, en botones grandes con dibujo y explicación.
@@ -22,7 +23,7 @@ const ACCESOS: {
   icono: NombreIcono
   texto: string
   ayuda: string
-  destino: Pantalla
+  destino: Destino
   ventaRapida?: boolean
 }[] = [
   {
@@ -131,7 +132,7 @@ export function Dashboard() {
   const accesos = ACCESOS.filter(({ destino }) => rolAlcanza(rol, rolDePantalla(destino)))
 
   return (
-    <main className={estilos.pantalla} data-ai-id="dashboard">
+    <Pantalla aiId="dashboard">
       <div className={estilos.cabecera}>
         <TituloPagina>Caja de hoy</TituloPagina>
         <span className={estilos.fecha} data-ai-id="dashboard.fecha">
@@ -198,7 +199,7 @@ export function Dashboard() {
 
       {!datos && !error && <Nota>Leyendo la caja…</Nota>}
       {datos && <ContenidoCaja resumen={datos.resumen} />}
-    </main>
+    </Pantalla>
   )
 }
 

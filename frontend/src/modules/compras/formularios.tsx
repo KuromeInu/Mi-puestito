@@ -14,6 +14,7 @@ import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion 
 import { usePuesto } from '../../stores/puesto'
 import { diaPeruano, useCompras, type EntradaRecepcion, type ItemNuevo } from './almacen'
 import estilos from './Compras.module.css'
+import { Pantalla } from '../../ui/Pantalla'
 
 // ---------------------------------------------------------------- proveedor
 
@@ -231,7 +232,7 @@ export function NuevoPedido({ alTerminar }: { alTerminar: () => void }) {
   }
 
   return (
-    <main className={estilos.pantalla} data-ai-id="compras.nuevo">
+    <Pantalla aiId="compras.nuevo">
       <TituloPagina>Nuevo pedido</TituloPagina>
       {!proveedor ? (
         <>
@@ -377,7 +378,7 @@ export function NuevoPedido({ alTerminar }: { alTerminar: () => void }) {
           </div>
         </>
       )}
-    </main>
+    </Pantalla>
   )
 }
 
@@ -479,7 +480,7 @@ export function ChecklistRecepcion({
   }
 
   return (
-    <main className={estilos.pantalla} data-ai-id="compras.recepcion">
+    <Pantalla aiId="compras.recepcion">
       <TituloPagina>{`Llegó el pedido de ${orden.proveedor}`}</TituloPagina>
       <Nota>Revisa cada producto. Lo que marques como pendiente queda para cuando llegue.</Nota>
       {error && <Aviso tipo="error">{error}</Aviso>}
@@ -618,6 +619,6 @@ export function ChecklistRecepcion({
           Volver sin guardar
         </Boton>
       </div>
-    </main>
+    </Pantalla>
   )
 }

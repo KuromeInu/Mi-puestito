@@ -1,14 +1,5 @@
 /* Estilos del módulo Ventas (CSS Module: nada se filtra a otros módulos). Solo tokens. */
 
-.pantalla {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: var(--esp-4) var(--esp-3) var(--esp-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-3);
-}
-
 .cabecera {
   display: flex;
   flex-wrap: wrap;
@@ -172,14 +163,30 @@
 /* Dos columnas solo si caben de verdad: en una tablet vertical se apilan */
 .filaCampos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
   gap: var(--esp-2);
 }
 
-.cobro {
+/* La orden entera: la rejilla de arriba y, al final, la zona de cobro */
+.orden {
   display: flex;
   flex-direction: column;
+  gap: var(--esp-3);
+}
+
+/* Cobrar siempre a la vista sin desplazarse, con cualquier letra (Orden 5, P1): si la orden
+   es más alta que la ventana, el cobro se queda fijo abajo mientras se ve la orden. */
+.zonaCobro {
+  position: sticky;
+  bottom: var(--hueco-inferior);
+  z-index: 1;
+}
+
+.cobro {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--min-boton-fila), 1fr));
   gap: var(--esp-2);
+  box-shadow: var(--sombra-barra);
 }
 
 .resultados {
@@ -196,9 +203,16 @@
   padding: var(--esp-5) var(--esp-3);
 }
 
-@media (max-width: 760px) {
+/* La orden y el producto lado a lado solo si la columna derecha queda ancha (ADR-069):
+   con letra grande o menú abierto se apilan, y el cobro sigue a la vista (abajo, fijo). */
+@container pantalla (max-width: 46rem) {
   /* minmax(0, …): con 1fr a secas, un contenido ancho desborda la pantalla */
-  .detalle,
+  .detalle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container pantalla (max-width: 36rem) {
   .filaCampos {
     grid-template-columns: minmax(0, 1fr);
   }
