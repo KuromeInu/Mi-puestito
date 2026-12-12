@@ -828,6 +828,42 @@ def test_si_todos_inventan_lo_dice_y_ofrece_la_caja(monkeypatch):
     assert respuesta.acciones[0]["pantalla"] == "caja"
 
 
+def test_dice_que_lleno_la_orden_sin_productos_y_responde_el_siguiente(monkeypatch):
+    # nemotron-3.5-bolt-e4b copiaba la frase del ejemplo y olvidaba las líneas VENTA (2026-12-12)
+    import asyncio
+
+    from ia import servicio
+
+    llamadas = _falsear_modelos(monkeypatch, {
+        "olvida": "Te dejé la orden llenada. Revísala y toca «Guardar orden».",
+        "completo": "Te la dejé lista. Revísala y toca «Guardar orden».\nVENTA: 0.5 x Arroz Costeño\nPARA: Sr. Eduardo",
+    })
+    respuesta = asyncio.run(servicio.preguntar("medio kilo de arroz para el señor Eduardo", "{}"))
+    assert llamadas == ["olvida", "completo"]
+    assert respuesta.modelo == "completo"
+    assert [(i["cantidad"], i["nombre"]) for i in respuesta.borrador] == [("0.5", "Arroz Costeño")]
+
+
+def test_si_ninguno_trae_los_productos_se_los_pide_al_operador(cliente, cabeceras_demo, monkeypatch):
+    from ia import borrador
+
+    _falsear_modelos(monkeypatch, {"a": "Te dejé la orden llenada.", "b": "Revisa la orden y toca «Guardar orden»."})
+    datos = preguntar(cliente, cabeceras_demo, "medio kilo de arroz").json()
+    assert datos["respuesta"] == borrador.PEDIR_PRODUCTOS
+    assert not datos["borrador"]
+
+
+def test_guardar_orden_a_secas_no_se_descarta(monkeypatch):
+    # Con una orden ya llenada, "toca «Guardar orden»" es la respuesta correcta: no hay que repreguntar
+    import asyncio
+
+    from ia import servicio
+
+    llamadas = _falsear_modelos(monkeypatch, {"unico": "Yo no guardo ventas: toca «Guardar orden» en Ventas.", "otro": "x"})
+    respuesta = asyncio.run(servicio.preguntar("guárdala", "{}"))
+    assert llamadas == ["unico"] and "Guardar orden" in respuesta.texto
+
+
 def test_un_404_intermitente_se_reintenta_en_el_mismo_modelo(monkeypatch):
     # nemotron-3.5-bolt-e4b devolvió 404 en 1 de cada 3 llamadas (2026-11-01)
     import asyncio

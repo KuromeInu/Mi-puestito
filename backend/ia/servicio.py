@@ -101,8 +101,8 @@ Ejemplos: "quiero registrar 2 fideos anita a 4.80 cada uno" → VENTA: 2 x Fideo
 "una venta para la señora Lucía, 1 kilo de arroz" → estas dos líneas:
 VENTA: 1 x Arroz Costeño
 PARA: Sra. Lucía
-La app abre Ventas con la orden llenada. Háblale de tú, con una frase como «Te dejé la orden llenada. \
-Revísala y toca «Guardar orden».». \
+La app abre Ventas con la orden llenada. Háblale de tú en una frase corta que le pida revisarla y \
+tocar «Guardar orden»; esa frase nunca va sin las líneas VENTA. \
 En ese caso no agregues ACCION.
 - Si pide anotar que un cliente PAGÓ lo que debía, un GASTO o una MERMA (algo que se perdió o \
 venció), llénalo con UNA línea al final (el monto solo si el operador lo dijo; si no, déjalo vacío):
@@ -199,6 +199,7 @@ async def preguntar(
 
     ultimo_error: Exception | None = None
     alguna_cifra_rechazada = False
+    orden_sin_productos: RespuestaIA | None = None
     for modelo in config.modelos:
         texto = None
         for intento in range(REINTENTOS_TRANSITORIOS + 1):
@@ -226,6 +227,12 @@ async def preguntar(
             alguna_cifra_rechazada = True
             registro.warning("Respuesta de %s descartada: monto sin respaldo en los datos", modelo)
             continue
+        # "Te dejé la orden llenada" sin una sola línea VENTA es falso: responde el siguiente modelo
+        if not items and not formulario and borrador.DICE_QUE_LLENO_UNA_ORDEN.search(limpio):
+            registro.warning("Respuesta de %s descartada: dice que llenó la orden sin productos", modelo)
+            if orden_sin_productos is None:
+                orden_sin_productos = RespuestaIA(texto=limpio, modelo=modelo, acciones=acciones)
+            continue
         if not limpio and (items or formulario):
             limpio = TEXTO_SI_SOLO_HUBO_BORRADOR if items else TEXTO_SI_SOLO_HUBO_FORMULARIO
         elif not limpio and acciones:
@@ -241,6 +248,10 @@ async def preguntar(
             formulario=formulario,
             recuerdos=recuerdos,
         )
+
+    if orden_sin_productos is not None:
+        # Ningún modelo trajo los productos: el router le pide al operador que los diga (PEDIR_PRODUCTOS)
+        return orden_sin_productos
 
     if alguna_cifra_rechazada:
         # Mejor admitirlo que dar un monto dudoso: la pantalla sí tiene la cifra exacta

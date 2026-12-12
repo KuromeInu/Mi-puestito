@@ -41,6 +41,14 @@ _PRECIO_DE_RELLENO = re.compile(r"\s+a\s+(?:<[^>]*>|\.{2,}|_+|precio|\?+)\s*$", 
 # El texto del modelo habla de una orden llenada ("revisa la orden y toca Guardar orden")
 HABLA_DE_UNA_ORDEN_LLENADA = re.compile(r"guardar\s+orden|revisa\s+la\s+orden|orden\s+llenada", re.IGNORECASE)
 PEDIR_PRODUCTOS = "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."
+# El modelo asegura que YA llenó una orden ("te dejé la orden llenada"). Sin líneas VENTA es falso:
+# esa respuesta se descarta y responde el siguiente modelo (modelos pequeños copian la frase del ejemplo
+# y olvidan los productos). Más estricto que HABLA_DE_UNA_ORDEN_LLENADA: "toca «Guardar orden»" a secas
+# es una respuesta válida cuando la orden ya estaba llenada.
+DICE_QUE_LLENO_UNA_ORDEN = re.compile(
+    r"orden\s+(?:ya\s+)?llenada|dej[eé]\s+(?:lista\s+)?la\s+orden|llen[eé]\s+la\s+orden|revisa\s+la\s+orden",
+    re.IGNORECASE,
+)
 # Para quién es la orden ("PARA: Sra. Bertha"): será el nombre de la orden
 _PARA = re.compile(r"\s*\bPARA\s*:\s*(?P<nombre>[^\n]{1,60}?)\s*\.?\s*$", re.IGNORECASE | re.MULTILINE)
 

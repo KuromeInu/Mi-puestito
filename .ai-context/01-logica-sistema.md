@@ -210,6 +210,8 @@ tarjeta **"El Asistente llenó esta orden"**: nombre de la orden, producto, cant
 guardado hasta tocar **«Guardar orden»**. Invariantes, ninguna depende del modelo:
 
 - Solo hay orden llenada si el operador pidió registrar, en este mensaje o en el anterior ("regístrala por mí").
+- Si un modelo dice que llenó la orden y no trae ninguna línea `VENTA`, esa respuesta se descarta y responde el
+  siguiente modelo; si ninguno las trae, se le piden los productos al operador (`DICE_QUE_LLENO_UNA_ORDEN`).
 - **Un precio que el operador no dijo se descarta**: la línea queda con el precio del inventario, o en blanco.
 - Cada línea se enlaza con su producto si el nombre calza, sin importar mayúsculas, tildes ni plurales
   (`inventario/nombres.ts`): así descuenta stock al guardarse.
