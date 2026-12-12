@@ -58,6 +58,7 @@
   --lado-estante: 10rem;                 /* cuadro de un puesto o estante en Gestión */
   --min-columna: min(11rem, 100%);       /* columna mínima de una rejilla auto-fit (campos, tarjetas) */
   --min-boton-fila: min(14rem, 100%);    /* ancho mínimo de un botón que comparte fila */
+  --ancho-fila-cifra: 40rem;             /* tope de una fila etiqueta–monto: se leen juntos */
 
   /* ---- Asistente (los aplica componentes/asistente) ---- */
   --alto-hoja: 55dvh;                    /* hoja inferior en tablet de pie */

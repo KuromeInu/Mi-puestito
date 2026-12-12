@@ -20,6 +20,13 @@
   gap: var(--esp-2);
 }
 
+/* Etiqueta y monto se leen juntos: en un monitor ancho no se separan de punta a punta
+   (Auditora 13a, 2560 px) */
+.fila,
+.resumen {
+  max-inline-size: var(--ancho-fila-cifra);
+}
+
 .fila {
   display: flex;
   justify-content: space-between;

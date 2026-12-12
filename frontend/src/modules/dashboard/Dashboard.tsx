@@ -140,6 +140,9 @@ export function Dashboard() {
         </span>
       </div>
 
+      {/* «Vendiste hoy» arriba de todo: se ve al entrar, con cualquier letra (Auditora 13b) */}
+      {datos && <ResumenHoy resumen={datos.resumen} />}
+
       <ElegirPuesto />
 
       {/* Lo primero del día: con cuánto se empieza, y luego cuánto hay (D-24) */}
@@ -204,6 +207,26 @@ export function Dashboard() {
   )
 }
 
+/** Lo primero que se ve al entrar: cuánto vendiste hoy y cuánto necesitas mañana (Auditora 13b). */
+function ResumenHoy({ resumen }: { resumen: ResumenCaja }) {
+  return (
+    <section className={estilos.resumen}>
+      <Tarjeta aiId="dashboard.ventas-hoy">
+        <div className={estilos.etiqueta}>Vendiste hoy</div>
+        <Monto centimos={resumen.ventasHoy} tamano="grande" tono="ingreso" />
+        <Nota>
+          {resumen.ventasCerradas} {resumen.ventasCerradas === 1 ? 'venta cobrada' : 'ventas cobradas'}
+        </Nota>
+      </Tarjeta>
+      <Tarjeta aiId="dashboard.proyeccion-manana">
+        <div className={estilos.etiqueta}>Mañana necesitas en caja</div>
+        <Monto centimos={resumen.proyeccionManana} tamano="grande" tono="pendiente" />
+        <Nota>{resumen.motivoProyeccion}</Nota>
+      </Tarjeta>
+    </section>
+  )
+}
+
 function ContenidoCaja({ resumen }: { resumen: ResumenCaja }) {
   const irA = useNavegacion((estado) => estado.irA)
   const puedeVerProductos = rolAlcanza(
@@ -227,20 +250,6 @@ function ContenidoCaja({ resumen }: { resumen: ResumenCaja }) {
           )}
         </div>
       )}
-      <section className={estilos.resumen}>
-        <Tarjeta aiId="dashboard.ventas-hoy">
-          <div className={estilos.etiqueta}>Vendiste hoy</div>
-          <Monto centimos={resumen.ventasHoy} tamano="grande" tono="ingreso" />
-          <Nota>
-            {resumen.ventasCerradas} {resumen.ventasCerradas === 1 ? 'venta cobrada' : 'ventas cobradas'}
-          </Nota>
-        </Tarjeta>
-        <Tarjeta aiId="dashboard.proyeccion-manana">
-          <div className={estilos.etiqueta}>Mañana necesitas en caja</div>
-          <Monto centimos={resumen.proyeccionManana} tamano="grande" tono="pendiente" />
-          <Nota>{resumen.motivoProyeccion}</Nota>
-        </Tarjeta>
-      </section>
 
       <TituloSeccion>Órdenes abiertas ahora</TituloSeccion>
       {resumen.ordenesActivas.length === 0 ? (
