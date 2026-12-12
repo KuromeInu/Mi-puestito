@@ -421,7 +421,7 @@
   reciben ESC/POS (tickets) o TSPL (etiquetas) directo por USB.
 - **Implicaciones**: si falta la balanza o la impresora, el peso se escribe a mano y el ticket queda en "Reimprimir".
   El peso se sugiere y el operador lo confirma (patrón de ADR-049); el monto sigue calculado en el servidor (D-11).
-- **Implementado en la rama `feat/equipos-conectados`** (2026-12-10, todavía no en `main`), con dos cambios sobre el
+- **Implementado** (2026-12-10; en `main` desde el 2026-12-12), con dos cambios sobre el
   plan:
   - El peso se pide cuando la vendedora toca «Usar el peso de la balanza» (`GET /api/perifericos/balanza/peso`), no por
     SSE. Es más simple, funciona sin canal abierto y la sugerencia se ve antes de confirmarla. El servidor espera hasta
@@ -437,7 +437,7 @@
 - **Decisión**: `MI_PUESTITO_RED=lan` hace que el servidor escuche en la red local, siempre con TLS. Sin certificado, no
   arranca en modo LAN. El certificado se obtiene según ADR-067.
 - **Implicaciones**: hay que actualizar `Distribucion-Escritorio.md` (decisiones 24–26) cuando se implemente (D-40).
-- **Implementado en la rama `feat/equipos-conectados`** (2026-12-11, todavía no en `main`):
+- **Implementado** (2026-12-11; en `main` desde el 2026-12-12):
   - Otro punto de entrada, `backend/servidor_puesto.py`; el ejecutable (`escritorio.py`) sigue en `127.0.0.1`.
   - `backend/red.py` valida antes de abrir el puerto: nombre (no una IP), certificado y llave presentes, llave sin
     permisos para otros (`chmod 600`), certificado vigente y que cubra el nombre. Si algo falla, sale con 78 y el
@@ -617,7 +617,7 @@
 - **Implicaciones**: el puesto necesita internet al menos para renovar (ADR-063). El token de la API del DNS es un
   secreto fuera del repo, limitado a esa zona (D-37). El celular debe tener "DNS privado" en automático. Costo: el
   dominio (≈ USD 10 al año). Los QR no llevan el nombre ni la IP, así que no se reimprimen (ADR-060).
-- **Implementado en la rama `feat/equipos-conectados`** (2026-12-11), en `scripts/puesto/` con guía paso a paso:
+- **Implementado** (2026-12-11; en `main` desde el 2026-12-12), en `scripts/puesto/` con guía paso a paso:
   - `certificado.sh pedir | renovar` con **lego v4.35.2** (opciones verificadas en su código y con el binario):
     `--dns duckdns` (`DUCKDNS_TOKEN`) o `--dns cloudflare` (`CF_DNS_API_TOKEN`), `--dns.resolvers` públicos para no
     preguntarle al `dnsmasq` de la laptop, `renew --dynamic` (renueva con 1/3 de vida, sirve para 64 y 45 días) y un

@@ -60,7 +60,7 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
-| GET | `/api/salud` | – | `SaludSalida {estado, modulos_degradados, eventos_con_fallas, red: RedSalida {modo, nombre, certificado_vence_en_dias, certificado_por_vencer}}` | Responde `ok` aunque haya módulos caídos; el humo del ejecutable exige `modulos_degradados == []` (ADR-029). `red` (rama `feat/equipos-conectados`): en `lan`, `certificado_por_vencer` con ≤ 10 días o si no se puede leer (ADR-067) |
+| GET | `/api/salud` | – | `SaludSalida {estado, modulos_degradados, eventos_con_fallas, red: RedSalida {modo, nombre, certificado_vence_en_dias, certificado_por_vencer}}` | Responde `ok` aunque haya módulos caídos; el humo del ejecutable exige `modulos_degradados == []` (ADR-029). `red` (modo red local, ADR-058): en `lan`, `certificado_por_vencer` con ≤ 10 días o si no se puede leer (ADR-067) |
 | POST | `/api/auth/ingresar` | `IngresoEntrada {nombre_usuario, pin}` | `IngresoSalida {token, proyecto, nombre_proyecto, es_real, usuario, rol}` | `401` credenciales, `429` espera |
 | GET | `/api/auth/cuentas` | – | `CuentaVisible[] {nombre_usuario, nombre_proyecto, es_real, rol}` | Para la pantalla de ingreso; nunca incluye PIN, hash ni sal |
 
@@ -230,7 +230,7 @@ Los demás avisos los crean los módulos por el evento `aviso.nuevo` (pérdida, 
 
 `VentaEntrada` y `VentaSalida` suman `puesto_uuid?`: el puesto del celular. Las ventas son de cualquier rol.
 
-### Equipos del puesto (token, ADR-057 · rama `feat/equipos-conectados`)
+### Equipos del puesto (token, ADR-057)
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|

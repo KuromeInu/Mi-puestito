@@ -4,8 +4,8 @@
 
 > Cómo corre la app en un puesto real: una laptop cerrada hace de servidor y los celulares son la caja y la gestión.
 > Decisiones completas en `.ai-context/04-decisiones.md` (ADR-053 a 067) y resumen en [[Decisiones-Tecnicas]].
-> Estado: **roles, zonas y puestos en `main`**; periféricos y **modo red local con HTTPS** en la rama
-> `feat/equipos-conectados` (2026-12-11). Pendientes y orden en `.ai-context/05-deuda-tecnica-higiene.md`.
+> Estado: roles, zonas, puestos, periféricos y **modo red local con HTTPS** implementados (en `main` desde el
+> 2026-12-12). Falta la prueba con los equipos reales (D-71). Pendientes y orden en `.ai-context/05-deuda-tecnica-higiene.md`.
 
 ## La idea en una frase
 

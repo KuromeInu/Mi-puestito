@@ -224,7 +224,7 @@ Decidida el 2026-12-10 con el owner (ADR-053 a 067 en `.ai-context/04-decisiones
 - [x] Roles y zonas Vender / Gestionar (D-43, D-62) — 2026-12-10, en `main`
 - [x] Puestos, estantes, ingresos, salidas sin venta y traslados (D-56, D-63, D-64, D-57, D-58) en [[Modulo-Inventario]]
   — 2026-12-10, en `main`
-- [ ] Balanza e impresora (D-39, D-47, D-55) — rama `feat/equipos-conectados`
+- [ ] Balanza e impresora (D-39, D-47, D-55) — código en `main` desde el 2026-12-12; falta ajustarlo con los equipos reales
 - [ ] Etiquetas QR (hecho en hoja desde el navegador; falta el rollo térmico), reposición y avisos en tiempo real
   (D-44, D-45, D-46). Avisos por rol: hecho
 

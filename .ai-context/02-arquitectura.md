@@ -137,7 +137,7 @@ flowchart LR
 
 | Capa | Mecanismo | Archivo |
 |---|---|---|
-| Red | Escritorio: solo `127.0.0.1`. Puesto (`MI_PUESTITO_RED=lan`, rama `feat/equipos-conectados`): todas las interfaces, **siempre TLS**; no arranca sin certificado válido para el nombre; solo atiende al nombre del puesto (contra DNS rebinding) y agrega HSTS, `nosniff`, `X-Frame-Options` y `Permissions-Policy` | `backend/escritorio.py`, `backend/red.py`, `backend/servidor_puesto.py` |
+| Red | Escritorio: solo `127.0.0.1`. Puesto (`MI_PUESTITO_RED=lan`): todas las interfaces, **siempre TLS**; no arranca sin certificado válido para el nombre; solo atiende al nombre del puesto (contra DNS rebinding) y agrega HSTS, `nosniff`, `X-Frame-Options` y `Permissions-Policy` | `backend/escritorio.py`, `backend/red.py`, `backend/servidor_puesto.py` |
 | Identidad | Usuario + PIN (PBKDF2-SHA256, 100k iteraciones, sal por usuario); 5 fallos → espera exponencial | `backend/seguridad.py` |
 | Sesión | Token `proyecto:usuario:rol:vence:HMAC` de 12 h; en `production` el secreto es obligatorio; en local se conserva en `sesion.key` para sobrevivir al reinicio | `backend/seguridad.py` |
 | Permisos | Rol escalonado `vendedor` < `gestor` < `dueno`, releído de `usuarios.json` en cada petición; `solo_gestor` / `solo_dueno` en cada router; la UI solo esconde lo que el servidor ya niega (ADR-059) | `backend/seguridad.py` |
@@ -147,7 +147,7 @@ flowchart LR
 | Copias de datos | Identifican su negocio; lo recibido se revisa antes de tocar nada y lo anterior se conserva (ADR-044) | `backend/modules/respaldo/servicio.py` |
 | Repo público | `.gitignore` + `backend/tests/test_higiene_repo.py` + gitleaks sobre todo el historial en CI; permisos de Claude Code niegan leer `.env`, bases y registros | `.gitignore`, `.claude/settings.json` |
 
-## 5. Piloto en el puesto: red local, certificado y zonas **[roles y zonas implementados; red y periféricos en la rama `feat/equipos-conectados`]**
+## 5. Piloto en el puesto: red local, certificado y zonas **[implementado: roles, zonas, periféricos y red local con HTTPS; falta la prueba con equipos reales, D-71]**
 
 Revisión del 2026-12-09/10 (ADR-053 a 067). La topología **D**: una laptop Linux cerrada es el servidor y los celulares
 son la caja y la gestión.
@@ -180,10 +180,10 @@ flowchart LR
 | Periféricos | En el backend, no en el navegador | 057 |
 | Roles y zonas | `dueno` > `gestor` > `vendedor`; zonas Vender, Gestionar y Del dueño; permisos en el servidor. **Implementado** | 059, 066 |
 
-Seguridad (tabla de la sección 4): la capa **Red** ya tiene el modo "LAN explícita y siempre con TLS" en la rama
-`feat/equipos-conectados` (2026-12-11). La capa **Sesión** ya lleva usuario y rol en el token (2026-12-10).
+Seguridad (tabla de la sección 4): la capa **Red** ya tiene el modo "LAN explícita y siempre con TLS" (2026-12-11, en `main`
+desde el 2026-12-12). La capa **Sesión** ya lleva usuario y rol en el token (2026-12-10).
 
-### Modo red local: cómo arranca (rama `feat/equipos-conectados`)
+### Modo red local: cómo arranca
 
 ```mermaid
 flowchart TD
