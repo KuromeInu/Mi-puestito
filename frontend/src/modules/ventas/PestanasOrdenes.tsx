@@ -32,18 +32,32 @@ export function PestanasOrdenes({ abiertas, seleccionada, seleccionar }: Props) 
     setHayDespues(fin - elemento.scrollLeft > TOLERANCIA)
   }, [])
 
+  // Desplazamiento nativo (rueda, dedo, barra o «Ver más órdenes»): se mide en el cuadro
+  // siguiente, cuando el navegador ya movió la fila; y otra vez al terminar (Auditora U6)
+  useEffect(() => {
+    const elemento = fila.current
+    if (!elemento) return
+    let cuadro = 0
+    const alDesplazar = () => {
+      cancelAnimationFrame(cuadro)
+      cuadro = requestAnimationFrame(medir)
+    }
+    elemento.addEventListener('scroll', alDesplazar, { passive: true })
+    elemento.addEventListener('scrollend', medir)
+    return () => {
+      cancelAnimationFrame(cuadro)
+      elemento.removeEventListener('scroll', alDesplazar)
+      elemento.removeEventListener('scrollend', medir)
+    }
+  }, [medir])
+
   useEffect(() => {
     medir()
     const elemento = fila.current
     if (!elemento || typeof ResizeObserver === 'undefined') return
     const observador = new ResizeObserver(medir)
     observador.observe(elemento)
-    // El desplazamiento suave de «Ver más órdenes» termina después del último evento scroll
-    elemento.addEventListener('scrollend', medir)
-    return () => {
-      observador.disconnect()
-      elemento.removeEventListener('scrollend', medir)
-    }
+    return () => observador.disconnect()
   }, [medir, abiertas.length])
 
   const mover = (sentido: 1 | -1) => {
@@ -64,7 +78,6 @@ export function PestanasOrdenes({ abiertas, seleccionada, seleccionar }: Props) 
         role="tablist"
         aria-label="Órdenes abiertas"
         data-ai-id="ventas.ordenes"
-        onScroll={medir}
       >
         {abiertas.map((venta, indice) => {
           const activa = venta.uuid === seleccionada

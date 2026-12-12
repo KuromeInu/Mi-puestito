@@ -27,6 +27,7 @@ function medir(fila: HTMLElement, { ancho, contenido, desplazado }: Record<strin
   Object.defineProperty(fila, 'scrollWidth', { configurable: true, value: contenido })
   fila.scrollLeft = desplazado
   fireEvent.scroll(fila)
+  fireEvent(fila, new Event('scrollend')) // el navegador avisa al terminar de desplazar
 }
 
 describe('pestañas de órdenes en una fila (Orden 5, A3)', () => {
