@@ -31,14 +31,17 @@
 /* ---- Panel de órdenes activas: todas visibles, cambio con un toque ---- */
 .pestanas {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--esp-2);
+  /* Una sola fila: con muchas órdenes se desplaza de lado (el margen deja ver el foco) */
+  overflow-x: auto;
+  padding: var(--esp-1);
 }
 
 .pestana {
   font-family: var(--tipo-cuerpo);
   min-height: var(--tactil-min);
-  min-width: min(10rem, 100%);
+  flex: 0 0 auto;
+  min-width: min(10rem, 80%);
   padding: var(--esp-1) var(--esp-3);
   border-radius: var(--radio-m);
   border: 2px solid var(--borde-fuerte);
@@ -167,15 +170,15 @@
   gap: var(--esp-2);
 }
 
-/* La orden entera: la rejilla de arriba y, al final, la zona de cobro */
+/* La orden: lista | producto */
 .orden {
   display: flex;
   flex-direction: column;
   gap: var(--esp-3);
 }
 
-/* Cobrar siempre a la vista sin desplazarse, con cualquier letra (Orden 5, P1): si la orden
-   es más alta que la ventana, el cobro se queda fijo abajo mientras se ve la orden. */
+/* Cobrar siempre a la vista sin desplazarse, con cualquier letra (ADR-069): hija directa de la
+   Pantalla, se queda fija abajo desde que se entra, encima de la hoja del Asistente. */
 .zonaCobro {
   position: sticky;
   bottom: var(--hueco-inferior);
@@ -183,10 +186,37 @@
 }
 
 .cobro {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--min-boton-fila), 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--esp-2);
   box-shadow: var(--sombra-barra);
+}
+
+.otrosCobros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
+  gap: var(--esp-2);
+}
+
+/* Lo principal al final, junto al borde de abajo: el total y «Cobrar en efectivo» */
+.cobroPrincipal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.totalCobro {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+  font-size: var(--tam-subtitulo);
+  font-weight: 600;
+}
+
+.botonPrincipal {
+  flex: 1 1 var(--min-boton-fila);
 }
 
 .resultados {
@@ -210,14 +240,21 @@
   .detalle {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Cabecera compacta: los tres botones en una sola fila debajo del título */
+  .cabecera {
+    gap: var(--esp-1);
+  }
+  .accionesCabecera {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--esp-1);
+  }
 }
 
 @container pantalla (max-width: 36rem) {
   .filaCampos {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .pestana {
-    flex: 1 1 100%;
   }
 }
 

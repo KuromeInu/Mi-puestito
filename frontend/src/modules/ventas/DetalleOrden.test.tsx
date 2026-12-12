@@ -34,14 +34,21 @@ const ORDEN: VentaCable = {
 describe('DetalleOrden: cobrar siempre a la vista (Orden 5, P1)', () => {
   afterEach(cleanup)
 
-  it('los botones de cobro van en la zona fija de abajo, fuera de la rejilla de dos columnas', () => {
-    render(<DetalleOrden cable={ORDEN} posicion={1} />)
-    const zona = document.querySelector('[data-ai-id="ventas.orden-orden-prueba.zona-cobro"]')
-    expect(zona, 'falta la zona de cobro').not.toBeNull()
-    const cobrar = screen.getByRole('button', { name: 'Cobrar en efectivo' })
-    expect(zona?.contains(cobrar)).toBe(true)
-    // Hija directa de la orden: así se queda fija mientras se ve CUALQUIER parte de la orden
-    expect(zona?.parentElement?.getAttribute('data-ai-id')).toBe('ventas.orden-orden-prueba')
+  it('la zona de cobro es hija directa de la pantalla (fija desde que se entra) y trae el total', () => {
+    render(
+      <main data-ai-id="ventas">
+        <DetalleOrden cable={ORDEN} posicion={1} />
+      </main>,
+    )
+    const zona = screen.getByRole('region', { name: 'Cobrar Mesa 1' })
+    expect(zona.getAttribute('data-ai-id')).toBe('ventas.orden-orden-prueba.zona-cobro')
+    // Hija de la Pantalla, no de la orden: así el sticky vale para toda la pantalla
+    expect(zona.parentElement?.getAttribute('data-ai-id')).toBe('ventas')
+    expect(zona.textContent).toContain('Total')
+    expect(zona.textContent).toContain('12.00')
+    // «Cobrar en efectivo» es lo último: si falta alto, lo que se corta es lo de arriba
+    const botones = [...zona.querySelectorAll('button')].map((boton) => boton.textContent)
+    expect(botones.at(-1)).toBe('Cobrar en efectivo')
   })
 
   it('la zona de cobro es sticky abajo y se apoya sobre la hoja del Asistente', () => {
