@@ -37,6 +37,37 @@
   padding: var(--esp-1);
 }
 
+.ordenesAbiertas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+/* Si no caben todas, el borde se desvanece hacia el lado donde hay más */
+.conDespues {
+  mask-image: linear-gradient(to right, var(--color-tinta) 85%, transparent);
+}
+.conAntes {
+  mask-image: linear-gradient(to left, var(--color-tinta) 85%, transparent);
+}
+.conAntes.conDespues {
+  mask-image: linear-gradient(to right, transparent, var(--color-tinta) 10% 90%, transparent);
+}
+
+.masOrdenes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-2);
+}
+
+.textoMasOrdenes {
+  flex: 1 1 auto;
+  font-size: var(--tam-nota);
+  color: var(--color-texto-suave);
+  font-weight: 600;
+}
+
 .pestana {
   font-family: var(--tipo-cuerpo);
   min-height: var(--tactil-min);
@@ -185,21 +216,30 @@
   z-index: 1;
 }
 
+/* Compacta: si cabe, todo en una fila (otros medios | total y efectivo); si no, dos filas */
 .cobro {
   display: flex;
-  flex-direction: column;
-  gap: var(--esp-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-2);
   box-shadow: var(--sombra-barra);
 }
 
+/* Más específico que la tarjeta base: menos relleno, para que quepa entre la barra y la hoja */
+.zonaCobro .cobro {
+  padding: var(--esp-2);
+}
+
 .otrosCobros {
+  flex: 1 1 var(--min-boton-fila);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
-  gap: var(--esp-2);
+  gap: var(--esp-1);
 }
 
 /* Lo principal al final, junto al borde de abajo: el total y «Cobrar en efectivo» */
 .cobroPrincipal {
+  flex: 1 1 var(--min-boton-fila);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -240,15 +280,17 @@
   .detalle {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* Cabecera compacta: los tres botones en una sola fila debajo del título */
+  /* Cabecera compacta */
   .cabecera {
     gap: var(--esp-1);
   }
+  /* Los botones a su ancho natural (sin partir el texto en dos líneas) y llenando la fila */
   .accionesCabecera {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--esp-1);
+  }
+  .accionesCabecera > button {
+    flex: 1 1 auto;
   }
 }
 

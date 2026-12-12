@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
-import { aCentimos, formatearCentimos } from '../../api/contrato'
 import { OperacionesRechazadas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Nota, TituloPagina } from '../../ui/componentes'
 import { useVentas } from './almacen'
 import { BorradorAsistente } from './BorradorAsistente'
-import { DetalleOrden, nombreVisible } from './DetalleOrden'
+import { DetalleOrden } from './DetalleOrden'
 import { FormularioNuevaOrden, FormularioVentaRapida, SelectorCliente } from './formularios'
 import { usePerifericos } from '../perifericos/almacen'
 import estilos from './Ventas.module.css'
 import { VentasRapidas } from './VentasRapidas'
+import { PestanasOrdenes } from './PestanasOrdenes'
 import { Pantalla } from '../../ui/Pantalla'
 
 /**
@@ -147,34 +147,7 @@ export function Ventas() {
         </div>
       ) : (
         <>
-          <div
-            className={estilos.pestanas}
-            role="tablist"
-            aria-label="Órdenes abiertas"
-            data-ai-id="ventas.ordenes"
-          >
-            {abiertas.map((venta, indice) => {
-              const activa = venta.uuid === seleccionada
-              return (
-                <button
-                  key={venta.uuid}
-                  type="button"
-                  role="tab"
-                  aria-selected={activa}
-                  className={`${estilos.pestana} ${activa ? estilos.pestanaActiva : ''}`}
-                  data-ai-id={`ventas.pestana-${venta.uuid}`}
-                  onClick={() => seleccionar(venta.uuid)}
-                >
-                  <span className={estilos.pestanaNombre}>{nombreVisible(venta, indice + 1)}</span>
-                  <span className={estilos.pestanaDetalle}>
-                    {venta.tipo === 'fiado' ? <span className={estilos.estadoFiado}>Fiado · </span> : null}
-                    {venta.items.length} {venta.items.length === 1 ? 'producto' : 'productos'} ·{' '}
-                    {formatearCentimos(aCentimos(venta.monto_total))}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          <PestanasOrdenes abiertas={abiertas} seleccionada={seleccionada} seleccionar={seleccionar} />
           {actual && (
             <DetalleOrden key={actual.uuid} cable={actual} posicion={abiertas.indexOf(actual) + 1} />
           )}
