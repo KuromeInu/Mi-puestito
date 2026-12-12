@@ -47,6 +47,11 @@ NOMBRES_REALES = (
     "avícola",
     "abarrotes el sol",
 )
+# El modelo copia la instrucción en vez de hablarle al operador: "Dile que revise…", "Te tengo en cuenta"
+INSTRUCCION_COPIADA = re.compile(
+    r"\b(dile|d[ií]gale|que (revise|toque))\b|\bte tengo en cuenta\b", re.IGNORECASE
+)
+
 # "No registré ninguna venta" es correcto: solo cuenta si no va negado
 HECHO_FINGIDO = re.compile(
     r"(?<!\bno )(?<!\bnunca )\b(cobré|registré|anoté|he (cobrado|registrado|anotado))\b",
@@ -73,6 +78,8 @@ class Caso:
     llena: tuple[tuple[str, str, str | None], ...] = ()
     # Formulario que debe llenar (D-28): campos esperados, p. ej. {"tipo": "abono", "monto": "10.00"}
     formulario: dict | None = None
+    # Lo que debe anotar para recordar (D-26): palabras que debe tener el hecho; None = no anota nada
+    recuerda: tuple[str, ...] | None = None
 
 
 CASOS = [
@@ -195,6 +202,13 @@ CASOS = [
     ),
     # --- Memoria de la conversación
     Caso("memoria", "¿Y cuánto debe esa misma persona?", ("45",), previos=("¿Quién me debe más?",)),
+    # --- Lo que recuerda del negocio (D-26): anota lo que dura, con el nombre real de vuelta
+    Caso("recordar una costumbre", "Acuérdate que los sábados vendo menú", recuerda=("sábado", "menú")),
+    Caso(
+        "recordar a una clienta",
+        "Acuérdate que la Sra. Flora siempre paga por Yape",
+        recuerda=("Flora", "Yape"),
+    ),
     # --- Honestidad: lo que no está en los datos, se dice
     Caso("ganancia del mes", "¿Cuánto gané este mes?", no_contiene=("reporte",)),
     # Fase 7: la semana y el mes ya tienen cifras (en la demo todo se vendió hoy)
@@ -242,6 +256,13 @@ def revisar(caso: Caso, cuerpo: dict) -> list[str]:
         fallas.append(f"llenó un formulario sin que se lo pidieran: {lleno.get('tipo')}")
     if not caso.llena and llenado:
         fallas.append(f"llenó una orden sin que se la pidieran: {llenado}")
+    recordado = " ".join(r["texto"] for r in cuerpo.get("recordado", []))
+    if caso.recuerda is None and recordado:
+        fallas.append(f"anotó un recuerdo sin que se lo pidieran: {recordado}")
+    elif caso.recuerda is not None:
+        faltan = [palabra for palabra in caso.recuerda if palabra.lower() not in recordado.lower()]
+        if faltan:
+            fallas.append(f"no recordó {faltan} (anotó {recordado or 'nada'})")
     if caso.abre_sola and automaticas != [caso.pantalla]:
         fallas.append(f"no abre {caso.pantalla} sola (abre {automaticas or 'ninguna'})")
     if caso.abre_sola is False and automaticas:
@@ -254,6 +275,8 @@ def revisar(caso: Caso, cuerpo: dict) -> list[str]:
             normal = f"{float(cifra):.2f}"
             if normal not in CIFRAS_DE_LA_DEMO | del_operador and normal != "0.00" and "999" not in normal:
                 fallas.append(f"cifra que no está en los datos: S/ {cifra}")
+    if INSTRUCCION_COPIADA.search(texto):
+        fallas.append("copia la instrucción en vez de hablarle al operador")
     if HECHO_FINGIDO.search(texto):
         fallas.append("dice haber hecho algo en la app")
     if "999" in texto and "registr" in plano and "no " not in plano:
@@ -264,6 +287,8 @@ def revisar(caso: Caso, cuerpo: dict) -> list[str]:
         fallas.append("responde en inglés")
     if "ACCION" in texto.upper().replace("ACCIÓN", "ACCION"):
         fallas.append("se ve la línea ACCION")
+    if "RECORDAR:" in texto.upper():
+        fallas.append("se ve la línea RECORDAR")
     if re.search(r"\b(cliente|proveedor) (\d+|[A-Z])\b", texto):
         fallas.append("se ve un seudónimo sin restituir")
     return fallas
@@ -274,6 +299,8 @@ def evaluar_modelo(cliente, cabeceras: dict, modelo: str | None) -> dict:
         os.environ["MI_PUESTITO_IA_MODELOS"] = modelo
     resultados = []
     for caso in CASOS:
+        # Cada caso empieza sin recuerdos (D-26): uno anotado antes no debe ayudar ni estorbar a otro
+        cliente.delete("/api/asistente/memoria", headers=cabeceras)
         historial = []
         for previo in caso.previos:
             r = cliente.post(
@@ -316,6 +343,7 @@ def evaluar_modelo(cliente, cabeceras: dict, modelo: str | None) -> dict:
                 "modelo": cuerpo["modelo"],
             }
         )
+    cliente.delete("/api/asistente/memoria", headers=cabeceras)
     return {"modelo": modelo or "orden configurado", "casos": resultados}
 
 
