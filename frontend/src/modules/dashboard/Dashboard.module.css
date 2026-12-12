@@ -128,9 +128,15 @@
   min-width: var(--min-boton-fila);
 }
 
+/* El resumen (dos cifras) sigue en dos columnas hasta el teléfono; la cuadrícula de tres se apila antes */
 @container pantalla (max-width: 36rem) {
-  .resumen,
   .cuadricula {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container pantalla (max-width: 28rem) {
+  .resumen {
     grid-template-columns: minmax(0, 1fr);
   }
 }
