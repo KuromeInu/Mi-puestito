@@ -36,6 +36,21 @@ describe('menú lateral compacto y plegable (Orden 13, ADR-072)', () => {
     expect(menu().contains(salir)).toBe(true)
   })
 
+  it('el menú tiene UN solo desplazamiento: la lista no se desplaza por su cuenta (Auditora 13f)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const css = readFileSync(join(__dirname, 'MenuLateral.module.css'), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    )
+    const regla = (clase: string) =>
+      new RegExp(`(?:^|\\})\\s*\\.${clase}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+    expect(regla('menu')).toMatch(/overflow-y:\s*auto/)
+    expect(regla('lista')).not.toMatch(/overflow/)
+    expect(regla('pie')).toMatch(/position:\s*sticky/)
+    expect(regla('pie')).toMatch(/bottom:\s*0/)
+  })
+
   it('con letra grande arranca compacto; «Ver menú completo» lo agranda y se recuerda por persona', () => {
     usePreferencias.setState({ tamanoLetra: 'grande' })
     render(<MenuLateral />)

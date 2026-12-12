@@ -14,8 +14,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
-  /* Lo que no cabe se desplaza DENTRO de la lista: la cabecera y «Salir» quedan a la vista */
-  overflow: hidden;
+  /* UN solo desplazamiento para todo el menú (Auditora 13f); «Salir» queda pegado al pie */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 0;
   transform: translateX(-105%);
   visibility: hidden;
 }
@@ -69,12 +71,9 @@
   }
 }
 
-/* La lista de pantallas: lo único que se desplaza */
+/* La lista de pantallas crece con el menú: no tiene desplazamiento propio */
 .lista {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
@@ -219,6 +218,32 @@
 }
 
 /* ---- Compacto: ícono y nombre; la línea de ayuda solo donde importa ---- */
+/* La cabecera no se come el alto: negocio y cuenta en una línea chica, sin la marca */
+.compacto .marca {
+  display: none;
+}
+
+.compacto .cabecera {
+  gap: 0;
+  padding-bottom: var(--esp-1);
+}
+
+.compacto .negocio,
+.compacto .cuenta {
+  font-size: var(--tam-rotulo);
+}
+
+.compacto .cerrar,
+.compacto .tamano {
+  min-height: var(--tactil-barra);
+  font-size: var(--tam-nota);
+}
+
+.compacto .icono {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
 .compacto .opciones {
   gap: var(--esp-1);
 }
@@ -251,9 +276,13 @@
   width: 100%;
 }
 
-/* ---- Pie: «Salir», siempre a la vista ---- */
+/* ---- Pie: «Salir», siempre a la vista (pegado abajo mientras se desplaza el menú) ---- */
 .pie {
-  padding-top: var(--esp-2);
+  position: sticky;
+  bottom: 0;
+  margin-inline: calc(var(--esp-3) * -1);
+  padding: var(--esp-2) var(--esp-3) var(--esp-3);
+  background: var(--color-superficie);
   border-top: 1px solid var(--color-linea);
 }
 
