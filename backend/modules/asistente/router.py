@@ -33,7 +33,13 @@ from ia.acciones import (
     solo_las_del_rol,
 )
 from ia.privacidad import Seudonimos, seudonimizar_resumen
-from ia.servicio import AsistenteNoDisponible, armar_mensajes, consolidar_recuerdos, preguntar
+from ia.servicio import (
+    TEXTO_SI_SOLO_HUBO_BORRADOR,
+    AsistenteNoDisponible,
+    armar_mensajes,
+    consolidar_recuerdos,
+    preguntar,
+)
 from seguridad import Cuenta, cuenta_autenticada, proyecto_autenticado, solo_dueno
 
 from . import recuerdos
@@ -227,6 +233,8 @@ async def preguntar_endpoint(
             {**item, "nombre": alias.reidentificar(item["nombre"])}
             for item in borrador.validar(respuesta.borrador, dicho)
         ]
+        # "Medio kilo" que el modelo escribió como 1: manda lo que dijo el operador
+        items = borrador.corregir_cantidad(items, [datos.mensaje, *reversed(del_operador)])
     # Pago de fiado, gasto o merma llenados (D-28): mismas reglas que la orden de venta
     formulario = None
     if respuesta.formulario and lo_pidio:
@@ -251,6 +259,13 @@ async def preguntar_endpoint(
         except Exception:  # noqa: BLE001 — no poder anotar no debe quitarle la respuesta al operador
             registro_de_errores.exception("No se pudo guardar lo que el Asistente debía recordar")
     texto = alias.reidentificar(respuesta.texto)
+    para = borrador.nombre_de_orden(alias.reidentificar(respuesta.para or ""))
+    # Red de seguridad: pidió una venta, dijo el producto y ningún modelo lo escribió en VENTA
+    if lo_pidio and not items and not formulario:
+        dicho_reciente_primero = [datos.mensaje, *reversed(del_operador)]
+        items, para = borrador.desde_lo_dicho(dicho_reciente_primero, _nombres_de_productos(sesion))
+        if items:
+            texto = TEXTO_SI_SOLO_HUBO_BORRADOR
     # Nunca "revisa la orden" si no hay orden llenada: el operador la buscaría y no estaría
     if not items and not formulario and borrador.HABLA_DE_UNA_ORDEN_LLENADA.search(texto):
         texto = borrador.PEDIR_PRODUCTOS
@@ -264,7 +279,7 @@ async def preguntar_endpoint(
             ),
         ),
         borrador=(
-            {"items": items, "para": alias.reidentificar(respuesta.para) if respuesta.para else None}
+            {"items": items, "para": para}
             if items
             else None
         ),

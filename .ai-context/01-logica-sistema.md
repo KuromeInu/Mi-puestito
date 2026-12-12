@@ -213,6 +213,15 @@ guardado hasta tocar **«Guardar orden»**. Invariantes, ninguna depende del mod
 - Si un modelo dice que llenó algo ("te dejé la orden llenada", "te lo dejé llenado", "toca «Guardar»") y no trae
   ninguna línea `VENTA` ni de formulario, esa respuesta se descarta y responde el siguiente modelo; si ninguno las
   trae, se le pide al operador lo que falta y nunca le llega la afirmación falsa (`DICE_QUE_LLENO_UNA_ORDEN`).
+- Lo que dijo el operador manda sobre lo que escribió el modelo (`ia/borrador.py`):
+  - con un solo producto, una fracción dicha ("medio kilo", "kilo y medio", "un cuarto", "1/2") reemplaza la
+    cantidad del modelo (`corregir_cantidad`); con dos fracciones no se adivina;
+  - un tratamiento solo ("señor", "la clienta", "doña") no es nombre de orden: queda sin nombre (`nombre_de_orden`);
+  - red de seguridad: si pidió una venta, nombró UN producto del inventario sin dudas y ningún modelo escribió
+    `VENTA`, la app arma la orden con lo dicho, sin precio (lo pone el inventario) (`desde_lo_dicho`). Con dos
+    candidatos, una pregunta o nada reconocible no se llena nada.
+- "Genera", "véndele", "haz", "nueva venta/orden" cuentan como pedido de hacer (`acciones.pide_ir_o_hacer`); el
+  pasado ("vendí", "generaste") no.
 - **Un precio que el operador no dijo se descarta**: la línea queda con el precio del inventario, o en blanco.
 - Cada línea se enlaza con su producto si el nombre calza, sin importar mayúsculas, tildes ni plurales
   (`inventario/nombres.ts`): así descuenta stock al guardarse.

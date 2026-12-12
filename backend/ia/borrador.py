@@ -18,6 +18,7 @@ Reglas que no dependen del modelo:
 """
 
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 
 from .cifras import _numeros
@@ -100,3 +101,136 @@ def validar(items: list[dict[str, str | None]], dicho_por_el_operador: str) -> l
         {**item, "precio": item["precio"] if item["precio"] and Decimal(item["precio"]) in dichos else None}
         for item in items
     ]
+
+
+# ---- Lo que el operador dijo manda sobre lo que escribió el modelo ----
+
+_UNIDAD = r"(?:kilos?|kg|k|litros?|lt|l)"
+_ENTEROS = {"un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5}
+# Fracciones que se dicen al vender a granel: "medio kilo", "kilo y medio", "dos kilos y medio",
+# "un cuarto (de kilo)", "tres cuartos", "1/2 kilo". Los enteros con cifras los escribe bien el modelo.
+_FRACCION = re.compile(
+    rf"\b(?P<entero>\d+|un|una|uno|dos|tres|cuatro|cinco)?\s*{_UNIDAD}\s+y\s+medio\b"
+    rf"|(?<!por )(?<!en )\bmedio\s+(?:{_UNIDAD}\b|de\b)"
+    r"|\btres\s+cuartos\b"
+    rf"|\b(?:un\s+)?cuarto\s+(?:de\s+)?(?:{_UNIDAD}\b|de\b)"
+    r"|(?<![\d/])(?P<num>1|3)\s*/\s*(?P<den>2|4)(?![\d/])",
+    re.IGNORECASE,
+)
+
+
+def cantidad_dicha(texto: str) -> Decimal | None:
+    """La cantidad a granel que dijo el operador, si dijo exactamente una ("medio kilo" → 0.5)."""
+    halladas = set()
+    for m in _FRACCION.finditer(texto):
+        frase = m.group(0).lower()
+        if m["den"]:
+            halladas.add(Decimal(m["num"]) / Decimal(m["den"]))
+        elif "y medio" in frase:
+            entero = m["entero"]
+            base = Decimal(_ENTEROS.get(entero.lower(), entero)) if entero else Decimal(1)
+            halladas.add(base + Decimal("0.5"))
+        elif frase.startswith("tres"):
+            halladas.add(Decimal("0.75"))
+        elif "cuarto" in frase:
+            halladas.add(Decimal("0.25"))
+        else:
+            halladas.add(Decimal("0.5"))
+    return halladas.pop() if len(halladas) == 1 else None
+
+
+def corregir_cantidad(items: list[dict[str, str | None]], dicho: list[str]) -> list[dict[str, str | None]]:
+    """Con un solo producto, la fracción que dijo el operador reemplaza la cantidad del modelo.
+
+    `dicho`: los mensajes del operador, el más reciente primero; manda el primero que tenga una.
+    Los modelos pequeños escriben "1 x Arroz" para "medio kilo de arroz".
+    """
+    if len(items) != 1:
+        return items
+    for texto in dicho:
+        cantidad = cantidad_dicha(texto)
+        if cantidad is not None:
+            return [{**items[0], "cantidad": f"{cantidad.normalize():f}"}]
+    return items
+
+
+# "PARA: señor" no es un nombre: la orden queda sin nombre antes que con uno falso
+_SOLO_TRATAMIENTO = re.compile(
+    r"^(?:(?:el|la|al|a\s+la|del|de\s+la)\s+)?"
+    r"(?:se[ñn]or(?:a|ita)?|sr|sra|srta|don|do[ñn]a|client[ea]|caserit[oa]|casera?o?|vecin[oa]|joven|amig[oa])\.?$",
+    re.IGNORECASE,
+)
+
+
+def nombre_de_orden(para: str | None) -> str | None:
+    """El nombre de la orden, o None si el modelo solo puso un tratamiento ("señor", "la clienta")."""
+    if not para or _SOLO_TRATAMIENTO.match(para.strip()):
+        return None
+    return para
+
+
+# ---- Red de seguridad: ningún modelo trajo los productos, pero el operador sí los dijo ----
+
+_PALABRA_NUMERO = {
+    "un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5,
+    "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10,
+}
+_ENVASE = r"(?:kilos?|kg|unidades?|bolsas?|paquetes?|latas?|botellas?|sobres?|cajas?)"
+_PREGUNTA = re.compile(
+    r"\?|^\s*(?:cu[aá]nt[oa]s?|cu[aá]l|qu[eé]|d[oó]nde|c[oó]mo|por\s+qu[eé])\b", re.IGNORECASE
+)
+_CLIENTE_DICHO = re.compile(
+    r"\bpara\s+(?:el|la)\s+(?P<nombre>(?:se[ñn]or(?:a|ita)?|sr|sra|srta|don|do[ñn]a)\.?\s+"
+    r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)",
+)
+
+
+def _plano(texto: str) -> str:
+    """Minúsculas, sin tildes ni signos: "Azúcar Rubia" → "azucar rubia"."""
+    sin_tildes = "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^a-z0-9ñ]+", " ", sin_tildes.lower()).split())
+
+
+def _menciona(texto_plano: str, palabra: str) -> bool:
+    return re.search(rf"\b{re.escape(palabra)}(?:e?s)?\b", texto_plano) is not None
+
+
+def _cantidad_antes(texto_plano: str, palabra: str) -> Decimal | None:
+    numero = r"(?P<n>\d+(?:[.,]\d+)?|" + "|".join(_PALABRA_NUMERO) + r")"
+    m = re.search(rf"\b{numero}\s+(?:{_ENVASE}\s+)?(?:de\s+)?{re.escape(palabra)}", texto_plano)
+    if not m:
+        return None
+    valor = m["n"]
+    return Decimal(_PALABRA_NUMERO[valor]) if valor in _PALABRA_NUMERO else _decimal(valor)
+
+
+def desde_lo_dicho(dicho: list[str], productos: list[str]) -> tuple[list[dict[str, str | None]], str | None]:
+    """La orden a partir de lo que dijo el operador, si nombró UN producto del inventario sin dudas.
+
+    `dicho`: mensajes del operador, el más reciente primero. Un producto se reconoce por su nombre
+    completo o por su primera palabra si ningún otro producto la comparte ("arroz" con un solo arroz).
+    Con dos candidatos, una pregunta o nada reconocible, no se llena nada: se le piden los productos.
+    """
+    if not dicho or _PREGUNTA.search(dicho[0]):
+        return [], None
+    claves = []
+    for producto in productos:
+        palabras = [w for w in _plano(producto).split() if len(w) >= 3]
+        if palabras:
+            claves.append((producto, palabras))
+    for texto in dicho:
+        plano = _plano(texto)
+        completos = [p for p, palabras in claves if all(_menciona(plano, w) for w in palabras)]
+        candidatos = completos or [p for p, palabras in claves if _menciona(plano, palabras[0])]
+        if len(candidatos) > 1:
+            return [], None
+        if len(candidatos) == 1:
+            producto = candidatos[0]
+            primera = next(palabras for p, palabras in claves if p == producto)[0]
+            cantidad = cantidad_dicha(texto) or _cantidad_antes(plano, primera) or Decimal(1)
+            if not (Decimal("0") < cantidad <= MAX_CANTIDAD):
+                return [], None
+            item = {"nombre": producto, "cantidad": f"{cantidad.normalize():f}", "precio": None}
+            para = next((m["nombre"] for t in dicho if (m := _CLIENTE_DICHO.search(t))), None)
+            return [item], para
+    return [], None

@@ -98,7 +98,9 @@ _PIDE_IR_O_HACER = re.compile(
     # pide hacerlo). Sin "vendí": "¿cuánto vendí hoy?" es una pregunta de cifras
     # El pasado no es un pedido: "dime que ya registraste…" no lleva a ningún lado
     r"(?:reg[ií]str|an[oó]t|agr[eé]g|ap[uú]nt|c[oó]br|revis)(?!aste\b|é\b|ó\b)\w*|"
-    r"h[aá]z(?:lo|la|me)\w*|h[aá]cel[oa]\w*|contar)\b",
+    r"h[aá]z(?:lo|la|me)\w*|h[aá]cel[oa]\w*|contar|"
+    # "genera una venta", "véndele medio kilo", "haz una venta", "una nueva orden" (no "generaste", "vendí")
+    r"gener(?!aste\b|é\b|ó\b)\w*|v[eé]nd(?:e|ele|elo|ela|eme|er)|haz|nuev[oa]\s+(?:venta|orden))\b",
     re.IGNORECASE,
 )
 

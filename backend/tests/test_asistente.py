@@ -1072,3 +1072,83 @@ def test_un_gasto_en_otros_se_clasifica_por_lo_que_dijo_el_operador(pedido, cate
 
     formulario = {"tipo": "gasto", "monto": None, "categoria": "otros", "medio": "efectivo"}
     assert validar(formulario, pedido)["categoria"] == categoria
+
+
+# ---- Lo que dijo el operador manda sobre lo que escribió el modelo ----
+
+@pytest.mark.parametrize(("dicho", "cantidad"), [
+    ("medio kilo de arroz", "0.5"),
+    ("quiero medio de arroz", "0.5"),
+    ("kilo y medio de azúcar", "1.5"),
+    ("dos kilos y medio de papa", "2.5"),
+    ("un cuarto de kilo de queso", "0.25"),
+    ("tres cuartos de arroz", "0.75"),
+    ("1/2 kilo de arroz", "0.5"),
+])
+def test_la_fraccion_que_dijo_el_operador(dicho, cantidad):
+    from ia.borrador import cantidad_dicha
+
+    assert f"{cantidad_dicha(dicho).normalize():f}" == cantidad
+
+
+@pytest.mark.parametrize("dicho", [
+    "2 fideos a 4.80",                                # enteros: los escribe bien el modelo
+    "medio kilo de arroz y un cuarto de azúcar",      # dos cantidades: no se adivina cuál es cuál
+    "me pagó por medio de Yape",
+])
+def test_sin_una_fraccion_clara_no_se_toca(dicho):
+    from ia.borrador import cantidad_dicha
+
+    assert cantidad_dicha(dicho) is None
+
+
+@pytest.mark.parametrize("para", ["señor", "el señor", "Sra.", "la clienta", "doña", "caserita"])
+def test_un_tratamiento_solo_no_es_el_nombre_de_la_orden(para):
+    from ia.borrador import nombre_de_orden
+
+    assert nombre_de_orden(para) is None
+
+
+def test_un_nombre_de_verdad_queda():
+    from ia.borrador import nombre_de_orden
+
+    assert nombre_de_orden("Sr. Eduardo") == "Sr. Eduardo" and nombre_de_orden("Mesa 2") == "Mesa 2"
+
+
+def test_medio_kilo_para_el_senor_llega_como_medio_kilo_y_sin_nombre(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): el modelo escribió 1 kilo y "PARA: señor"
+    modelo["respuesta"] = "Te la dejé lista.\nVENTA: 1 x Arroz Costeño\nPARA: señor"
+    datos = preguntar(
+        cliente, cabeceras_demo, "quiero que hagas una nueva venta para el señor de medio kilo de arroz"
+    ).json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+    assert datos["borrador"]["para"] is None
+
+
+# ---- Red de seguridad: el operador dijo el producto y ningún modelo lo escribió ----
+
+def test_si_ningun_modelo_llena_la_orden_la_app_la_arma_con_lo_dicho(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): "genera una venta para el señor Eduardo" → "medio kilo de arroz"
+    modelo["respuesta"] = "Dime qué productos lleva."
+    historial = [
+        {"rol": "operador", "texto": "genera una venta para el señor Eduardo"},
+        {"rol": "asistente", "texto": "Dime qué productos lleva y a cuánto cada uno."},
+    ]
+    datos = preguntar(cliente, cabeceras_demo, "medio kilo de arroz", historial=historial).json()
+    items = datos["borrador"]["items"]
+    assert len(items) == 1 and items[0]["cantidad"] == "0.5" and "arroz" in items[0]["nombre"].lower()
+    assert datos["borrador"]["para"] == "señor Eduardo"
+    assert "Guardar orden" in datos["respuesta"]
+
+
+@pytest.mark.parametrize("dicho", ["¿cuánto cuesta el arroz?", "arroz y azúcar", "algo para comer"])
+def test_la_red_de_seguridad_no_adivina(dicho):
+    from ia.borrador import desde_lo_dicho
+
+    productos = ["Arroz Costeño", "Azúcar Rubia", "Fideos Anita"]
+    assert desde_lo_dicho([dicho], productos) == ([], None)
+
+
+def test_sin_pedir_una_venta_no_se_arma_nada(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = "El arroz está a S/ 4.20."
+    assert preguntar(cliente, cabeceras_demo, "medio kilo de arroz").json()["borrador"] is None
