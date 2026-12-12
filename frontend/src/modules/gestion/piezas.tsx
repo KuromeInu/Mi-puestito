@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator'
 import type { ProductoCable, UbicacionCable } from '../../api/contrato'
 import { Boton, Campo, Nota } from '../../ui/componentes'
 import { aMilesimas, formatearCantidad } from '../inventario/almacen'
+import { EscanearCodigo } from '../perifericos/EscanearCodigo'
 import { nombreDeLugar } from './almacen'
 import estilos from './Gestion.module.css'
 
@@ -29,9 +30,22 @@ export function ElegirLugar({
   excluir?: string | null
 }) {
   const opciones = lugares.filter((u) => u.activa && u.uuid !== excluir)
+  const [noEs, setNoEs] = useState<string | null>(null)
+  // El QR de la etiqueta trae el código fijo ("MP-UB-0003"); también vale el corto escrito ("P1-E03")
+  const escaneado = (codigo: string) => {
+    const lugar = opciones.find((u) => u.codigo === codigo || u.corto.toLowerCase() === codigo.toLowerCase())
+    setNoEs(lugar ? null : `El código «${codigo}» no es de ninguno de estos lugares.`)
+    if (lugar) alElegir(lugar.uuid)
+  }
   return (
     <fieldset className={estilos.grupo} data-ai-id={`${id}.lugares`}>
       <legend className={estilos.pregunta}>{pregunta}</legend>
+      <EscanearCodigo
+        aiId={`${id}.escanear-lugar`}
+        etiqueta="Escanear el QR del lugar"
+        alEncontrar={escaneado}
+      />
+      {noEs && <Nota>{noEs}</Nota>}
       <div className={estilos.opciones}>
         {opciones.map((lugar) => (
           <Boton
@@ -90,10 +104,20 @@ export function ElegirProducto({
         id={`${id}-buscar`}
         aiId={`${id}.buscar-producto`}
         etiqueta="¿Qué producto?"
-        ayuda="Escribe parte del nombre o pasa el código de barras"
+        ayuda="Escribe parte del nombre, escanea o pasa el código de barras"
         valor={buscar}
         alCambiar={setBuscar}
         autoComplete="off"
+      />
+      <EscanearCodigo
+        aiId={`${id}.escanear-producto`}
+        etiqueta="Escanear el código"
+        alEncontrar={(codigo) => {
+          // Un solo producto con ese código: se elige de una vez; si no, queda buscado
+          const conEseCodigo = productos.filter((p) => p.codigo_barras === codigo)
+          if (conEseCodigo.length === 1) alElegir(conEseCodigo[0])
+          else setBuscar(codigo)
+        }}
       />
       <div className={estilos.opciones}>
         {encontrados.map((producto) => (

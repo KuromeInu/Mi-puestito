@@ -20,6 +20,7 @@ import { CAUSAS_SALIDA, NOMBRE_CAUSA } from './causas'
 import { productoPorNombre } from './nombres'
 import estilos from './Inventario.module.css'
 import { Pantalla } from '../../ui/Pantalla'
+import { EscanearCodigo } from '../perifericos/EscanearCodigo'
 
 /**
  * Inventario: cuánto hay de cada producto (docs/03-modulos/Modulo-Inventario.md). El stock
@@ -149,11 +150,16 @@ function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
           id="prod-codigo"
           aiId="inventario.codigo-barras"
           etiqueta="Código de barras"
-          ayuda="Opcional: pasa el lector o escríbelo"
+          ayuda="Opcional: escanéalo con la cámara, pasa el lector o escríbelo"
           valor={codigo}
           alCambiar={setCodigo}
           maxLength={32}
           inputMode="numeric"
+        />
+        <EscanearCodigo
+          aiId="inventario.escanear-codigo"
+          etiqueta="Escanear el código"
+          alEncontrar={(leido) => setCodigo(leido.slice(0, 32))}
         />
       </div>
       <Boton
@@ -581,6 +587,7 @@ export function Inventario() {
               valor={busqueda}
               alCambiar={setBusqueda}
             />
+            <EscanearCodigo aiId="inventario.escanear" alEncontrar={setBusqueda} />
           </div>
           <Boton
             aiId="inventario.solo-poco"

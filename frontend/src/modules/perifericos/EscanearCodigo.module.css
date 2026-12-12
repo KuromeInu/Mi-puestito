@@ -1,0 +1,43 @@
+/* Visor de la cámara para escanear códigos (D-30). CSS Module. Solo tokens. */
+
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: var(--esp-3);
+  background: var(--velo);
+}
+
+.visor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  width: 100%;
+  max-width: var(--ancho-formulario-corto);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra-ventana);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--tam-titulo);
+}
+
+.video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radio-s);
+  background: var(--color-tinta);
+}
+
+.aviso {
+  margin: 0;
+  color: var(--color-peligro);
+}
