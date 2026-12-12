@@ -41,6 +41,11 @@ class ConfigImpresora(BaseModel):
     alto_mm: int = Field(25, ge=15, le=200)  # solo etiquetas
 
 
+class TextoTicket(BaseModel):
+    nombre: str
+    mensaje: str = ""
+
+
 class ConfigPerifericos(BaseModel):
     balanza: ConfigBalanza = ConfigBalanza()
     # Lenguaje ESC/POS (tickets)
@@ -52,6 +57,15 @@ class ConfigPerifericos(BaseModel):
     # Al pie del ticket, p. ej. "Pedidos por WhatsApp: 999 999 999". Lo escribe el dueño en
     # «Equipos y ticket»; vive aquí (carpeta de datos), nunca en el repo
     mensaje_en_ticket: str = ""
+    # Lo que escribió cada negocio en «Equipos y ticket». Manda sobre los dos de arriba (que
+    # quedan como valor por defecto del archivo). Así la práctica no cambia el ticket del
+    # negocio real, y reiniciar la práctica borra solo lo suyo
+    tickets: dict[str, TextoTicket] = {}
+
+    def texto_ticket(self, proyecto: str) -> TextoTicket:
+        return self.tickets.get(proyecto) or TextoTicket(
+            nombre=self.nombre_en_ticket, mensaje=self.mensaje_en_ticket
+        )
 
 
 def ruta_config():
@@ -69,18 +83,35 @@ def cargar() -> tuple[ConfigPerifericos, str | None]:
         return ConfigPerifericos(), f"perifericos.json no se pudo leer: {error}"
 
 
-def guardar_ticket(nombre: str, mensaje: str, ancho_mm: int) -> ConfigPerifericos:
-    """Guarda lo que dice el ticket y el ancho del rollo; lo demás del archivo queda igual."""
+def _leer_crudo() -> dict:
     ruta = ruta_config()
-    actual: dict = {}
-    if ruta.exists():
-        try:
-            actual = json.loads(ruta.read_text(encoding="utf-8"))
-        except ValueError:
-            actual = {}  # mal escrito: se rehace con lo que se sabe
-    actual["nombre_en_ticket"] = nombre
-    actual["mensaje_en_ticket"] = mensaje
+    if not ruta.exists():
+        return {}
+    try:
+        crudo = json.loads(ruta.read_text(encoding="utf-8"))
+    except ValueError:
+        return {}  # mal escrito: se rehace con lo que se sabe
+    return crudo if isinstance(crudo, dict) else {}
+
+
+def guardar_ticket(proyecto: str, nombre: str, mensaje: str, ancho_mm: int) -> ConfigPerifericos:
+    """Guarda lo que dice el ticket de ese negocio y el ancho del rollo; lo demás queda igual."""
+    actual = _leer_crudo()
+    actual.setdefault("tickets", {})[proyecto] = {"nombre": nombre, "mensaje": mensaje}
     actual.setdefault("impresora_tickets", {})["ancho_mm"] = ancho_mm
+    return _escribir(actual)
+
+
+def olvidar_ticket(proyecto: str) -> None:
+    """Al reiniciar la práctica: el ticket de ese negocio vuelve al del archivo."""
+    actual = _leer_crudo()
+    if proyecto in actual.get("tickets", {}):
+        del actual["tickets"][proyecto]
+        _escribir(actual)
+
+
+def _escribir(actual: dict) -> ConfigPerifericos:
+    ruta = ruta_config()
     nueva = ConfigPerifericos.model_validate(actual)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     temporal = ruta.with_suffix(".json.tmp")

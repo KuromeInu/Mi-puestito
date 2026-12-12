@@ -229,17 +229,31 @@ function PedirLlave({ alGuardar }: { alGuardar: (estado: EstadoAsistenteCable) =
 function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' }) {
   const proyecto = useSesion((estado) => estado.proyecto)
   const esReal = useSesion((estado) => estado.esReal)
-  const { mensajes, enviando, usarProyecto, agregar, marcarValorada, marcarOlvidado, setEnviando } =
-    useConversacion()
+  const {
+    mensajes,
+    enviando,
+    usarProyecto,
+    agregar,
+    marcarValorada,
+    marcarOlvidado,
+    setEnviando,
+    retirarDesde,
+    borrada,
+    deshacerLimpiar,
+  } = useConversacion()
   const [avisoMemoria, setAvisoMemoria] = useState<string | null>(null)
   const borradorPendiente = useBorradorAsistente((estado) => estado.borrador)
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
   const [pregunta, setPregunta] = useState('')
-  // Lo que está en la caja llegó por voz (y nadie lo escribió después): decide si la
-  // confirmación de guardar escucha sola (re-auditoría B10b)
-  const porVoz = useRef(false)
   const final = useRef<HTMLDivElement>(null)
+
+  // «Deshacer» de «Limpiar» dura 10 segundos, como el del cobro
+  useEffect(() => {
+    if (!borrada) return
+    const espera = setTimeout(() => useConversacion.setState({ borrada: null }), 10_000)
+    return () => clearTimeout(espera)
+  }, [borrada])
 
   useEffect(() => {
     if (proyecto) usarProyecto(proyecto)
@@ -256,11 +270,9 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
     final.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [mensajes.length, enviando])
 
-  const preguntar = async (texto: string) => {
+  /** `dicho`: llegó por voz; decide si la confirmación de guardar escucha sola (B10b) */
+  const preguntar = async (texto: string, dicho = false) => {
     if (!texto || enviando) return
-    // Solo cuenta como dicho lo que se envía desde la caja tal como lo dejó el dictado
-    const dicho = porVoz.current && texto === pregunta.trim()
-    porVoz.current = false
     // La memoria son los turnos reales (no el saludo), los más recientes
     const historial = mensajes
       .slice(1)
@@ -332,15 +344,23 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
     }
   }
 
-  // Lo dictado queda en la caja para revisarlo: el micrófono también capta lo que se dice cerca,
-  // y nada sale al proveedor sin que la persona lo vea y toque «Enviar» (re-auditoría B11)
+  // Decisión del owner (2026-12-12): lo dictado se envía solo al terminar de hablar. Si salió mal,
+  // «Corregir» lo retira y lo devuelve a la caja (reemplaza a «revisar antes de enviar», B11)
   const dictado = useDictado({
     alEscuchar: setPregunta,
     alTerminar: (texto) => {
-      porVoz.current = true
-      setPregunta(texto)
+      setPregunta('')
+      void preguntar(texto, true)
     },
   })
+
+  const corregir = (indice: number) => {
+    // Si esa respuesta llenó una orden, la orden se va con ella: se vuelve a pedir corregida
+    if (mensajes.slice(indice).some((m) => m.conBorrador)) useBorradorAsistente.getState().descartar()
+    setPregunta(retirarDesde(indice))
+    document.getElementById(`${prefijo}-pregunta`)?.focus()
+  }
+  const ultimoDelOperador = mensajes.map((m) => m.quienHabla).lastIndexOf('operador')
 
   const valorar = (indice: number, util: boolean) => {
     const mensaje = mensajes[indice]
@@ -376,6 +396,11 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
               <TextoConProductos texto={mensaje.texto} prefijo={prefijo} indice={indice} />
             </p>
             {mensaje.hecho && <Nota>{mensaje.hecho}</Nota>}
+            {indice === ultimoDelOperador && !enviando && (
+              <Boton aiId={`${prefijo}.corregir`} variante="discreto" onClick={() => corregir(indice)}>
+                Corregir
+              </Boton>
+            )}
             {mensaje.recordado?.map((recuerdo, numero) => {
               const olvidado = recuerdo.uuid !== null && mensaje.olvidados?.includes(recuerdo.uuid)
               const uuid = recuerdo.uuid
@@ -449,6 +474,14 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
             <p className={`${estilos.burbuja} ${estilos.burbujaIa}`}>Pensando…</p>
           </div>
         )}
+        {borrada && (
+          <div className={estilos.recordado} data-ai-id={`${prefijo}.limpiada`}>
+            <Nota>Borré la conversación.</Nota>
+            <Boton aiId={`${prefijo}.deshacer-limpiar`} variante="secundario" onClick={deshacerLimpiar}>
+              Deshacer
+            </Boton>
+          </div>
+        )}
         {soloSaludo && (
           <section
             className={estilos.sugerencias}
@@ -487,10 +520,7 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
           etiqueta="Escribe tu pregunta"
           placeholder="Por ejemplo: ¿cuánto vendí hoy?"
           valor={pregunta}
-          alCambiar={(texto) => {
-            porVoz.current = false
-            setPregunta(texto)
-          }}
+          alCambiar={setPregunta}
           maxLength={500}
           autoComplete="off"
         />
@@ -503,7 +533,7 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
               presionado={dictado.escuchando}
               onClick={dictado.escuchando ? dictado.detener : dictado.empezar}
             >
-              {dictado.escuchando ? 'Listo' : 'Hablar'}
+              {dictado.escuchando ? 'Listo, enviar' : 'Hablar'}
             </Boton>
           )}
           <Boton
@@ -557,7 +587,7 @@ function IndicadorEscucha({ aiId, oyendo, entendido }: { aiId: string; oyendo: b
         {entendido ? (
           <span className={estilos.entendido}>«{entendido}»</span>
         ) : (
-          <span>Cuando termines, toca «Listo» y revisa antes de enviar.</span>
+          <span>Al terminar de hablar se envía solo. Si salió mal, toca «Corregir».</span>
         )}
       </span>
     </div>

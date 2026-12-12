@@ -36,3 +36,9 @@ def reiniciar_demo(proyecto: str = Depends(proyecto_autenticado)) -> None:
     import datos_demo
 
     datos_demo.reiniciar()
+    # Lo que la práctica escribió en el ticket también se olvida (Equipos y ticket)
+    try:
+        from modules.perifericos import config as perifericos
+    except ImportError:
+        return
+    perifericos.olvidar_ticket(proyecto)

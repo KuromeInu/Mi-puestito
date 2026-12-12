@@ -38,6 +38,7 @@ export function EquiposTicket() {
   const estado = usePerifericos((e) => e.estado)
   const cargarEstado = usePerifericos((e) => e.cargarEstado)
   const [ticket, setTicket] = useState<TicketCable | null>(null)
+  const [vista, setVista] = useState<TicketCable | null>(null)
   const [nombre, setNombre] = useState('')
   const [linea1, setLinea1] = useState('')
   const [linea2, setLinea2] = useState('')
@@ -48,12 +49,32 @@ export function EquiposTicket() {
 
   const mostrar = (datos: TicketCable) => {
     setTicket(datos)
+    setVista(datos)
     setNombre(datos.nombre)
     const [primera = '', segunda = ''] = datos.mensaje.split('\n')
     setLinea1(primera)
     setLinea2(segunda)
     setAncho(datos.ancho_mm >= 72 ? 80 : 58)
   }
+
+  // Vista previa en vivo (re-auditoría O7 7c): cambia al escribir o elegir el rollo, sin guardar
+  useEffect(() => {
+    if (!ticket || !nombre.trim()) return
+    const mensaje = [linea1.trim(), linea2.trim()].filter(Boolean).join('\n')
+    const espera = setTimeout(() => {
+      pedir<TicketCable>('POST', '/api/perifericos/ticket/vista', {
+        nombre: nombre.trim(),
+        mensaje,
+        ancho_mm: ancho,
+      })
+        .then((vista) => {
+          setVista(vista)
+          setError(null)
+        })
+        .catch((fallo: unknown) => setError(mensajeDe(fallo)))
+    }, 350)
+    return () => clearTimeout(espera)
+  }, [nombre, linea1, linea2, ancho]) // eslint-disable-line react-hooks/exhaustive-deps -- ticket solo marca que ya cargó
 
   useEffect(() => {
     void cargarEstado()
@@ -197,17 +218,15 @@ export function EquiposTicket() {
             <Nota>Siempre dice «No es comprobante de pago»: el ticket no reemplaza a la boleta.</Nota>
           </form>
 
-          {ticket && (
+          {vista && (
             <section
               className={estilos.vista}
               aria-label="Así sale el ticket"
               data-ai-id="equipos.ticket-vista"
             >
-              <Nota>Así sale el ticket (con una venta de ejemplo):</Nota>
-              <pre
-                className={`${estilos.papel} ${ticket.columnas >= 48 ? estilos.papel80 : estilos.papel58}`}
-              >
-                {ticket.vista_previa.map((renglon, indice) => (
+              <Nota>Así sale el ticket (con una venta de ejemplo; cambia mientras escribes):</Nota>
+              <pre className={`${estilos.papel} ${vista.columnas >= 48 ? estilos.papel80 : estilos.papel58}`}>
+                {vista.vista_previa.map((renglon, indice) => (
                   <span key={indice} className={estilos[renglon.estilo]}>
                     {renglon.texto || ' '}
                   </span>

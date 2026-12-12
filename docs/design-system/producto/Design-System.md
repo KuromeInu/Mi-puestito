@@ -119,7 +119,8 @@ El [[AI-Companion]] tiene dos formas, con **la misma conversación**:
 - **Orden llenada** (ADR-049): tarjeta arriba de Ventas con borde del color del Asistente, título "El Asistente llenó
   esta orden" y la frase "Aún no se guardó nada". Todo editable; **«Guardar orden»** y **«Descartar»**. Los productos
   que se nombran en la conversación se subrayan en el color del Asistente y llevan a su tarjeta del inventario.
-- **Hablar**: botón con texto junto a «Enviar pregunta»; mientras escucha dice «Listo», que deja lo dictado en la caja para revisarlo antes de enviar. Solo aparece si el
+- **Hablar**: botón con texto junto a «Enviar pregunta»; mientras escucha dice «Listo, enviar»: lo dictado se envía solo al terminar, y «Corregir» (en el último mensaje) lo retira
+  y lo devuelve a la caja. «Limpiar» tiene «Deshacer» por 10 s. Solo aparece si el
   navegador tiene dictado, y en un negocio real avisa que la voz va a Google o Microsoft.
 
 ## 7. Teclado

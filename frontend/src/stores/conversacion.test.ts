@@ -101,4 +101,32 @@ describe('la conversación con el Asistente se guarda en el dispositivo (D-26)',
     await recargar('demo')
     expect(useConversacion.getState().mensajes.map((m) => m.texto)).toEqual([SALUDO, 'antes', 'después'])
   })
+
+  it('«Deshacer» devuelve lo borrado con «Limpiar», también al dispositivo', async () => {
+    await recargar('demo')
+    useConversacion.getState().agregar({ quienHabla: 'operador', texto: 'hola' })
+    useConversacion.getState().empezarDeNuevo()
+    expect(useConversacion.getState().borrada).toHaveLength(2)
+    useConversacion.getState().deshacerLimpiar()
+    await guardado()
+    await recargar('demo')
+    expect(useConversacion.getState().mensajes.map((m) => m.texto)).toEqual([SALUDO, 'hola'])
+  })
+
+  it('«Corregir» quita el mensaje y su respuesta, y devuelve lo dicho', async () => {
+    await recargar('demo')
+    const { agregar } = useConversacion.getState()
+    agregar({ quienHabla: 'operador', texto: '¿Cuánto vendí hoy?' })
+    agregar({ quienHabla: 'asistente', texto: 'S/ 485.50' })
+    agregar({ quienHabla: 'operador', texto: 'medio kilo de aros' })
+    agregar({ quienHabla: 'asistente', texto: 'No encontré «aros».' })
+    expect(useConversacion.getState().retirarDesde(3)).toBe('medio kilo de aros')
+    expect(useConversacion.getState().mensajes.map((m) => m.texto)).toEqual([
+      SALUDO,
+      '¿Cuánto vendí hoy?',
+      'S/ 485.50',
+    ])
+    // Una respuesta del Asistente no se "corrige"
+    expect(useConversacion.getState().retirarDesde(2)).toBe('')
+  })
 })

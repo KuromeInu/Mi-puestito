@@ -136,11 +136,14 @@ def _nombre_del_puesto(sesion: Session, puesto_uuid: str | None) -> str | None:
 @router.post(
     "/tickets/{venta_uuid}", response_model=ImpresionSalida, dependencies=[Depends(impresion_permitida)]
 )
-def imprimir_ticket(venta_uuid: str, sesion: Session = Depends(obtener_sesion)) -> ImpresionSalida:
+def imprimir_ticket(
+    venta_uuid: str, sesion: Session = Depends(obtener_sesion), cuenta: Cuenta = Depends(cuenta_autenticada)
+) -> ImpresionSalida:
     """Ticket de una venta cobrada o fiada. Volver a llamarlo lo reimprime."""
     datos, _ = config.cargar()
-    venta = _datos_del_ticket(sesion, venta_uuid, datos.nombre_en_ticket)
-    venta.mensaje = datos.mensaje_en_ticket or None
+    texto = datos.texto_ticket(cuenta.proyecto)
+    venta = _datos_del_ticket(sesion, venta_uuid, texto.nombre)
+    venta.mensaje = texto.mensaje or None
     ticket = escpos.armar_ticket(venta, datos.impresora_tickets.ancho_mm)
     try:
         transporte.enviar(datos.impresora_tickets, ticket, f"ticket-{venta_uuid[:8]}")
@@ -189,10 +192,10 @@ def imprimir_etiquetas(
 # ---- Equipos y ticket (pantalla del dueño): qué dice el ticket, con vista previa ----
 
 
-def _venta_de_ejemplo(datos: config.ConfigPerifericos) -> escpos.DatosTicket:
+def _venta_de_ejemplo(nombre: str, mensaje: str) -> escpos.DatosTicket:
     """Una venta inventada, solo para ver cómo sale el ticket. No se guarda en ningún lado."""
     return escpos.DatosTicket(
-        negocio=datos.nombre_en_ticket,
+        negocio=nombre,
         numero="EJEMPLO",
         momento=datetime.now(ZONA_PERU),
         lineas=[
@@ -201,48 +204,61 @@ def _venta_de_ejemplo(datos: config.ConfigPerifericos) -> escpos.DatosTicket:
         ],
         total=Decimal("11.70"),
         forma_de_pago="Efectivo",
-        mensaje=datos.mensaje_en_ticket or None,
+        mensaje=mensaje or None,
     )
 
 
-def _ticket(datos: config.ConfigPerifericos) -> TicketSalida:
-    ancho = datos.impresora_tickets.ancho_mm
+def _ticket(nombre: str, mensaje: str, ancho: int, impresora: str) -> TicketSalida:
     return TicketSalida(
-        nombre=datos.nombre_en_ticket,
-        mensaje=datos.mensaje_en_ticket,
+        nombre=nombre,
+        mensaje=mensaje,
         ancho_mm=ancho,
         columnas=escpos.columnas(ancho),
-        impresora=datos.impresora_tickets.tipo,
+        impresora=impresora,
         vista_previa=[
             RenglonSalida(texto=r.texto, estilo=r.estilo)
-            for r in escpos.renglones_ticket(_venta_de_ejemplo(datos), ancho)
+            for r in escpos.renglones_ticket(_venta_de_ejemplo(nombre, mensaje), ancho)
         ],
     )
 
 
-@router.get("/ticket", response_model=TicketSalida, dependencies=[Depends(solo_dueno)])
-def ver_ticket() -> TicketSalida:
+def _ticket_guardado(datos: config.ConfigPerifericos, proyecto: str) -> TicketSalida:
+    texto = datos.texto_ticket(proyecto)
+    impresora = datos.impresora_tickets
+    return _ticket(texto.nombre, texto.mensaje, impresora.ancho_mm, impresora.tipo)
+
+
+@router.get("/ticket", response_model=TicketSalida)
+def ver_ticket(cuenta: Cuenta = Depends(solo_dueno)) -> TicketSalida:
     datos, _ = config.cargar()
-    return _ticket(datos)
+    return _ticket_guardado(datos, cuenta.proyecto)
 
 
-@router.patch(
-    "/ticket", response_model=TicketSalida, dependencies=[Depends(solo_dueno), Depends(impresion_permitida)]
-)
-def guardar_ticket(entrada: TicketEntrada) -> TicketSalida:
-    """Lo cambia solo el dueño del negocio real en el puesto: la práctica no toca el ticket de verdad."""
-    return _ticket(config.guardar_ticket(entrada.nombre, entrada.mensaje, entrada.ancho_mm))
+@router.post("/ticket/vista", response_model=TicketSalida, dependencies=[Depends(solo_dueno)])
+def ver_sin_guardar(entrada: TicketEntrada) -> TicketSalida:
+    """La vista previa mientras escribe: no guarda nada."""
+    datos, _ = config.cargar()
+    return _ticket(entrada.nombre, entrada.mensaje, entrada.ancho_mm, datos.impresora_tickets.tipo)
+
+
+@router.patch("/ticket", response_model=TicketSalida, dependencies=[Depends(impresion_permitida)])
+def guardar_ticket(entrada: TicketEntrada, cuenta: Cuenta = Depends(solo_dueno)) -> TicketSalida:
+    """El texto es de cada negocio; el ancho es de la impresora. En el puesto, la práctica no lo cambia."""
+    datos = config.guardar_ticket(cuenta.proyecto, entrada.nombre, entrada.mensaje, entrada.ancho_mm)
+    return _ticket_guardado(datos, cuenta.proyecto)
 
 
 @router.post(
     "/ticket/prueba",
     response_model=ImpresionSalida,
-    dependencies=[Depends(solo_dueno), Depends(impresion_permitida)],
+    dependencies=[Depends(impresion_permitida)],
 )
-def imprimir_prueba() -> ImpresionSalida:
+def imprimir_prueba(cuenta: Cuenta = Depends(solo_dueno)) -> ImpresionSalida:
     """El ticket de ejemplo en la impresora: para probarla cuando llega."""
     datos, _ = config.cargar()
-    ticket = escpos.armar_ticket(_venta_de_ejemplo(datos), datos.impresora_tickets.ancho_mm)
+    texto = datos.texto_ticket(cuenta.proyecto)
+    ejemplo = _venta_de_ejemplo(texto.nombre, texto.mensaje)
+    ticket = escpos.armar_ticket(ejemplo, datos.impresora_tickets.ancho_mm)
     try:
         transporte.enviar(datos.impresora_tickets, ticket, "ticket-prueba")
     except transporte.SinImpresora as error:

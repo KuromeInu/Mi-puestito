@@ -221,5 +221,6 @@ describe('estilos aislados por módulo', () => {
         `${nombre} no está al día con los tokens (npm run iconos)`,
       ).toBe(true)
     }
-  })
+    // Generar los PNG en memoria tarda ~3 s y con la suite completa pasa de 5 s: margen propio
+  }, 20_000)
 })

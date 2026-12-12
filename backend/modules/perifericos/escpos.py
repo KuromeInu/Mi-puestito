@@ -5,6 +5,7 @@ siempre "No es comprobante de pago" (D-50): hasta que un contador lo confirme, n
 puede parecer una boleta.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -96,11 +97,25 @@ def renglones_ticket(datos: DatosTicket, ancho_mm: int = 80) -> list[Renglon]:
     return renglones
 
 
+def _trozos(texto: str) -> list[str]:
+    """Palabras, pero un número en grupos ("999 111 222", "(01) 555-1234") va junto."""
+    trozos: list[str] = []
+    for palabra in texto.split():
+        if trozos and _ES_NUMERO.match(palabra) and _ES_NUMERO.match(trozos[-1].split()[-1]):
+            trozos[-1] += " " + palabra
+        else:
+            trozos.append(palabra)
+    return trozos
+
+
+_ES_NUMERO = re.compile(r"^[\d()+\-.]*\d[\d()+\-.]*$")
+
+
 def _partir(texto: str, ancho: int) -> list[str]:
-    """Parte un texto en líneas del ancho del rollo, sin cortar palabras si se puede."""
+    """Parte un texto en líneas del ancho del rollo, sin cortar palabras ni números si se puede."""
     lineas: list[str] = []
     actual = ""
-    for palabra in texto.split():
+    for palabra in _trozos(texto):
         if actual and len(actual) + 1 + len(palabra) > ancho:
             lineas.append(actual)
             actual = ""

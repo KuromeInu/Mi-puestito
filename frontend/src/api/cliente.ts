@@ -43,6 +43,11 @@ function detalleLegible(cuerpo: unknown, estado: number): string {
     if (typeof detalle === 'string') return detalle
     // 422 de FastAPI: lista de campos con problema
     if (Array.isArray(detalle)) {
+      // Una regla del servidor ya explica qué corregir ("La línea 2 del pie tiene más de 80 letras")
+      const explicado = (detalle as DetalleValidacion[]).find((error) =>
+        error.msg?.startsWith('Value error, '),
+      )
+      if (explicado?.msg) return explicado.msg.slice('Value error, '.length)
       const campos = (detalle as DetalleValidacion[])
         .map((error) => error.loc?.at(-1))
         .filter((campo): campo is string => typeof campo === 'string')

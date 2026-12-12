@@ -71,6 +71,14 @@ interface EstadoConversacion {
   marcarOlvidado: (indice: number, uuid: string) => void
   setEnviando: (enviando: boolean) => void
   empezarDeNuevo: () => void
+  /** Lo que había antes de «Limpiar», para «Deshacer» (re-auditoría O7 #5). Se pierde al seguir hablando */
+  borrada: MensajeAsistente[] | null
+  deshacerLimpiar: () => void
+  /**
+   * «Corregir» (pedido del owner): quita ese mensaje del operador y lo que vino después, y
+   * devuelve su texto para volver a escribirlo o dictarlo.
+   */
+  retirarDesde: (indice: number) => string
 }
 
 export const useConversacion = create<EstadoConversacion>()((set, get) => {
@@ -98,9 +106,12 @@ export const useConversacion = create<EstadoConversacion>()((set, get) => {
         // Lo dicho mientras se leía va después de lo guardado
         set((estado) => ({ mensajes: [saludo(), ...guardados, ...estado.mensajes.slice(1)] }))
       })
-      set({ proyecto, mensajes: inicial(), enviando: false, cargando })
+      set({ proyecto, mensajes: inicial(), enviando: false, cargando, borrada: null })
     },
-    agregar: (mensaje) => cambiar((mensajes) => [...mensajes, mensaje]),
+    agregar: (mensaje) => {
+      set({ borrada: null })
+      cambiar((mensajes) => [...mensajes, mensaje])
+    },
     marcarValorada: (indice) =>
       cambiar((mensajes) => mensajes.map((m, i) => (i === indice ? { ...m, valorada: true } : m))),
     marcarOlvidado: (indice, uuid) =>
@@ -109,9 +120,23 @@ export const useConversacion = create<EstadoConversacion>()((set, get) => {
       ),
     setEnviando: (enviando) => set({ enviando }),
     empezarDeNuevo: () => {
-      set({ mensajes: inicial(), enviando: false })
+      const antes = get().mensajes
+      set({ mensajes: inicial(), enviando: false, borrada: antes.length > 1 ? antes : null })
       const { proyecto } = get()
       if (proyecto) void guardar(proyecto, [])
+    },
+    borrada: null,
+    deshacerLimpiar: () => {
+      const borrada = get().borrada
+      if (!borrada) return
+      set({ borrada: null })
+      cambiar(() => borrada)
+    },
+    retirarDesde: (indice) => {
+      const mensaje = get().mensajes[indice]
+      if (!mensaje || mensaje.quienHabla !== 'operador' || get().enviando) return ''
+      cambiar((mensajes) => mensajes.slice(0, indice))
+      return mensaje.texto
     },
   }
 })

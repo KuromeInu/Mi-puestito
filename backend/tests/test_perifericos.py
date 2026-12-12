@@ -195,3 +195,44 @@ def test_en_la_red_del_puesto_la_practica_no_cambia_el_ticket(http, equipos, mon
     monkeypatch.setenv("MI_PUESTITO_RED", "lan")
     r = http.patch("/api/perifericos/ticket", json={"nombre": "Otro", "mensaje": ""}, headers=DUENO)
     assert r.status_code == 403
+
+
+# ---- Re-auditoría Orden 7 (7a, 7b, 7c, 7e, 7g) ----
+
+
+def test_dos_lineas_llenas_se_guardan_y_lo_imposible_se_explica(http, equipos):
+    ochenta = "x" * 80
+    r = http.patch("/api/perifericos/ticket", json={"nombre": "Puesto", "mensaje": f"{ochenta}\n{ochenta}"}, headers=DUENO)
+    assert r.status_code == 200
+    r = http.patch("/api/perifericos/ticket", json={"nombre": "Puesto", "mensaje": "x" * 81}, headers=DUENO)
+    assert r.status_code == 422 and "más de 80 letras" in r.text
+    r = http.patch("/api/perifericos/ticket", json={"nombre": "Puesto", "mensaje": "Pedidos 📱 999"}, headers=DUENO)
+    assert r.status_code == 422 and "no puede escribir" in r.text
+    assert http.patch("/api/perifericos/ticket", json={"nombre": "Doña Peña ¡Ñandú!", "mensaje": ""}, headers=DUENO).status_code == 200
+
+
+def test_la_vista_previa_no_guarda(http, equipos):
+    r = http.post("/api/perifericos/ticket/vista", json={"nombre": "Solo mirando", "mensaje": "", "ancho_mm": 58}, headers=DUENO)
+    assert r.status_code == 200 and r.json()["vista_previa"][0]["texto"] == "Solo mirando"
+    assert http.get("/api/perifericos/ticket", headers=DUENO).json()["nombre"] == "Puesto de prueba"
+
+
+def test_un_telefono_no_se_parte_en_58_mm():
+    renglones = escpos.renglones_ticket(
+        escpos.DatosTicket(
+            negocio="X", numero="1", momento=__import__("datetime").datetime(2026, 12, 12),
+            lineas=[], total=__import__("decimal").Decimal("0"), forma_de_pago="Efectivo",
+            mensaje="Pedidos por WhatsApp: 999 111 222",
+        ),
+        58,
+    )
+    textos = [r.texto for r in renglones]
+    assert "999 111 222" in textos and all(len(t) <= 32 for t in textos)
+
+
+def test_el_ticket_es_de_cada_negocio_y_la_practica_se_olvida_al_reiniciar(http, equipos):
+    http.patch("/api/perifericos/ticket", json={"nombre": "Bodega de práctica", "mensaje": "999"}, headers=DUENO)
+    anita = {"Authorization": f"Bearer {crear_token('anita')}"}
+    assert http.get("/api/perifericos/ticket", headers=anita).json()["nombre"] == "Puesto de prueba"
+    assert http.post("/api/dashboard/demo/reiniciar", headers=DUENO).status_code == 204
+    assert http.get("/api/perifericos/ticket", headers=DUENO).json()["nombre"] == "Puesto de prueba"

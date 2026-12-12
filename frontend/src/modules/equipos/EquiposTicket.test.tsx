@@ -53,6 +53,15 @@ describe('Equipos y ticket', () => {
       target: { value: 'Lun a sáb 7 a 21 h' },
     })
     fireEvent.click(screen.getByRole('button', { name: '58 mm' }))
+    // La vista previa cambia sola, sin guardar
+    await act(async () => {
+      await new Promise((listo) => setTimeout(listo, 400))
+    })
+    expect(pedir).toHaveBeenCalledWith('POST', '/api/perifericos/ticket/vista', {
+      nombre: 'Bodega Rosita',
+      mensaje: 'Pedidos por WhatsApp: 999 111 222\nLun a sáb 7 a 21 h',
+      ancho_mm: 58,
+    })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     })

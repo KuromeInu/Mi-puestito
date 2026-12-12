@@ -205,8 +205,9 @@ La ventana del Asistente tiene «Limpiar» (y la pantalla completa «Limpiar con
 también del dispositivo. Al abrir la ventana en columna con letra grande o menos de 85em, el menú lateral se
 pliega y vuelve al cerrarla (ADR-072). Al dictar, el Asistente muestra un aviso grande (`<prefijo>.escuchando`, `role=status`): "Te escucho… habla ahora" con el
 micrófono abierto y "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`), más lo que va
-entendiendo. Quieto con `prefers-reduced-motion`. «Listo» deja lo dictado en la caja: nada se envía al proveedor sin que la persona lo revise y toque
-«Enviar pregunta».
+entendiendo. Quieto con `prefers-reduced-motion`. Lo dictado se envía solo al terminar de hablar (decisión del owner,
+2026-12-12, en lugar de revisarlo antes); si salió mal, «Corregir» en el último mensaje lo retira junto con la respuesta
+(y la orden que haya llenado) y lo devuelve a la caja. «Limpiar» se puede deshacer durante 10 s.
 
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",
 "¿cómo registro…?"), excepto el pasado ("dime que ya registraste…"). Una pregunta de cifras ("¿cuánto vendí hoy?") no
@@ -496,4 +497,7 @@ Invariantes:
   "No es comprobante de pago" (D-50). La vista previa y la impresión salen del mismo armado
   (`escpos.renglones_ticket`), con una venta de ejemplo que no se guarda; en pantalla la letra se achica para que las
   48 (o 32) columnas quepan enteras en cualquier ancho. En la red del puesto la práctica no cambia
-  el ticket ni imprime (`403`). Los textos viven en `perifericos.json`, en la carpeta de datos, nunca en el repo.
+  el ticket ni imprime (`403`). Los textos viven en `perifericos.json`, en la carpeta de datos, nunca en el repo, y son
+  de cada negocio: lo que escribe la práctica no cambia el ticket real y «Reiniciar datos de práctica» lo olvida. Solo
+  se aceptan caracteres que la impresora sabe escribir (PC850: letras, tildes, ñ, signos; sin emojis). Un número
+  ("999 111 222") nunca se parte entre dos líneas. La vista previa cambia mientras se escribe, sin guardar.
