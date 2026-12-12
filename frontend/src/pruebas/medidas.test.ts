@@ -21,6 +21,7 @@ const ARMAZON = new Set([
   'App.module.css',
   'componentes/menu-lateral/MenuLateral.module.css',
   'componentes/barra-superior/BarraSuperior.module.css',
+  'componentes/selector-letra/SelectorLetra.module.css',
   'componentes/asistente/Asistente.module.css',
 ])
 

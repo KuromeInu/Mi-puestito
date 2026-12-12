@@ -16,7 +16,7 @@ describe('SelectorLetra (Orden 13, A6/A7)', () => {
     expect(screen.getAllByRole('button')).toHaveLength(3)
   })
 
-  it('con letra grande es UN botón «Letra: Grande» que abre las tres opciones y se cierra al elegir', () => {
+  it('con letra grande es UN botón «Aa Letra» (se anuncia «Letra: Grande») que abre las tres opciones y se cierra al elegir', () => {
     usePreferencias.getState().cambiarTamanoLetra('grande')
     render(<SelectorLetra aiId="barra" />)
     const elegir = screen.getByRole('button', { name: 'Letra: Grande' })

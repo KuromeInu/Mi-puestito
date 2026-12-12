@@ -49,6 +49,18 @@
   white-space: nowrap;
 }
 
+.aa {
+  font-size: 1.2em;
+}
+
+/* Ventana angosta: el texto de la barra no pasa de 4.8% del ancho, para caber en una fila */
+@media (width <= 47.5em) {
+  .boton {
+    font-size: min(var(--tam-nota), 4.8vw);
+    padding-inline: var(--esp-1);
+  }
+}
+
 .opcion {
   min-width: 3.1rem;
   display: flex;

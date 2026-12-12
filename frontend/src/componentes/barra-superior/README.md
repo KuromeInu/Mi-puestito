@@ -14,7 +14,7 @@ tamaño de letra.
   Muy grande (27px). Se guarda en el dispositivo por negocio y persona (ADR-072).
   El cambio escribe `data-letra` en `<html>` y toda la UI re-escala vía la escala
   rem. El control es `componentes/selector-letra/SelectorLetra.tsx`: con letra
-  grande o ventana angosta es un solo botón «Letra: …» que abre los tres «Aa»
+  grande o ventana angosta es un solo botón «Aa Letra» (se anuncia «Letra: Grande») que abre los tres «Aa»
   (`barra.letra-elegir`, luego `barra.letra-normal|grande|muygrande`).
 
 ## Qué acciones permite

@@ -11,7 +11,8 @@ export const VENTANA_ANGOSTA = '(width <= 47.5em)'
  * superior y la pantalla de ingreso (ADR-072).
  *
  * Con letra grande o en ventana angosta ocupa demasiado: pasa a UN botón
- * «Letra: Grande» que abre las tres opciones debajo, sin agrandar la barra.
+ * «Aa Letra» (para lectores: «Letra: Grande») que abre las tres
+ * opciones debajo, sin agrandar la barra.
  */
 export function SelectorLetra({ aiId, compacto }: { aiId: string; compacto?: boolean }) {
   const tamanoLetra = usePreferencias((estado) => estado.tamanoLetra)
@@ -82,9 +83,14 @@ export function SelectorLetra({ aiId, compacto }: { aiId: string; compacto?: boo
         data-ai-id={`${aiId}.letra-elegir`}
         aria-expanded={abierto}
         aria-controls={idOpciones}
+        aria-label={`Letra: ${actual}`}
         onClick={() => setAbierto((antes) => !antes)}
       >
-        Letra: {actual}
+        {/* Corto para que la barra quede en una fila (Auditora 13e); aria-label: «Letra: Grande» */}
+        <span className={estilos.aa} aria-hidden="true">
+          Aa
+        </span>{' '}
+        Letra
       </button>
       {abierto && opciones}
     </div>
