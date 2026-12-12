@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { IDIOMA_DICTADO, useDictado } from './dictado'
+import { ESPERA_MICROFONO_MS, IDIOMA_DICTADO, useDictado } from './dictado'
 
 /** Un reconocimiento de voz falso: el test decide qué "se escuchó" */
 class ReconocimientoFalso {
@@ -95,5 +95,50 @@ describe('se nota que la app oye (Orden 6)', () => {
     act(() => result.current.detener())
     expect(result.current.escuchando).toBe(false)
     expect(result.current.entendido).toBe('')
+  })
+})
+
+describe('el micrófono nunca se queda callado (owner, 2026-12-12)', () => {
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition
+    Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+    vi.useRealTimers()
+  })
+
+  it('pide el micrófono primero y, si lo niegan, dice cómo permitirlo', async () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const negado = Object.assign(new Error('denied'), { name: 'NotAllowedError' })
+    const getUserMedia = vi.fn().mockRejectedValue(negado)
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+    ReconocimientoFalso.ultimo = null
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar: vi.fn() }))
+    await act(async () => result.current.empezar())
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: true })
+    expect(result.current.aviso).toMatch(/candado/)
+    expect(ReconocimientoFalso.ultimo).toBeNull()
+    expect(result.current.pidiendoPermiso).toBe(false)
+  })
+
+  it('con permiso, suelta el micrófono y empieza a escuchar', async () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const pista = { stop: vi.fn() }
+    const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [pista] })
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar: vi.fn() }))
+    await act(async () => result.current.empezar())
+    expect(pista.stop).toHaveBeenCalled()
+    expect(ReconocimientoFalso.ultimo?.start).toHaveBeenCalled()
+    expect(result.current.escuchando).toBe(true)
+  })
+
+  it('si el navegador no abre el micrófono, lo avisa en vez de quedarse callado', () => {
+    vi.useFakeTimers()
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar: vi.fn() }))
+    act(() => result.current.empezar())
+    const reconocimiento = ReconocimientoFalso.ultimo
+    act(() => vi.advanceTimersByTime(ESPERA_MICROFONO_MS + 10))
+    expect(reconocimiento?.abort).toHaveBeenCalled()
+    expect(result.current.aviso).toMatch(/micrófono no respondió/)
   })
 })

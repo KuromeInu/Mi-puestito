@@ -74,10 +74,34 @@
   gap: var(--esp-2);
 }
 
+/* Una sola fila que se desliza: en el teléfono las cuatro apiladas tapaban la conversación */
 .listaSugerencias {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  display: flex;
   gap: var(--esp-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: var(--esp-1);
+}
+
+.sugerencia {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  white-space: nowrap;
+  font-size: var(--tam-nota);
+  padding-inline: var(--esp-3);
+  border-radius: var(--radio-l);
+}
+
+/* Las acciones del apartado: ventana, limpiar y lo que recuerda, juntas arriba */
+.accionesApartado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.accionesApartado > section {
+  flex-basis: 100%;
 }
 
 /* La caja para escribir queda abajo y siempre a la vista, como en cualquier chat */
@@ -260,10 +284,6 @@
 
 .cuerpoVentana .turno {
   max-width: 92%;
-}
-
-.cuerpoVentana .listaSugerencias {
-  grid-template-columns: 1fr;
 }
 
 .cuerpoVentana .formulario {

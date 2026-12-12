@@ -57,7 +57,7 @@ export function Recuerdos() {
   if (!abierto) {
     return (
       <Boton aiId="asistente.ver-recuerdos" variante="discreto" onClick={abrir}>
-        Ver lo que el Asistente recuerda
+        Lo que recuerda de tu negocio
       </Boton>
     )
   }

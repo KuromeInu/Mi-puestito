@@ -142,6 +142,9 @@ function TextoConProductos({ texto, prefijo, indice }: { texto: string; prefijo:
   )
 }
 
+/** Desde este ancho de ventana el Asistente es una columna a la derecha; debajo, una hoja abajo */
+const ANCHO_COLUMNA = '62.5em'
+
 /** Para empezar sin tener que pensar qué escribir: un toque y se pregunta */
 const PREGUNTAS_SUGERIDAS = [
   '¿Cuánto vendí hoy?',
@@ -488,13 +491,14 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
             aria-label="Preguntas para empezar"
             data-ai-id={`${prefijo}.sugerencias`}
           >
-            <Nota>Toca una pregunta para empezar:</Nota>
+            <Nota>Prueba con:</Nota>
             <div className={estilos.listaSugerencias}>
               {PREGUNTAS_SUGERIDAS.map((texto, indice) => (
                 <Boton
                   key={texto}
                   aiId={`${prefijo}.sugerencia-${indice}`}
                   variante="secundario"
+                  className={estilos.sugerencia}
                   deshabilitado={enviando}
                   onClick={() => void preguntar(texto)}
                 >
@@ -529,11 +533,15 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
             <Boton
               aiId={`${prefijo}.hablar`}
               variante="secundario"
-              deshabilitado={enviando && !dictado.escuchando}
+              deshabilitado={(enviando && !dictado.escuchando) || dictado.pidiendoPermiso}
               presionado={dictado.escuchando}
               onClick={dictado.escuchando ? dictado.detener : dictado.empezar}
             >
-              {dictado.escuchando ? 'Listo, enviar' : 'Hablar'}
+              {dictado.escuchando
+                ? 'Listo, enviar'
+                : dictado.pidiendoPermiso
+                  ? 'Abriendo micrófono…'
+                  : 'Hablar'}
             </Boton>
           )}
           <Boton
@@ -545,6 +553,12 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
             Enviar pregunta
           </Boton>
         </div>
+        {/* Junto a «Hablar»: en la hoja del teléfono, más abajo no se ve */}
+        {dictado.aviso && (
+          <Aviso tipo="pendiente" aiId={`${prefijo}.aviso-voz`}>
+            {dictado.aviso}
+          </Aviso>
+        )}
       </form>
       {dictado.escuchando && (
         <IndicadorEscucha
@@ -554,7 +568,6 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
         />
       )}
       {avisoMemoria && <Aviso tipo="error">{avisoMemoria}</Aviso>}
-      {dictado.aviso && <Nota>{dictado.aviso}</Nota>}
       {/* La voz no se puede seudonimizar: en un negocio real se avisa a dónde va (ADR-049) */}
       {dictado.soportado && esReal && (
         <Nota>Si hablas, tu navegador envía tu voz a Google o Microsoft para pasarla a texto.</Nota>
@@ -617,18 +630,11 @@ export function Asistente() {
         <PedirLlave alGuardar={setEstado} />
       ) : (
         <>
-          <Boton aiId="asistente.a-ventana" variante="secundario" onClick={asistenteAVentana}>
-            Usar en ventana mientras trabajo
-          </Boton>
-          {esReal && (
-            <Aviso tipo="info" aiId="asistente.privacidad">
-              Tus preguntas se responden con un servicio de inteligencia artificial por internet. Antes de
-              enviarlas, los nombres de tus clientes y proveedores se cambian por códigos: ese servicio nunca
-              los ve.
-            </Aviso>
-          )}
-          <Conversacion prefijo="asistente" />
-          <div className={estilos.pie}>
+          {/* Lo que se hace con la conversación, junto y arriba: abajo quedaba suelto y no se entendía */}
+          <div className={estilos.accionesApartado}>
+            <Boton aiId="asistente.a-ventana" variante="secundario" onClick={asistenteAVentana}>
+              Usar en ventana mientras trabajo
+            </Boton>
             {mensajes.length > 1 && (
               <Boton
                 aiId="asistente.limpiar"
@@ -639,18 +645,24 @@ export function Asistente() {
                 Limpiar conversación
               </Boton>
             )}
-            {estado?.llave_guardada && estado.puede_guardar_llave && (
-              <>
-                <Nota>Usa la llave guardada en esta computadora.</Nota>
-                <Boton aiId="asistente.quitar-llave" variante="discreto" onClick={quitarLlave}>
-                  Quitar la llave
-                </Boton>
-              </>
-            )}
-          </div>
-          <div className={estilos.pie}>
             <Recuerdos />
           </div>
+          {esReal && (
+            <Aviso tipo="info" aiId="asistente.privacidad">
+              Tus preguntas se responden con un servicio de inteligencia artificial por internet. Antes de
+              enviarlas, los nombres de tus clientes y proveedores se cambian por códigos: ese servicio nunca
+              los ve.
+            </Aviso>
+          )}
+          <Conversacion prefijo="asistente" />
+          {estado?.llave_guardada && estado.puede_guardar_llave && (
+            <div className={estilos.pie}>
+              <Nota>Usa la llave guardada en esta computadora.</Nota>
+              <Boton aiId="asistente.quitar-llave" variante="discreto" onClick={quitarLlave}>
+                Quitar la llave
+              </Boton>
+            </div>
+          )}
         </>
       )}
     </PaginaDelModulo>
@@ -679,10 +691,26 @@ export function AsistenteFlotante() {
     const letraGrande =
       document.documentElement.dataset.letra !== undefined &&
       document.documentElement.dataset.letra !== 'normal'
-    const enColumna = window.matchMedia?.('(width >= 62.5em)').matches ?? false
+    const enColumna = window.matchMedia?.(`(width >= ${ANCHO_COLUMNA})`).matches ?? false
     const angosta = window.matchMedia?.('(width < 85em)').matches ?? false
     if (enColumna && (letraGrande || angosta)) useNavegacion.getState().plegarMenu()
   }, [])
+
+  // En la hoja de abajo (teléfono, tablet), tocar la pantalla de atrás la achica, como cualquier
+  // hoja: no hace falta buscar «Achicar». En la columna de la derecha no tapa nada y no se toca
+  useEffect(() => {
+    if (achicado) return
+    const alTocar = (evento: PointerEvent) => {
+      const destino = evento.target
+      if (!(destino instanceof Element) || panel.current?.contains(destino)) return
+      // El botón «Asistente» de la barra ya abre y cierra la ventana
+      if (destino.closest('[data-ai-id="barra.asistente"]')) return
+      if (!(window.matchMedia?.(`(width < ${ANCHO_COLUMNA})`).matches ?? false)) return
+      useNavegacion.getState().alternarAchicado()
+    }
+    document.addEventListener('pointerdown', alTocar, true)
+    return () => document.removeEventListener('pointerdown', alTocar, true)
+  }, [achicado])
 
   const sinLlave = estado && !estado.listo && estado.puede_guardar_llave
 

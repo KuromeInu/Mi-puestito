@@ -207,6 +207,10 @@ pliega y vuelve al cerrarla (ADR-072). Al dictar, el Asistente muestra un aviso 
 micrófono abierto y "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`), más lo que va
 entendiendo. Quieto con `prefers-reduced-motion`. Lo dictado se envía solo al terminar de hablar (decisión del owner,
 2026-12-12, en lugar de revisarlo antes); si salió mal, «Corregir» en el último mensaje lo retira junto con la respuesta
+  Al tocar «Hablar» se pide el micrófono primero (getUserMedia), así el navegador muestra su permiso; si lo niega,
+  no hay https o el micrófono no responde en 6 s, se avisa junto al botón en vez de quedarse callado. En el teléfono la
+  hoja del Asistente se achica al tocar la pantalla de atrás; las preguntas sugeridas van en una fila que se desliza y
+  «Lo que recuerda de tu negocio» está arriba, junto a «Usar en ventana» y «Limpiar conversación».
 (y la orden que haya llenado) y lo devuelve a la caja. «Limpiar» se puede deshacer durante 10 s.
 
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",

@@ -26,6 +26,9 @@ interface Reconocimiento {
   onresult: ((evento: EventoReconocimiento) => void) | null
   onerror: ((evento: { error: string }) => void) | null
   onend: (() => void) | null
+  /** El navegador de verdad abrió el micrófono */
+  onstart?: (() => void) | null
+  onaudiostart?: (() => void) | null
   /** Hay sonido o voz en el micrófono: para mostrar que de verdad está oyendo */
   onsoundstart?: (() => void) | null
   onspeechstart?: (() => void) | null
@@ -55,6 +58,26 @@ const AVISOS: Record<string, string> = {
   'audio-capture': 'No encontré un micrófono en este equipo.',
 }
 
+/** Lo que responde el navegador al pedir el micrófono (getUserMedia), en palabras del operador */
+const AVISOS_PERMISO: Record<string, string> = {
+  NotAllowedError:
+    'No me dieron permiso para el micrófono. Toca el candado junto a la dirección, permite el micrófono y vuelve a tocar «Hablar».',
+  SecurityError: AVISOS['not-allowed'],
+  NotFoundError: AVISOS['audio-capture'],
+  NotReadableError: 'Otra aplicación está usando el micrófono. Ciérrala y vuelve a tocar «Hablar».',
+}
+
+/** Si el navegador no abre el micrófono en este tiempo, se avisa en vez de quedarse callado */
+export const ESPERA_MICROFONO_MS = 6000
+const SIN_RESPUESTA =
+  'El micrófono no respondió. Revisa el permiso del micrófono en el candado junto a la dirección, o escribe tu pregunta.'
+
+/** Sin https (salvo en la propia computadora) el navegador no deja usar el micrófono */
+function sinConexionSegura(): boolean {
+  if (window.isSecureContext !== false) return false
+  return !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+}
+
 export function useDictado({
   alEscuchar,
   alTerminar,
@@ -70,7 +93,11 @@ export function useDictado({
   /** Lo que va entendiendo, para mostrarlo grande mientras habla */
   const [entendido, setEntendido] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
+  /** Esperando que la persona permita el micrófono */
+  const [pidiendoPermiso, setPidiendoPermiso] = useState(false)
   const reconocimiento = useRef<Reconocimiento | null>(null)
+  const pidiendo = useRef(false)
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
   const textoFinal = useRef('')
   // Las funciones más recientes, sin reiniciar el reconocimiento en cada render
   const llamadas = useRef({ alEscuchar, alTerminar })
@@ -78,59 +105,117 @@ export function useDictado({
 
   const soportado = constructorDelNavegador() !== null
 
-  useEffect(() => () => reconocimiento.current?.abort(), [])
+  const dejarDeEsperar = useCallback(() => {
+    if (espera.current) clearTimeout(espera.current)
+    espera.current = null
+  }, [])
+
+  useEffect(
+    () => () => {
+      dejarDeEsperar()
+      reconocimiento.current?.abort()
+    },
+    [dejarDeEsperar],
+  )
+
+  const arrancar = useCallback(
+    (Constructor: ConstructorReconocimiento) => {
+      const nuevo = new Constructor()
+      nuevo.lang = IDIOMA_DICTADO
+      nuevo.interimResults = true
+      nuevo.continuous = false
+      textoFinal.current = ''
+      // Cualquier señal del navegador confirma que el micrófono se abrió
+      const abrio = () => dejarDeEsperar()
+      nuevo.onstart = abrio
+      nuevo.onaudiostart = abrio
+      nuevo.onresult = (evento) => {
+        abrio()
+        let provisional = ''
+        for (let i = evento.resultIndex; i < evento.results.length; i += 1) {
+          const resultado = evento.results[i]
+          if (resultado.isFinal) textoFinal.current += resultado[0].transcript
+          else provisional += resultado[0].transcript
+        }
+        const hastaAhora = `${textoFinal.current}${provisional}`.trim()
+        setOyendo(true)
+        setEntendido(hastaAhora)
+        llamadas.current.alEscuchar(hastaAhora)
+      }
+      nuevo.onsoundstart = () => setOyendo(true)
+      nuevo.onspeechstart = () => setOyendo(true)
+      nuevo.onspeechend = () => setOyendo(false)
+      nuevo.onerror = (evento) => {
+        dejarDeEsperar()
+        if (evento.error !== 'aborted')
+          setAviso(AVISOS[evento.error] ?? 'No pude escucharte. Puedes escribir tu pregunta.')
+      }
+      nuevo.onend = () => {
+        dejarDeEsperar()
+        reconocimiento.current = null
+        setEscuchando(false)
+        setOyendo(false)
+        setEntendido('')
+        const texto = textoFinal.current.trim()
+        if (texto) llamadas.current.alTerminar(texto)
+      }
+      reconocimiento.current = nuevo
+      setAviso(null)
+      setOyendo(false)
+      setEntendido('')
+      setEscuchando(true)
+      try {
+        nuevo.start()
+        espera.current = setTimeout(() => {
+          espera.current = null
+          if (reconocimiento.current !== nuevo) return
+          setAviso(SIN_RESPUESTA)
+          nuevo.abort()
+        }, ESPERA_MICROFONO_MS)
+      } catch {
+        reconocimiento.current = null
+        setEscuchando(false)
+        setAviso('No pude empezar a escuchar. Puedes escribir tu pregunta.')
+      }
+    },
+    [dejarDeEsperar],
+  )
 
   const empezar = useCallback(() => {
     const Constructor = constructorDelNavegador()
-    if (!Constructor || reconocimiento.current) return
-    const nuevo = new Constructor()
-    nuevo.lang = IDIOMA_DICTADO
-    nuevo.interimResults = true
-    nuevo.continuous = false
-    textoFinal.current = ''
-    nuevo.onresult = (evento) => {
-      let provisional = ''
-      for (let i = evento.resultIndex; i < evento.results.length; i += 1) {
-        const resultado = evento.results[i]
-        if (resultado.isFinal) textoFinal.current += resultado[0].transcript
-        else provisional += resultado[0].transcript
-      }
-      const hastaAhora = `${textoFinal.current}${provisional}`.trim()
-      setOyendo(true)
-      setEntendido(hastaAhora)
-      llamadas.current.alEscuchar(hastaAhora)
-    }
-    nuevo.onsoundstart = () => setOyendo(true)
-    nuevo.onspeechstart = () => setOyendo(true)
-    nuevo.onspeechend = () => setOyendo(false)
-    nuevo.onerror = (evento) => {
-      if (evento.error !== 'aborted')
-        setAviso(AVISOS[evento.error] ?? 'No pude escucharte. Puedes escribir tu pregunta.')
-    }
-    nuevo.onend = () => {
-      reconocimiento.current = null
-      setEscuchando(false)
-      setOyendo(false)
-      setEntendido('')
-      const texto = textoFinal.current.trim()
-      if (texto) llamadas.current.alTerminar(texto)
-    }
-    reconocimiento.current = nuevo
+    if (!Constructor || reconocimiento.current || pidiendo.current) return
     setAviso(null)
-    setOyendo(false)
-    setEntendido('')
-    setEscuchando(true)
-    try {
-      nuevo.start()
-    } catch {
-      reconocimiento.current = null
-      setEscuchando(false)
-      setAviso('No pude empezar a escuchar. Puedes escribir tu pregunta.')
+    if (sinConexionSegura()) {
+      setAviso('Para hablar, la app tiene que abrirse con https. Puedes escribir tu pregunta.')
+      return
     }
-  }, [])
+    const medios = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
+    if (!medios?.getUserMedia) {
+      arrancar(Constructor)
+      return
+    }
+    // Pedir el micrófono primero hace que el navegador muestre su pregunta de permiso, y si lo
+    // niega se sabe por qué. En algunos teléfonos el dictado solo no la muestra y se queda callado
+    pidiendo.current = true
+    setPidiendoPermiso(true)
+    medios
+      .getUserMedia({ audio: true })
+      .then((flujo) => {
+        flujo.getTracks().forEach((pista) => pista.stop())
+        arrancar(Constructor)
+      })
+      .catch((fallo: unknown) => {
+        const nombre = fallo instanceof Error ? fallo.name : ''
+        setAviso(AVISOS_PERMISO[nombre] ?? 'No pude abrir el micrófono. Puedes escribir tu pregunta.')
+      })
+      .finally(() => {
+        pidiendo.current = false
+        setPidiendoPermiso(false)
+      })
+  }, [arrancar])
 
   /** Deja de escuchar y envía lo entendido hasta ahora */
   const detener = useCallback(() => reconocimiento.current?.stop(), [])
 
-  return { soportado, escuchando, oyendo, entendido, aviso, empezar, detener }
+  return { soportado, escuchando, pidiendoPermiso, oyendo, entendido, aviso, empezar, detener }
 }
