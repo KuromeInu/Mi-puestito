@@ -22,6 +22,8 @@ export function BarraSuperior() {
     useNavegacion()
   const rechazadas = useSincronizacion((estado) => estado.rechazadas.length)
   const [mostrarRechazadas, setMostrarRechazadas] = useState(false)
+  const textoRechazadas =
+    rechazadas === 1 ? '1 cosa no se guardó · Ver' : `${rechazadas} cosas no se guardaron · Ver`
 
   return (
     <header className={estilos.barra} data-ai-id="barra">
@@ -53,7 +55,7 @@ export function BarraSuperior() {
               onClick={() => setMostrarRechazadas((v) => !v)}
               className={estilos.rechazadasBoton}
             >
-              {rechazadas === 1 ? '1 cosa no se guardó' : `${rechazadas} cosas no se guardaron`} · Ver
+              {textoRechazadas}
             </Boton>
           )}
         </div>

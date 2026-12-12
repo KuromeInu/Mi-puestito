@@ -55,7 +55,6 @@ export function Compras() {
   const avisos = useCompras((estado) => estado.avisos)
   const desdeDispositivo = useCompras((estado) => estado.desdeDispositivo)
   const iniciar = useCompras((estado) => estado.iniciar)
-  const cargar = useCompras((estado) => estado.cargar)
   const avanzar = useCompras((estado) => estado.avanzar)
   const cerrar = useCompras((estado) => estado.cerrar)
   const descartarAviso = useCompras((estado) => estado.descartarAviso)

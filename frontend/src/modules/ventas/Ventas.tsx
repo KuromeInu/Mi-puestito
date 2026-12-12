@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { aCentimos, formatearCentimos } from '../../api/contrato'
 import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
@@ -61,7 +60,6 @@ export function Ventas() {
     avisos,
     desdeDispositivo,
     iniciar,
-    cargar,
     seleccionar,
     abrirOrden,
     descartarAviso,

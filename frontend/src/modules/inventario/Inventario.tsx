@@ -505,7 +505,6 @@ export function Inventario() {
   const productos = useInventario((estado) => estado.productos)
   const desdeDispositivo = useInventario((estado) => estado.desdeDispositivo)
   const iniciar = useInventario((estado) => estado.iniciar)
-  const cargar = useInventario((estado) => estado.cargar)
   const [busqueda, setBusqueda] = useState('')
   const [soloPoco, setSoloPoco] = useState(false)
   const [porVencer, setPorVencer] = useState(false)
