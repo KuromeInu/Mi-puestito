@@ -11,7 +11,8 @@ import { create } from 'zustand'
  *   «Achicar menú».
  *
  * Antes de entrar (pantalla de ingreso) se usa la última letra elegida en este
- * dispositivo, para que la señora no tenga que leer letra chica para entrar.
+ * dispositivo, para que la señora no tenga que leer letra chica para entrar. Si en
+ * el ingreso elige otra letra, esa gana al entrar y queda guardada en su cuenta.
  *
  * localStorage puede fallar (modo privado, almacenamiento bloqueado): entonces las
  * preferencias duran mientras la app esté abierta, sin romper nada.
@@ -77,6 +78,8 @@ function aplicarTamanoLetra(tamano: TamanoLetra) {
 interface EstadoPreferencias extends Guardadas {
   /** Clave donde se guarda ahora: la del perfil con sesión, o la del dispositivo */
   clave: string
+  /** La persona cambió la letra en la pantalla de ingreso: al entrar, esa manda */
+  elegidaEnIngreso: boolean
   cambiarTamanoLetra: (tamano: TamanoLetra) => void
   cambiarMenuCompleto: (completo: boolean) => void
   /** Cambia al perfil de quien entró (o al del dispositivo al salir) y aplica lo suyo */
@@ -100,20 +103,27 @@ export const usePreferencias = create<EstadoPreferencias>()((set, get) => {
   return {
     ...inicial,
     clave: CLAVE_DISPOSITIVO,
+    elegidaEnIngreso: false,
     cambiarTamanoLetra: (tamano) => {
       aplicarTamanoLetra(tamano)
+      if (get().clave === CLAVE_DISPOSITIVO) set({ elegidaEnIngreso: true })
       guardar({ tamanoLetra: tamano })
     },
     cambiarMenuCompleto: (completo) => guardar({ menuCompleto: completo }),
     usarPerfil: (proyecto, usuario) => {
       const clave = proyecto && usuario ? clavePerfil(proyecto, usuario) : CLAVE_DISPOSITIVO
       if (clave === get().clave) return
-      const guardadas = localStorageTiene(clave)
-        ? leer(clave)
-        : // Primera vez de esta persona en el dispositivo: sigue con la letra que eligió al entrar
-          { ...POR_DEFECTO, tamanoLetra: get().tamanoLetra }
+      const deLaCuenta = localStorageTiene(clave) ? leer(clave) : null
+      const entra = clave !== CLAVE_DISPOSITIVO
+      // Lo que eligió en el ingreso manda (Auditora 13g); la primera vez en el dispositivo
+      // también sigue con la letra de la pantalla de ingreso
+      const guardadas: Guardadas =
+        entra && (get().elegidaEnIngreso || !deLaCuenta)
+          ? { menuCompleto: deLaCuenta?.menuCompleto ?? null, tamanoLetra: get().tamanoLetra }
+          : (deLaCuenta ?? { ...POR_DEFECTO, tamanoLetra: get().tamanoLetra })
       aplicarTamanoLetra(guardadas.tamanoLetra)
-      set({ clave, ...guardadas })
+      set({ clave, ...guardadas, elegidaEnIngreso: false })
+      if (entra) escribir(clave, guardadas)
     },
   }
 })
