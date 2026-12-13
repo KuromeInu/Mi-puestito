@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { SinConexion, pedir } from '../../api/cliente'
 import {
   aCentimos,
@@ -14,6 +14,7 @@ import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSin
 import { useSesion } from '../../stores/sesion'
 import { usePuesto } from '../../stores/puesto'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { useDictado } from '../../componentes/asistente/dictado'
 import { senalar } from '../../componentes/asistente/senalar'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { aMilesimas, formatearCantidad, leerCantidadEscrita, useInventario } from './almacen'
@@ -57,20 +58,53 @@ function fechaCorta(dia: string): string {
   }).format(new Date(`${dia}T12:00:00-05:00`))
 }
 
-function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
+interface ProductoLlenado {
+  codigo: string
+  nombre: string
+  unidad: Unidad
+  precio: string
+  stock: string
+  minimo: string
+  vence: boolean
+  version: number
+}
+
+function clasificarRespuestaSiNo(texto: string): 'si' | 'no' | null {
+  const limpio = texto.trim().toLowerCase()
+  if (/^(?:no|cancela|cancelar|revisar|todavía no|aún no|espera)\b/.test(limpio)) return 'no'
+  if (/^(?:s[ií]|dale|claro|listo|confirmo|gu[aá]rdalo|guardar)\b/.test(limpio)) return 'si'
+  return null
+}
+
+function NuevoProducto({
+  alTerminar,
+  llenado,
+}: {
+  alTerminar: () => void
+  llenado?: ProductoLlenado | null
+}) {
+  const proyecto = useSesion((estado) => estado.proyecto)
   const productos = useInventario((estado) => estado.productos)
   const crear = useInventario((estado) => estado.crear)
-  const [codigo, setCodigo] = useState('')
-  const [nombre, setNombre] = useState('')
-  const [unidad, setUnidad] = useState<Unidad>('unidad')
-  const [precio, setPrecio] = useState('')
-  const [stock, setStock] = useState('')
-  const [minimo, setMinimo] = useState('')
-  const [vence, setVence] = useState(false)
+  const marcarProductoPendiente = useBorradorAsistente((estado) => estado.marcarProductoPendiente)
+  const limpiarProductoPendiente = useBorradorAsistente((estado) => estado.limpiarProductoPendiente)
+  const marcarProductoGuardado = useBorradorAsistente((estado) => estado.marcarProductoGuardado)
+  const pedidoConfirmacionProducto = useBorradorAsistente((estado) => estado.pedidoConfirmacionProducto)
+  const confirmacionProductoPorVoz = useBorradorAsistente((estado) => estado.confirmacionProductoPorVoz)
+  const [codigo, setCodigo] = useState(llenado?.codigo ?? '')
+  const [nombre, setNombre] = useState(llenado?.nombre ?? '')
+  const [unidad, setUnidad] = useState<Unidad>(llenado?.unidad ?? 'unidad')
+  const [precio, setPrecio] = useState(llenado?.precio ?? '')
+  const [stock, setStock] = useState(llenado?.stock ?? '')
+  const [minimo, setMinimo] = useState(llenado?.minimo ?? '')
+  const [vence, setVence] = useState(llenado?.vence ?? false)
   const [foto, setFoto] = useState<string | null>(null)
   const [buscandoWeb, setBuscandoWeb] = useState(false)
   const [sugerenciaWeb, setSugerenciaWeb] = useState<ProductoWebCable | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [confirmando, setConfirmando] = useState(false)
+  const [noEntendi, setNoEntendi] = useState(false)
+  const yaPedido = useRef(pedidoConfirmacionProducto)
 
   const codigoLimpio = codigo.trim()
   const existentePorCodigo = codigoLimpio
@@ -102,20 +136,53 @@ function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
     }
   }
 
-  const guardar = (evento: FormEvent) => {
-    evento.preventDefault()
+  useEffect(() => {
+    if (llenado?.codigo) void consultarWeb(llenado.codigo)
+  }, [llenado?.version]) // eslint-disable-line react-hooks/exhaustive-deps -- solo al abrir la ficha asistida con código
+
+  useEffect(() => {
+    if (!llenado || !proyecto) {
+      limpiarProductoPendiente()
+      return
+    }
+    marcarProductoPendiente(proyecto, nombre.trim())
+  }, [llenado, proyecto, nombre, marcarProductoPendiente, limpiarProductoPendiente])
+
+  useEffect(() => () => limpiarProductoPendiente(), [limpiarProductoPendiente])
+
+  useEffect(() => {
+    if (pedidoConfirmacionProducto === yaPedido.current) return
+    yaPedido.current = pedidoConfirmacionProducto
+    setNoEntendi(false)
+    setConfirmando(true)
+  }, [pedidoConfirmacionProducto])
+
+  const ejecutarGuardado = () => {
+    setError(null)
     const limpio = nombre.trim()
-    if (!limpio) return setError('Escribe el nombre del producto.')
+    if (!limpio) {
+      setConfirmando(false)
+      return setError('Escribe el nombre del producto.')
+    }
     if (productos.some((p) => p.nombre.toLowerCase() === limpio.toLowerCase())) {
+      setConfirmando(false)
       return setError(`Ya existe un producto llamado «${limpio}».`)
     }
     const centimos = precio.trim() ? leerMontoEscrito(precio) : null
-    if (precio.trim() && !centimos) return setError('Escribe el precio en soles, por ejemplo 3.50')
+    if (precio.trim() && !centimos) {
+      setConfirmando(false)
+      return setError('Escribe el precio en soles, por ejemplo 3.50')
+    }
     const stockInicial = stock.trim() ? leerCantidadEscrita(stock) : null
-    if (stock.trim() && stockInicial === null)
+    if (stock.trim() && stockInicial === null) {
+      setConfirmando(false)
       return setError('Escribe cuánto hay con números, por ejemplo 12')
+    }
     const stockMinimo = minimo.trim() ? leerCantidadEscrita(minimo) : null
-    if (minimo.trim() && stockMinimo === null) return setError('Escribe el mínimo con números, por ejemplo 5')
+    if (minimo.trim() && stockMinimo === null) {
+      setConfirmando(false)
+      return setError('Escribe el mínimo con números, por ejemplo 5')
+    }
     void crear({
       nombre: limpio,
       unidad,
@@ -126,13 +193,46 @@ function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
       codigoBarras: codigoLimpio || undefined,
       foto,
     })
+    if (llenado && proyecto) marcarProductoGuardado(proyecto, limpio)
+    else limpiarProductoPendiente()
     alTerminar()
+  }
+
+  const dictadoConfirmacion = useDictado({
+    alEscuchar: () => {},
+    alTerminar: (texto) => {
+      const respuesta = clasificarRespuestaSiNo(texto)
+      setNoEntendi(respuesta === null)
+      if (respuesta === 'si') ejecutarGuardado()
+      if (respuesta === 'no') setConfirmando(false)
+    },
+  })
+  const { soportado: vozSoportada, empezar: empezarEscucha, detener: detenerEscucha } = dictadoConfirmacion
+
+  useEffect(() => {
+    if (!confirmando) {
+      detenerEscucha()
+      return
+    }
+    if (vozSoportada && confirmacionProductoPorVoz) empezarEscucha()
+    return detenerEscucha
+  }, [confirmando, confirmacionProductoPorVoz, vozSoportada, empezarEscucha, detenerEscucha])
+
+  const guardar = (evento: FormEvent) => {
+    evento.preventDefault()
+    ejecutarGuardado()
   }
 
   return (
     <Tarjeta aiId="inventario.nuevo-tarjeta" className={estilos.tarjeta}>
       <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.nuevo">
         <TituloSeccion>Nuevo producto</TituloSeccion>
+        {llenado && (
+          <Aviso tipo="info" aiId="inventario.nuevo-asistente">
+            El Asistente llenó esta ficha. Revísala, toma foto o ajusta lo que falte, y toca «Guardar
+            producto».
+          </Aviso>
+        )}
         {error && <Aviso tipo="error">{error}</Aviso>}
         {/* Primero el código de barras para consultar datos y validar antes de llenar a mano */}
         <div className={estilos.filaBuscar}>
@@ -212,14 +312,34 @@ function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
               <Nota>No encontré este código en internet. Escribe el nombre tú mismo.</Nota>
             </div>
           ))}
-        <Campo
-          id="prod-nombre"
-          aiId="inventario.nombre"
-          etiqueta="Nombre"
-          valor={nombre}
-          alCambiar={setNombre}
-        />
-        <TomarFoto aiId="inventario.tomar-foto" foto={foto} alCambiar={setFoto} />
+        <div className={estilos.filaNombre} data-ai-id="inventario.fila-nombre">
+          <Campo
+            id="prod-nombre"
+            aiId="inventario.nombre"
+            etiqueta="Nombre"
+            valor={nombre}
+            alCambiar={setNombre}
+          />
+          <TomarFoto
+            aiId="inventario.tomar-foto"
+            foto={foto}
+            alCambiar={setFoto}
+            mostrarVistaPrevia={false}
+          />
+        </div>
+        {foto && (
+          <div className={estilos.vistaFoto} data-ai-id="inventario.vista-foto">
+            <img
+              src={foto}
+              alt="Foto del producto"
+              className={estilos.fotoMini}
+              data-ai-id="inventario.tomar-foto-vista"
+            />
+            <Boton aiId="inventario.tomar-foto-quitar" variante="discreto" onClick={() => setFoto(null)}>
+              Quitar foto
+            </Boton>
+          </div>
+        )}
         <div className={estilos.opciones}>
           {UNIDADES.map(({ clave, nombre: texto }) => (
             <Boton
@@ -272,6 +392,36 @@ function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
         >
           {vence ? 'Este producto vence: sí' : 'Este producto vence: no'}
         </Boton>
+        {confirmando && (
+          <div className={estilos.confirmacion} data-ai-id="inventario.confirmar-guardar" role="alertdialog">
+            <p className={estilos.preguntaConfirmacion}>
+              {`¿Guardo el producto «${nombre.trim() || 'sin nombre'}»?`}
+            </p>
+            {dictadoConfirmacion.escuchando && (
+              <div data-ai-id="inventario.confirmar-escuchando">
+                <Nota>Te escucho: di «sí» o «no».</Nota>
+              </div>
+            )}
+            {noEntendi && <Nota>No te entendí: toca «Sí, guardar» o «No, revisar».</Nota>}
+            <div className={estilos.acciones}>
+              <Boton aiId="inventario.confirmar-si" onClick={ejecutarGuardado}>
+                Sí, guardar
+              </Boton>
+              <Boton
+                aiId="inventario.confirmar-no"
+                variante="secundario"
+                onClick={() => setConfirmando(false)}
+              >
+                No, revisar
+              </Boton>
+              {vozSoportada && !dictadoConfirmacion.escuchando && (
+                <Boton aiId="inventario.confirmar-hablar" variante="discreto" onClick={empezarEscucha}>
+                  Responder hablando
+                </Boton>
+              )}
+            </div>
+          </div>
+        )}
         <div className={estilos.acciones}>
           <Boton aiId="inventario.nuevo-guardar" tipo="submit">
             Guardar producto
@@ -467,7 +617,6 @@ function AccionProducto({
           />
         )}
       </div>
-      {accion === 'precio' && <TomarFoto aiId="inventario.editar-foto" foto={foto} alCambiar={setFoto} />}
       <div className={estilos.acciones}>
         <Boton aiId={`inventario.${accion}-guardar`} tipo="submit">
           {accion === 'contar' ? 'Guardar conteo' : accion === 'merma' ? 'Guardar salida' : 'Guardar cambios'}
@@ -475,6 +624,7 @@ function AccionProducto({
         <Boton aiId={`inventario.${accion}-cancelar`} variante="discreto" onClick={alTerminar}>
           Cancelar
         </Boton>
+        {accion === 'precio' && <TomarFoto aiId="inventario.editar-foto" foto={foto} alCambiar={setFoto} />}
       </div>
     </form>
   )
@@ -620,13 +770,41 @@ export function Inventario() {
   const [soloPoco, setSoloPoco] = useState(false)
   const [porVencer, setPorVencer] = useState(false)
   const [creando, setCreando] = useState(false)
+  const [productoLlenado, setProductoLlenado] = useState<ProductoLlenado | null>(null)
   const formularioAsistente = useBorradorAsistente((estado) => estado.formulario)
+  const ultimoProductoGuardado = useBorradorAsistente((estado) => estado.ultimoProductoGuardado)
+  const limpiarProductoGuardado = useBorradorAsistente((estado) => estado.limpiarProductoGuardado)
   const [mermaLlenada, setMermaLlenada] = useState<{
     uuid: string
     cantidad: string
     nota: string
     version: number
   } | null>(null)
+
+  // El Asistente dejó una ficha de producto llenada: se abre «Nuevo producto» ya prellenado, sin guardar
+  useEffect(() => {
+    if (!proyecto || formularioAsistente?.formulario.tipo !== 'producto') return
+    const ficha = useBorradorAsistente.getState().tomarFormulario('producto', proyecto)
+    if (!ficha) return
+    setProductoLlenado({
+      codigo: ficha.codigo_barras ?? '',
+      nombre: ficha.producto ?? '',
+      unidad: ficha.unidad ?? 'unidad',
+      precio: ficha.monto ?? '',
+      stock: ficha.cantidad ?? '',
+      minimo: ficha.stock_minimo ?? '',
+      vence: Boolean(ficha.tiene_vencimiento),
+      version: Date.now(),
+    })
+    setCreando(true)
+    void senalar('inventario.nuevo-tarjeta')
+  }, [proyecto, formularioAsistente])
+
+  useEffect(() => {
+    if (!ultimoProductoGuardado || ultimoProductoGuardado.proyecto !== proyecto) return
+    const espera = setTimeout(() => limpiarProductoGuardado(), 10_000)
+    return () => clearTimeout(espera)
+  }, [ultimoProductoGuardado, proyecto, limpiarProductoGuardado])
 
   // El Asistente dejó una merma llenada (D-28): se abre en la tarjeta de ese producto, sin guardar
   useEffect(() => {
@@ -673,8 +851,27 @@ export function Inventario() {
           Mostrando lo guardado en este dispositivo. Lo que registres se envía cuando vuelva la red.
         </Aviso>
       )}
+      {ultimoProductoGuardado && ultimoProductoGuardado.proyecto === proyecto && (
+        <div className={estilos.guardado} data-ai-id="inventario.producto-guardado">
+          <Aviso tipo="exito">Producto guardado: {ultimoProductoGuardado.resumen}.</Aviso>
+          <Boton
+            aiId="inventario.producto-guardado-cerrar"
+            variante="discreto"
+            onClick={limpiarProductoGuardado}
+          >
+            Entendido
+          </Boton>
+        </div>
+      )}
       {creando ? (
-        <NuevoProducto alTerminar={() => setCreando(false)} />
+        <NuevoProducto
+          key={productoLlenado ? `asistido-${productoLlenado.version}` : 'manual'}
+          llenado={productoLlenado}
+          alTerminar={() => {
+            setProductoLlenado(null)
+            setCreando(false)
+          }}
+        />
       ) : (
         <Boton aiId="inventario.nuevo-producto" onClick={() => setCreando(true)}>
           Nuevo producto

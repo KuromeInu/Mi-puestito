@@ -65,6 +65,6 @@ lo señala (ADR-049). El Asistente nunca guarda. La entrada por voz usa `dictado
 negocio real se avisa que va a Google o Microsoft) y la salida usa `voz.ts` (Piper local vía `/api/asistente/hablar` si
 `voz_local` está activo, o `speechSynthesis` del navegador como respaldo, ADR-073).
 
-Si pide anotar un pago de fiado, un gasto o una merma, la respuesta trae `formulario`: se deja en
+Si pide anotar un pago de fiado, un gasto, una merma o crear un producto nuevo, la respuesta trae `formulario`: se deja en
 `stores/borradorAsistente.ts` (`ponerFormulario`), se abre Fiados, Gastos o Inventario y esa pantalla lo toma una vez
-(`tomarFormulario`) para abrir su formulario de siempre ya llenado (D-28).
+(`tomarFormulario`) para abrir su formulario de siempre ya llenado (D-28). En el caso de un producto nuevo pendiente, decir o escribir «guárdalo» abre la confirmación inline en Inventario (`pedirConfirmacionProducto`), igual que en Ventas, y al guardar se anuncia en el chat.

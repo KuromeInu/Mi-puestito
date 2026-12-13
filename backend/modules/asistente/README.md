@@ -24,7 +24,7 @@ pregunta:
 
 | Endpoint | Acción |
 |---|---|
-| `POST /api/asistente/preguntar` | `{mensaje, historial?, pantalla_actual?}` → `{respuesta, acciones, borrador?, formulario?, recordado, id_respuesta, modelo}`; `503` si no hay proveedor |
+| `POST /api/asistente/preguntar` | `{mensaje, historial?, pantalla_actual?, orden_llenada_pendiente?, producto_llenado_pendiente?}` → `{respuesta, acciones, borrador?, formulario?, recordado, pedir_confirmacion, id_respuesta, modelo}`; `503` si no hay proveedor |
 | `POST /api/asistente/valoracion` | `{id_respuesta, util}` → `204` ("Me sirvió" / "No me sirvió") |
 | `GET /api/asistente/memoria` | Lo que recuerda de este negocio, del más nuevo al más viejo |
 | `DELETE /api/asistente/memoria/{uuid}` | Olvida un recuerdo (`204`, idempotente) |

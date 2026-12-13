@@ -28,6 +28,8 @@ class PreguntaEntrada(BaseModel):
     pantalla_actual: str | None = Field(None, max_length=30, pattern=r"^[a-z_-]+$")
     # Hay una orden que el Asistente llenó y espera «Guardar orden» (Orden 6): "guárdala" no pide productos
     orden_llenada_pendiente: bool = False
+    # Hay una ficha de producto que el Asistente llenó en Inventario y espera «Guardar producto»
+    producto_llenado_pendiente: bool = False
 
 
 class LlaveEntrada(BaseModel):
@@ -80,10 +82,10 @@ class BorradorVenta(BaseModel):
 
 
 class FormularioLlenado(BaseModel):
-    """Un pago de fiado, un gasto o una merma que el Asistente llenó; el operador lo guarda (D-28)."""
+    """Un pago, gasto, merma o producto que el Asistente llenó; el operador lo guarda (D-28)."""
 
-    tipo: Literal["abono", "gasto", "merma"]
-    # abono: a quién; merma: qué producto (nombre que dijo el operador o del inventario)
+    tipo: Literal["abono", "gasto", "merma", "producto"]
+    # abono: a quién; merma/producto: qué producto (nombre que dijo el operador o del inventario)
     cliente: str | None = None
     producto: str | None = None
     # Solo si el operador lo dijo; si no, el campo queda para que lo escriba él
@@ -93,6 +95,10 @@ class FormularioLlenado(BaseModel):
     ambito: Literal["puesto", "hogar"] | None = None
     categoria: str | None = None
     nota: str | None = None
+    unidad: Literal["unidad", "kg", "litro"] | None = None
+    stock_minimo: str | None = None
+    codigo_barras: str | None = None
+    tiene_vencimiento: bool | None = None
 
 
 class RespuestaSalida(BaseModel):

@@ -33,10 +33,24 @@ export interface FormularioAsistente {
   version: number
 }
 
+export interface ProductoPendienteAsistente {
+  proyecto: string
+  nombre: string
+}
+
+export interface ProductoGuardadoDesdeAsistente {
+  proyecto: string
+  resumen: string
+  version: number
+  anunciadaEnChat: boolean
+}
+
 interface EstadoBorrador {
   borrador: BorradorAsistente | null
   ultimaGuardada: OrdenGuardadaDesdeAsistente | null
   formulario: FormularioAsistente | null
+  productoPendiente: ProductoPendienteAsistente | null
+  ultimoProductoGuardado: ProductoGuardadoDesdeAsistente | null
   ponerFormulario: (proyecto: string, formulario: FormularioLlenadoCable) => void
   /** La pantalla lo toma una vez: lo abre en su formulario de siempre y lo quita de aquí */
   tomarFormulario: (tipo: FormularioLlenadoCable['tipo'], proyecto: string) => FormularioLlenadoCable | null
@@ -45,6 +59,11 @@ interface EstadoBorrador {
   marcarGuardada: (proyecto: string, resumen: string) => void
   marcarAnunciadaEnChat: () => void
   limpiarGuardada: () => void
+  marcarProductoPendiente: (proyecto: string, nombre: string) => void
+  limpiarProductoPendiente: () => void
+  marcarProductoGuardado: (proyecto: string, resumen: string) => void
+  marcarProductoAnunciadoEnChat: () => void
+  limpiarProductoGuardado: () => void
   /**
    * El operador pidió guardarla (Orden 7): cambia en cada pedido y la tarjeta de Ventas abre
    * "¿Guardo la venta…?". Solo lo pide el Asistente cuando el servidor marca `pedir_confirmacion`.
@@ -56,14 +75,22 @@ interface EstadoBorrador {
    */
   confirmacionPorVoz: boolean
   pedirConfirmacion: (porVoz?: boolean) => void
+  pedidoConfirmacionProducto: number
+  confirmacionProductoPorVoz: boolean
+  pedirConfirmacionProducto: (porVoz?: boolean) => void
 }
 
 export const useBorradorAsistente = create<EstadoBorrador>()((set, get) => ({
   borrador: null,
   ultimaGuardada: null,
   formulario: null,
+  productoPendiente: null,
+  ultimoProductoGuardado: null,
   ponerFormulario: (proyecto, formulario) =>
-    set({ formulario: { proyecto, formulario, version: (get().formulario?.version ?? 0) + 1 } }),
+    set({
+      formulario: { proyecto, formulario, version: (get().formulario?.version ?? 0) + 1 },
+      ...(formulario.tipo === 'producto' ? { ultimoProductoGuardado: null } : {}),
+    }),
   tomarFormulario: (tipo, proyecto) => {
     const actual = get().formulario
     if (!actual || actual.formulario.tipo !== tipo || actual.proyecto !== proyecto) return null
@@ -93,8 +120,34 @@ export const useBorradorAsistente = create<EstadoBorrador>()((set, get) => ({
     }
   },
   limpiarGuardada: () => set({ ultimaGuardada: null }),
+  marcarProductoPendiente: (proyecto, nombre) => set({ productoPendiente: { proyecto, nombre } }),
+  limpiarProductoPendiente: () => set({ productoPendiente: null }),
+  marcarProductoGuardado: (proyecto, resumen) =>
+    set({
+      productoPendiente: null,
+      ultimoProductoGuardado: {
+        proyecto,
+        resumen,
+        version: (get().ultimoProductoGuardado?.version ?? 0) + 1,
+        anunciadaEnChat: false,
+      },
+    }),
+  marcarProductoAnunciadoEnChat: () => {
+    const actual = get().ultimoProductoGuardado
+    if (actual && !actual.anunciadaEnChat) {
+      set({ ultimoProductoGuardado: { ...actual, anunciadaEnChat: true } })
+    }
+  },
+  limpiarProductoGuardado: () => set({ ultimoProductoGuardado: null }),
   pedidoDeConfirmacion: 0,
   confirmacionPorVoz: false,
   pedirConfirmacion: (porVoz = false) =>
     set({ pedidoDeConfirmacion: get().pedidoDeConfirmacion + 1, confirmacionPorVoz: porVoz }),
+  pedidoConfirmacionProducto: 0,
+  confirmacionProductoPorVoz: false,
+  pedirConfirmacionProducto: (porVoz = false) =>
+    set({
+      pedidoConfirmacionProducto: get().pedidoConfirmacionProducto + 1,
+      confirmacionProductoPorVoz: porVoz,
+    }),
 }))

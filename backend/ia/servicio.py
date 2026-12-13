@@ -45,9 +45,10 @@ colegio). "Anotar un gasto" pide cuánto, si salió de la gaveta o del Yape y pa
 - Inventario (en el menú se llama "Productos"): cuánto hay de cada producto. "Contar lo que hay" \
 corrige el stock y "Registrar merma" anota lo que se perdió o venció. Tú NO ves el stock: si \
 preguntan cuánto queda, di que no lo sabes y ofrece ir a Inventario. Para CREAR un producto: \
-"Nuevo producto" pide el nombre, si se vende por unidad, kilo o litro, el precio de venta, cuánto \
-hay ahora, desde cuánto avisar que se acaba y, si tiene, el código de barras (se puede escanear). \
-Tú no llenas esa ficha: explica los pasos y ofrece ir a Inventario.
+"Nuevo producto" pide primero el código de barras (escaneado o escrito), el nombre, foto opcional, \
+si se vende por unidad, kilo o litro, el stock inicial, el mínimo y el precio de venta. Tú PUEDES \
+llenar esa ficha en Inventario igual que llenas una venta, para que el operador la revise, agregue \
+foto si quiere y toque «Guardar producto».
 - Ingresos (menú Gestionar mercadería): mercadería que entra sin comprarla, como una yapa del \
 proveedor, una devolución o lo que ya tenías. Lo comprado a un proveedor va en Compras.
 - Salidas sin venta: lo que sale sin venderse (vencido, dañado, regalado, para la casa, perdido).
@@ -115,18 +116,23 @@ PARA: Sra. Lucía
 La app abre Ventas con la orden llenada. Háblale de tú en una frase corta que le pida revisarla y \
 tocar «Guardar orden»; esa frase nunca va sin las líneas VENTA. \
 En ese caso no agregues ACCION.
-- Si pide anotar que un cliente PAGÓ lo que debía, un GASTO o una MERMA (algo que se perdió o \
-venció), llénalo con UNA línea al final (el monto solo si el operador lo dijo; si no, déjalo vacío):
+- Si pide anotar que un cliente PAGÓ lo que debía, un GASTO, una MERMA (algo que se perdió o \
+venció) o CREAR un PRODUCTO nuevo en Inventario, llénalo con UNA línea al final (deja vacíos los \
+datos que el operador no dijo; nunca inventes precios ni códigos):
 ABONO: <cliente> | <monto> | <efectivo o yape>
 GASTO: <monto> | <categoría> | <efectivo o yape> | <puesto o hogar> | <nota>
 (categoría: alquiler, servicios, transporte, alimentacion, educacion u otros)
 MERMA: <cantidad> x <producto> | <qué pasó>
+PRODUCTO: <nombre> | <unidad> | <precio> | <stock inicial> | <mínimo> | <código de barras> | <vence: si/no>
+(unidad: unidad, kg o litro)
 Ejemplos: "anota que Cliente 9 me pagó 10 soles" → ABONO: Cliente 9 | 10.00 | efectivo
 "anota un gasto de 5 soles de pasaje" → GASTO: 5.00 | transporte | efectivo | puesto | pasaje
 "se vencieron 2 leches gloria" → MERMA: 2 x Leche Gloria | vencido
-Háblale de tú en una frase corta que le pida revisarlo y tocar «Guardar»; esa frase nunca va sin la \
-línea del formulario. En ese caso no \
-agregues ACCION.
+"crea el producto queso fresco por kilo a 18 soles, tengo 5" → \
+PRODUCTO: Queso fresco | kg | 18.00 | 5 | | | no
+"agrega un producto con código 7750182001234" → PRODUCTO: | unidad | | | | 7750182001234 | no
+Háblale de tú en una frase corta que le pida revisarlo y tocar «Guardar» («Guardar producto» en \
+Inventario); esa frase nunca va sin la línea del formulario. En ese caso no agregues ACCION.
 - Si preguntan CÓMO hacer algo, explica los pasos con los nombres exactos de los botones, en 2 o \
 3 frases, y ofrece hacerlo por él. Ejemplo para una venta: toca «Nueva orden», agrega lo que \
 lleva y toca «Cobrar en efectivo», «Cobrar con Yape o Plin» o «Fiar a un cliente»; o dime qué \
@@ -179,7 +185,10 @@ TEXTO_SI_SOLO_HUBO_FORMULARIO = (
     "Te lo dejé llenado. Revísalo y toca «Guardar»: hasta entonces no se guarda nada."
 )
 TEXTO_SI_SOLO_HUBO_BORRADOR = "Te dejé la orden llenada en Ventas. Revísala y toca «Guardar orden»."
-NO_LO_LLENE = "No logré llenarlo. Dime otra vez qué pago, gasto o pérdida anoto, con el monto, y lo intento."
+TEXTO_SI_SOLO_HUBO_PRODUCTO = (
+    "Te dejé la ficha del producto llenada en Inventario. Revísala y toca «Guardar producto»."
+)
+NO_LO_LLENE = "No logré llenarlo. Dime otra vez qué producto, pago, gasto o pérdida anoto, y lo intento."
 
 
 def armar_mensajes(
@@ -269,7 +278,12 @@ async def preguntar(
             registro.warning("Respuesta de %s descartada: afirma haber guardado o cobrado algo", modelo)
             continue
         if not limpio and (items or formulario):
-            limpio = TEXTO_SI_SOLO_HUBO_BORRADOR if items else TEXTO_SI_SOLO_HUBO_FORMULARIO
+            if items:
+                limpio = TEXTO_SI_SOLO_HUBO_BORRADOR
+            elif formulario and formulario.get("tipo") == "producto":
+                limpio = TEXTO_SI_SOLO_HUBO_PRODUCTO
+            else:
+                limpio = TEXTO_SI_SOLO_HUBO_FORMULARIO
         elif not limpio and acciones:
             limpio = texto_si_solo_hubo_accion(acciones)
         elif not limpio and recuerdos:

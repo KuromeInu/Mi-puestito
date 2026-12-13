@@ -38,6 +38,7 @@ from ia.privacidad import Seudonimos, seudonimizar_resumen
 from ia.servicio import (
     MODELO_VERIFICADOR,
     TEXTO_SI_SOLO_HUBO_BORRADOR,
+    TEXTO_SI_SOLO_HUBO_PRODUCTO,
     AsistenteNoDisponible,
     armar_mensajes,
     consolidar_recuerdos,
@@ -197,9 +198,19 @@ async def preguntar_endpoint(
     cuenta: Cuenta = Depends(cuenta_autenticada),
 ) -> RespuestaSalida:
     proyecto = cuenta.proyecto
-    # "Guárdala" con una orden llenada esperando (Orden 7, ADR-070): regla fija, sin el modelo. Así
-    # funciona aunque el proveedor de IA esté caído, y el modelo no puede cambiar lo que pasa.
-    # La persona confirma en la app; el botón queda señalado por si cierra la confirmación.
+    # "Guárdala" con una orden o ficha de producto esperando: regla fija, sin el modelo.
+    if (
+        datos.producto_llenado_pendiente
+        and (datos.pantalla_actual == "inventario" or not datos.orden_llenada_pendiente)
+        and borrador.pide_guardar(datos.mensaje)
+    ):
+        return RespuestaSalida(
+            respuesta=borrador.CONFIRMA_PRODUCTO_TU,
+            acciones=[resaltar_ahora("inventario.nuevo-guardar")],
+            pedir_confirmacion=True,
+            id_respuesta=str(uuid4()),
+            modelo="regla",
+        )
     if datos.orden_llenada_pendiente and borrador.pide_guardar(datos.mensaje):
         return RespuestaSalida(
             respuesta=borrador.CONFIRMA_TU,
@@ -216,6 +227,9 @@ async def preguntar_endpoint(
     if datos.orden_llenada_pendiente:
         # Para que no pida productos de nuevo: la orden ya está llenada en Ventas, esperando «Guardar orden»
         resumen["orden_llenada_sin_guardar"] = True
+    if datos.producto_llenado_pendiente:
+        # La ficha del producto ya está llenada en Inventario, esperando «Guardar producto»
+        resumen["producto_llenado_sin_guardar"] = True
     anonimo, alias = seudonimizar_resumen(resumen)
     # Recuerdos (D-26, ADR-052): viajan seudonimizados
     _conocer_todos_los_nombres(sesion, alias)
@@ -249,11 +263,22 @@ async def preguntar_endpoint(
     asistente_pidio_productos = bool(
         borrador.ASISTENTE_PIDIO_PRODUCTOS.search(ultimo_asistente)
     ) and not borrador.es_pregunta(datos.mensaje)
-    lo_pidio = pide_ir_o_hacer(datos.mensaje) or bool(del_operador and pide_ir_o_hacer(del_operador[-1]))
-    acepta_borrador = (lo_pidio or (
-        (bool(borrador.LLEVA.search(datos.mensaje)) or asistente_pidio_productos)
+    pide_producto = formularios.pide_crear_producto(datos.mensaje) or (
+        bool(formularios.ASISTENTE_PIDIO_DATOS_PRODUCTO.search(ultimo_asistente))
         and not borrador.es_pregunta(datos.mensaje)
-    )) and not borrador.no_es_venta(datos.mensaje)
+    )
+    lo_pidio = pide_ir_o_hacer(datos.mensaje) or bool(del_operador and pide_ir_o_hacer(del_operador[-1]))
+    acepta_borrador = (
+        (
+            lo_pidio
+            or (
+                (bool(borrador.LLEVA.search(datos.mensaje)) or asistente_pidio_productos)
+                and not borrador.es_pregunta(datos.mensaje)
+            )
+        )
+        and not borrador.no_es_venta(datos.mensaje)
+        and not pide_producto
+    )
     items = []
     if respuesta.borrador and acepta_borrador:
         dicho = " ".join([datos.mensaje, *del_operador])
@@ -265,9 +290,11 @@ async def preguntar_endpoint(
         # ya llenada esperando, solo lo de ahora: el "medio kilo" de esa orden no pasa a la nueva
         antes = [] if datos.orden_llenada_pendiente else list(reversed(del_operador))
         items = borrador.corregir_cantidad(items, [datos.mensaje, *antes])
-    # Pago de fiado, gasto o merma llenados (D-28): mismas reglas que la orden de venta
+    # Pago de fiado, gasto, merma o producto llenados (D-28): mismas reglas que la orden de venta
     formulario = None
-    if respuesta.formulario and lo_pidio:
+    if respuesta.formulario and (
+        lo_pidio or (respuesta.formulario.get("tipo") == "producto" and pide_producto)
+    ):
         dicho = " ".join([datos.mensaje, *del_operador])
         formulario = formularios.validar(respuesta.formulario, dicho)
         if formulario.get("cliente"):
@@ -296,7 +323,14 @@ async def preguntar_endpoint(
     if borrador.afirma_que_guardo(texto) or (
         respuesta.modelo == MODELO_VERIFICADOR and texto == borrador.NO_GUARDO_YO
     ):
-        if datos.orden_llenada_pendiente and not items:
+        if (
+            datos.producto_llenado_pendiente
+            and (datos.pantalla_actual == "inventario" or not datos.orden_llenada_pendiente)
+            and not formulario
+        ):
+            texto = borrador.NO_LO_GUARDE_PRODUCTO_PENDIENTE
+            acciones = [resaltar_ahora("inventario.nuevo-guardar")]
+        elif datos.orden_llenada_pendiente and not items:
             texto = borrador.NO_LA_GUARDE_PENDIENTE
             acciones = [resaltar_ahora("ventas.borrador-guardar")]
         else:
@@ -309,12 +343,23 @@ async def preguntar_endpoint(
         items, para = borrador.desde_lo_dicho(dicho_reciente_primero, _nombres_de_productos(sesion))
         if items:
             texto = TEXTO_SI_SOLO_HUBO_BORRADOR
+    # Red de seguridad: pidió crear un producto y ningún modelo trajo PRODUCTO:
+    if pide_producto and not items and not formulario and not borrador.es_pregunta(datos.mensaje):
+        candidato = formularios.producto_desde_lo_dicho([datos.mensaje])
+        if candidato:
+            formulario = candidato
+            texto = TEXTO_SI_SOLO_HUBO_PRODUCTO
     # Nunca formato interno a la vista, ni «toca Nueva orden y agrega…» con la orden ya llenada
     texto = borrador.sin_formato_interno(
         texto, con_orden_llenada=bool(items), si_queda_vacio=TEXTO_SI_SOLO_HUBO_BORRADOR if items else texto
     )
     # Nunca "revisa la orden" si no hay orden llenada: el operador la buscaría y no estaría
-    sin_orden_a_la_vista = not items and not formulario and not datos.orden_llenada_pendiente
+    sin_orden_a_la_vista = (
+        not items
+        and not formulario
+        and not datos.orden_llenada_pendiente
+        and not datos.producto_llenado_pendiente
+    )
     if sin_orden_a_la_vista and borrador.HABLA_DE_UNA_ORDEN_LLENADA.search(texto):
         texto = borrador.PEDIR_PRODUCTOS
     return RespuestaSalida(

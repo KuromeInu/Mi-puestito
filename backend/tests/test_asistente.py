@@ -1046,6 +1046,10 @@ def test_llena_un_gasto_y_descarta_el_monto_que_no_dijo(cliente, cabeceras_demo,
         "ambito": "puesto",
         "categoria": "transporte",
         "nota": "mototaxi",
+        "unidad": None,
+        "stock_minimo": None,
+        "codigo_barras": None,
+        "tiene_vencimiento": None,
     }
 
 
@@ -1528,3 +1532,126 @@ def test_sin_orden_el_texto_util_se_conserva():
 
     texto = "Para crear un producto ve a Productos y toca «Nuevo producto»."
     assert borrador.sin_formato_interno(texto, con_orden_llenada=False, si_queda_vacio="x") == texto
+
+
+# ---- Creación asistida de producto por el Asistente ----
+
+
+@pytest.mark.parametrize(
+    ("linea", "esperado"),
+    [
+        (
+            "PRODUCTO: Queso fresco | kg | 18.00 | 5 | 2 | 7750182001234 | si",
+            {
+                "tipo": "producto",
+                "producto": "Queso fresco",
+                "unidad": "kg",
+                "monto": "18.00",
+                "cantidad": "5",
+                "stock_minimo": "2",
+                "codigo_barras": "7750182001234",
+                "tiene_vencimiento": True,
+            },
+        ),
+        (
+            "PRODUCTO: | litro | | | | 7750182009999 | no",
+            {
+                "tipo": "producto",
+                "producto": None,
+                "unidad": "litro",
+                "monto": None,
+                "cantidad": None,
+                "stock_minimo": None,
+                "codigo_barras": "7750182009999",
+                "tiene_vencimiento": False,
+            },
+        ),
+        ("PRODUCTO: <nombre> | unidad | | | | - | no", None),
+        ("PRODUCTO: | unidad | | | | no", None),
+    ],
+)
+def test_lectura_de_formulario_producto(linea, esperado):
+    from ia.formularios import separar
+
+    texto, formulario = separar(f"Revísalo y toca Guardar producto.\n{linea}")
+    assert texto == "Revísalo y toca Guardar producto."
+    assert formulario == esperado
+
+
+def test_creacion_asistida_de_producto_descarta_datos_inventados(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = (
+        "Te dejé la ficha llenada. Revísala y toca «Guardar producto».\n"
+        "PRODUCTO: Queso fresco | kg | 22.00 | 10 | 3 | 99999999 | si"
+    )
+    datos = preguntar(cliente, cabeceras_demo, "Crea el producto queso fresco por kilo a 18 soles").json()
+    assert datos["borrador"] is None
+    assert datos["formulario"] == {
+        "tipo": "producto",
+        "cliente": None,
+        "producto": "Queso fresco",
+        "monto": None,  # 22.00 no fue dicho (dijo 18)
+        "cantidad": None,  # 10 no fue dicho
+        "medio": None,
+        "ambito": None,
+        "categoria": None,
+        "nota": None,
+        "unidad": "kg",
+        "stock_minimo": None,
+        "codigo_barras": None,
+        "tiene_vencimiento": False,
+    }
+    assert "PRODUCTO" not in datos["respuesta"]
+
+
+@pytest.mark.parametrize(
+    ("pedido", "esperado"),
+    [
+        (
+            "crea el producto queso fresco por kilo a 18 soles, tengo 5",
+            {"producto": "queso fresco", "unidad": "kg", "monto": "18.00", "cantidad": "5"},
+        ),
+        (
+            "agrega un nuevo producto con código 7750182001234",
+            {"producto": None, "codigo_barras": "7750182001234", "unidad": "unidad"},
+        ),
+    ],
+)
+def test_respaldo_deterministico_cuando_modelo_no_envia_producto(
+    cliente, cabeceras_demo, modelo, pedido, esperado
+):
+    modelo["respuesta"] = "Para crear un producto ve a Inventario y toca «Nuevo producto»."
+    datos = preguntar(cliente, cabeceras_demo, pedido).json()
+    assert datos["borrador"] is None
+    assert datos["formulario"]["tipo"] == "producto"
+    for campo, valor in esperado.items():
+        assert datos["formulario"][campo] == valor
+
+
+def test_guardalo_con_producto_llenado_pide_confirmacion_sin_tocar_modelo(
+    cliente, cabeceras_demo, modelo
+):
+    from ia import borrador
+
+    modelo["respuesta"] = "No debería llamarse"
+    respuesta = cliente.post(
+        "/api/asistente/preguntar",
+        headers=cabeceras_demo,
+        json={
+            "mensaje": "guárdalo",
+            "pantalla_actual": "inventario",
+            "producto_llenado_pendiente": True,
+        },
+    )
+    assert respuesta.status_code == 200
+    datos = respuesta.json()
+    assert datos["modelo"] == "regla"
+    assert datos["pedir_confirmacion"] is True
+    assert datos["respuesta"] == borrador.CONFIRMA_PRODUCTO_TU
+    assert datos["acciones"][0]["apartado"] == "inventario.nuevo-guardar"
+
+
+def test_creo_que_en_frase_comun_no_dispara_creacion_de_producto(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = "Sí te escucho."
+    datos = preguntar(cliente, cabeceras_demo, "hola creo que no me escuchas").json()
+    assert datos["borrador"] is None
+    assert datos["formulario"] is None

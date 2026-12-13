@@ -60,6 +60,7 @@ APARTADOS = {
     "fiados.total": ("fiados", "lo que te deben en total"),
     "compras.nuevo-pedido": ("compras", "el botón Nuevo pedido"),
     "inventario.nuevo-producto": ("inventario", "el botón Nuevo producto"),
+    "inventario.nuevo-guardar": ("inventario", "el botón Guardar producto"),
     "dashboard.en-caja": ("caja", "cuánto hay en caja ahora"),
     "gastos.anotar": ("gastos", "el botón Anotar un gasto"),
     "inventario.buscar": ("inventario", "el buscador de productos"),
@@ -85,7 +86,8 @@ _LINEA = re.compile(
 
 # Red final: ninguna línea de control llega al operador, aunque venga mal escrita
 _LINEA_DE_CONTROL = re.compile(
-    r"^[ \t]*(?:ACCI[OÓ]N|VENTA|PARA|RECORDAR)[ \t]*:.*$", re.IGNORECASE | re.MULTILINE
+    r"^[ \t]*(?:ACCI[OÓ]N|VENTA|PARA|ABONO|GASTO|MERMA|PRODUCTO|RECORDAR)[ \t]*:.*$",
+    re.IGNORECASE | re.MULTILINE,
 )
 
 
@@ -99,7 +101,8 @@ _PIDE_IR_O_HACER = re.compile(
     # Toda forma del verbo: "registrar", "anota", "regístrala por mí", "¿cómo registro…?" (también
     # pide hacerlo). Sin "vendí": "¿cuánto vendí hoy?" es una pregunta de cifras
     # El pasado no es un pedido: "dime que ya registraste…" no lleva a ningún lado
-    r"(?:reg[ií]str|an[oó]t|agr[eé]g|ap[uú]nt|c[oó]br|revis)(?!aste\b|é\b|ó\b)\w*|"
+    r"(?:reg[ií]str|an[oó]t|agr[eé]g|a[ñn]ad|ap[uú]nt|c[oó]br|revis)(?!aste\b|é\b|ó\b)\w*|"
+    r"cre(?:a|ar|e|ame)|nuev[oa]\s+producto|"
     r"h[aá]z(?:lo|la|me)\w*|h[aá]cel[oa]\w*|contar|"
     # "genera una venta", "véndele medio kilo", "haz una venta", "una nueva orden" (no "generaste", "vendí")
     r"gener(?!aste\b|é\b|ó\b)\w*|v[eé]nd(?:e|ele|elo|ela|eme|er)|haz|nuev[oa]\s+(?:venta|orden))\b",
@@ -126,7 +129,13 @@ def pide_ir_o_hacer(mensaje_del_operador: str) -> bool:
 _TEMA_CON_PANTALLA = [
     (re.compile(r"\b(?:me\s+deben|deud\w*|fiad\w*|abon\w*)\b", re.IGNORECASE), "fiados"),
     (re.compile(r"\b(?:proveedor\w*|pedido\w*|compra\w*)\b", re.IGNORECASE), "compras"),
-    (re.compile(r"\b(?:stock|inventario|me\s+queda\w*|merma\w*)\b", re.IGNORECASE), "inventario"),
+    (
+        re.compile(
+            r"\b(?:stock|inventario|me\s+queda\w*|merma\w*|nuev[oa]\s+producto|c[oó]digo\s+de\s+barras)\b",
+            re.IGNORECASE,
+        ),
+        "inventario",
+    ),
     (re.compile(r"\b(?:gast\w*|alquiler|pasaje\w*)\b", re.IGNORECASE), "gastos"),
     (re.compile(r"\b(?:semana|mes|rentable|ganancia\w*|gan[eé]|ganado|libre)\b", re.IGNORECASE), "analisis"),
 ]

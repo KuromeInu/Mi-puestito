@@ -204,7 +204,7 @@ _NO_ES_VENTA = re.compile(
 
 # Formato interno que nunca debe ver el operador (Auditora O11-6c: «avísame y agrego "PARA: <nombre>"»)
 _FORMATO_INTERNO = re.compile(
-    r"\b(?:VENTA|PARA|ABONO|GASTO|MERMA|ACCION|RECORDAR)\s*:|<[a-z ]+>", re.IGNORECASE
+    r"\b(?:VENTA|PARA|ABONO|GASTO|MERMA|PRODUCTO|ACCION|RECORDAR)\s*:|<[a-z ]+>", re.IGNORECASE
 )
 # Con la orden ya llenada, instrucciones para llenarla a mano confunden: «toca "Nueva orden" y agrega…»
 _LLENALA_A_MANO = re.compile(
@@ -304,7 +304,7 @@ def desde_lo_dicho(dicho: list[str], productos: list[str]) -> tuple[list[dict[st
 # No "registra 2 fideos": eso es otra orden (lo resuelve el modelo con líneas VENTA).
 PIDE_GUARDAR = re.compile(
     r"\b(?:gu[aá]rd|gr[aá]b|conf[ií]rm|as[ie]nt)\w*"
-    r"|\breg[ií]str(?:al[ao]|a\s+(?:la|esa|esta)\s+(?:orden|venta))\b"
+    r"|\breg[ií]str(?:al[ao]|a\s+(?:la|esa|esta|el|ese|este)\s+(?:orden|venta|producto|ficha))\b"
     r"|^\s*(?:s[ií],?\s+)?(?:dale|listo|ya\s+est[aá])\b",
     re.IGNORECASE,
 )
@@ -318,23 +318,26 @@ def pide_guardar(mensaje: str) -> bool:
 
 
 CONFIRMA_TU = "Te muestro la orden: si está bien, dime «sí» o toca «Sí, guardar». Yo solo no la guardo."
+CONFIRMA_PRODUCTO_TU = (
+    "Te muestro la ficha del producto: si está bien, dime «sí» o toca «Sí, guardar». Yo solo no lo guardo."
+)
 
 # El Asistente nunca guarda, registra ni cobra por su cuenta (ADR-049/ADR-070): si un modelo
 # lo afirma igual (ej. dictado mal oído "sí puerta la orden"), su respuesta se descarta.
 _DICE_QUE_GUARDO = re.compile(
     r"\b(?:qued[oó]|ya\s+est[aá]|est[aá])\s+(?:bien\s+)?"
-    r"(?:guardad[oa]|registrad[oa]|anotad[oa]|cobrad[oa]|grabad[oa]|confirmad[oa])\b"
-    r"|\b(?:ya\s+)?se\s+(?:guard[oó]|registr[oó]|anot[oó]|grab[oó]|confirm[oó])\b"
+    r"(?:guardad[oa]|registrad[oa]|anotad[oa]|cobrad[oa]|grabad[oa]|confirmad[oa]|cread[oa])\b"
+    r"|\b(?:ya\s+)?se\s+(?:guard[oó]|registr[oó]|anot[oó]|grab[oó]|confirm[oó]|cre[oó])\b"
     r"|\bya\s+se\s+cobr[oó]\b"
     r"|\bse\s+cobr[oó]\s+(?:la|el|tu|esa|esta)\s+(?:orden|venta|cuenta|fiado)\b"
     r"|\b(?:la|lo|te\s+l[oa]|se\s+l[oa]|ya\s+l[oa])\s+"
-    r"(?:guard[eé]|registr[eé]|anot[eé]|cobr[eé]|grab[eé]|confirm[eé])\b"
-    r"|\b(?:guard[eé]|registr[eé]|anot[eé]|cobr[eé]|grab[eé]|confirm[eé])\s+"
-    r"(?:la|el|tu|esa|esta)\s+(?:orden|venta|pago|abono|gasto|merma|fiado|compra)\b"
+    r"(?:guard[eé]|registr[eé]|anot[eé]|cobr[eé]|grab[eé]|confirm[eé]|cre[eé])\b"
+    r"|\b(?:guard[eé]|registr[eé]|anot[eé]|cobr[eé]|grab[eé]|confirm[eé]|cre[eé])\s+"
+    r"(?:la|el|tu|esa|esta)\s+(?:orden|venta|pago|abono|gasto|merma|fiado|compra|producto|ficha)\b"
     r"|\b(?:he|acabo\s+de)\s+"
-    r"(?:guardado|registrado|anotado|cobrado|grabado|confirmado|guardar|registrar|anotar|cobrar)\b"
-    r"|\b(?:la\s+)?(?:orden|venta|pago|abono|gasto|merma)\s+"
-    r"(?:guardad[oa]|registrad[oa]|anotad[oa]|cobrad[oa])\b",
+    r"(?:guardado|registrado|anotado|cobrado|grabado|confirmado|creado|guardar|registrar|anotar|cobrar|crear)\b"
+    r"|\b(?:la\s+|el\s+)?(?:orden|venta|pago|abono|gasto|merma|producto|ficha)\s+"
+    r"(?:guardad[oa]|registrad[oa]|anotad[oa]|cobrad[oa]|cread[oa])\b",
     re.IGNORECASE,
 )
 _NEGACION_ANTES = re.compile(
@@ -345,6 +348,10 @@ _NEGACION_ANTES = re.compile(
 NO_LA_GUARDE_PENDIENTE = (
     "Aún no se guardó: yo solo no guardo órdenes. "
     "Revísala arriba en Ventas y toca «Guardar orden», o dime «guárdala»."
+)
+NO_LO_GUARDE_PRODUCTO_PENDIENTE = (
+    "Aún no se guardó: yo solo no guardo productos. "
+    "Revísalo en Inventario y toca «Guardar producto», o dime «guárdalo»."
 )
 NO_GUARDO_YO = (
     "Yo solo no guardo ventas ni cobros. Dime qué productos lleva para llenarte la orden, o hazlo en Ventas."

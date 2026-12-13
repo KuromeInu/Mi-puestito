@@ -425,11 +425,15 @@
       "cantidad",
       "categoria",
       "cliente",
+      "codigo_barras",
       "medio",
       "monto",
       "nota",
       "producto",
-      "tipo"
+      "stock_minimo",
+      "tiene_vencimiento",
+      "tipo",
+      "unidad"
     ]
   },
   "GananciaPorProducto": {
@@ -825,7 +829,8 @@
       "historial",
       "mensaje",
       "orden_llenada_pendiente",
-      "pantalla_actual"
+      "pantalla_actual",
+      "producto_llenado_pendiente"
     ]
   },
   "ProductoCambios": {

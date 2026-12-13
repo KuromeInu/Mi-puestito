@@ -41,7 +41,7 @@ también ofrece `ingreso(...)` y `stockEnPuesto(...)`, que usan las pantallas de
 
 - Puede llevar al operador aquí con `ACCION: ir_a inventario`. Hoy no ve el stock (no está en su contexto): no debe
   decir cuánto queda de nada.
-- Nunca cuenta ni registra salidas por su cuenta. Puede dejar llenada una salida (D-28) solo para gestor o dueño.
+- Nunca cuenta ni registra salidas ni productos por su cuenta. Puede dejar llenada una salida o la ficha de **Nuevo producto** (`formulario.tipo === 'producto'`, con consulta web automática si trae código y confirmación con «guárdalo») solo para gestor o dueño.
 - Los `data-ai-id` son `inventario.*`; los de cada producto llevan su `uuid`: `inventario.contar-<uuid>`.
 
 ## Límites conocidos
@@ -57,4 +57,4 @@ también ofrece `ingreso(...)` y `stockEnPuesto(...)`, que usan las pantallas de
   o "Venció el …" con palabras (`inventario.vence-pronto-<uuid>`, `inventario.vencido-<uuid>`).
 - **Cambiar precio, mínimo o vencimiento** (`inventario.precio-vence`) corrige la fecha; vaciarla la borra.
 - **Solo lo que vence pronto** (`inventario.por-vencer`) filtra; el buscador acepta el código de barras y **Nuevo
-  producto** parte del campo `inventario.codigo-barras` con lector por cámara (celular o webcam de laptop) o USB/Bluetooth, consulta sugerencia web cuando hay red para que el operador confirme (`Sí, usar estos datos` / `No, escribirlo yo`), y permite tomar o quitar foto (`TomarFoto`, visible en la tarjeta y en `AccionProducto`). Tanto **Nuevo producto** como la búsqueda/filtros viven en tarjetas separadas.
+  producto** parte del campo `inventario.codigo-barras` con lector por cámara (celular o webcam de laptop) o USB/Bluetooth, consulta sugerencia web cuando hay red para que el operador confirme (`Sí, usar estos datos` / `No, escribirlo yo`), y agrupa el botón de cámara (`TomarFoto`) junto al campo **Nombre** (debajo va la miniatura si hay foto, y en `AccionProducto` junto a los botones de guardado). Tanto **Nuevo producto** como la búsqueda/filtros viven en tarjetas separadas.

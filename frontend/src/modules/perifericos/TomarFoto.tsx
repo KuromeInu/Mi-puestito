@@ -37,11 +37,14 @@ export function TomarFoto({
   foto,
   alCambiar,
   etiqueta = 'Tomar foto del producto',
+  mostrarVistaPrevia = true,
 }: {
   aiId: string
   foto: string | null
   alCambiar: (foto: string | null) => void
   etiqueta?: string
+  /** False cuando el botón va al lado del campo Nombre y la miniatura se muestra aparte debajo */
+  mostrarVistaPrevia?: boolean
 }) {
   const [abierto, setAbierto] = useState(false)
   const entradaArchivo = useRef<HTMLInputElement>(null)
@@ -71,7 +74,7 @@ export function TomarFoto({
 
   return (
     <div className={estilos.fotoControl}>
-      {foto && (
+      {mostrarVistaPrevia && foto && (
         <img src={foto} alt="Foto del producto" className={estilos.miniatura} data-ai-id={`${aiId}-vista`} />
       )}
       <button
@@ -94,7 +97,7 @@ export function TomarFoto({
         tabIndex={-1}
         onChange={alElegirArchivo}
       />
-      {foto && (
+      {mostrarVistaPrevia && foto && (
         <Boton aiId={`${aiId}-quitar`} variante="discreto" onClick={() => alCambiar(null)}>
           Quitar foto
         </Boton>

@@ -482,9 +482,9 @@ export interface BorradorVentaCable {
   para: string | null
 }
 
-/** Un pago de fiado, un gasto o una merma que el Asistente llenó; el operador lo guarda (D-28) */
+/** Un pago de fiado, un gasto, una merma o un producto que el Asistente llenó; el operador lo guarda (D-28) */
 export interface FormularioLlenadoCable {
-  tipo: 'abono' | 'gasto' | 'merma'
+  tipo: 'abono' | 'gasto' | 'merma' | 'producto'
   cliente: string | null
   producto: string | null
   /** Solo si el operador lo dijo */
@@ -494,6 +494,10 @@ export interface FormularioLlenadoCable {
   ambito: 'puesto' | 'hogar' | null
   categoria: string | null
   nota: string | null
+  unidad: Unidad | null
+  stock_minimo: string | null
+  codigo_barras: string | null
+  tiene_vencimiento: boolean | null
 }
 
 export interface RespuestaAsistenteCable {
@@ -1097,6 +1101,10 @@ export const CAMPOS_DEL_CONTRATO = {
     'ambito',
     'categoria',
     'nota',
+    'unidad',
+    'stock_minimo',
+    'codigo_barras',
+    'tiene_vencimiento',
   ]),
   AccionSugerida: camposDe<AccionSugeridaCable>()(['tipo', 'pantalla', 'etiqueta', 'automatica', 'apartado']),
   AbonoSalida: camposDe<AbonoCable>()([

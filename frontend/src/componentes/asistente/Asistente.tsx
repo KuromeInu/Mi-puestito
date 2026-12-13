@@ -100,11 +100,13 @@ const PANTALLA_DEL_FORMULARIO: Record<FormularioLlenadoCable['tipo'], Pantalla> 
   abono: 'fiados',
   gasto: 'gastos',
   merma: 'inventario',
+  producto: 'inventario',
 }
 const BOTON_DEL_FORMULARIO: Record<FormularioLlenadoCable['tipo'], string> = {
   abono: 'Guardar abono',
   gasto: 'Guardar gasto',
   merma: 'Guardar salida',
+  producto: 'Guardar producto',
 }
 
 /**
@@ -324,6 +326,8 @@ function Conversacion({
   const borradorPendiente = useBorradorAsistente((estado) => estado.borrador)
   const ultimaGuardada = useBorradorAsistente((estado) => estado.ultimaGuardada)
   const marcarAnunciadaEnChat = useBorradorAsistente((estado) => estado.marcarAnunciadaEnChat)
+  const ultimoProductoGuardado = useBorradorAsistente((estado) => estado.ultimoProductoGuardado)
+  const marcarProductoAnunciadoEnChat = useBorradorAsistente((estado) => estado.marcarProductoAnunciadoEnChat)
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
   const [pregunta, setPregunta] = useState('')
@@ -381,6 +385,21 @@ function Conversacion({
     })
   }, [ultimaGuardada, proyecto, marcarAnunciadaEnChat, agregar])
 
+  useEffect(() => {
+    if (
+      !ultimoProductoGuardado ||
+      ultimoProductoGuardado.anunciadaEnChat ||
+      ultimoProductoGuardado.proyecto !== proyecto
+    ) {
+      return
+    }
+    marcarProductoAnunciadoEnChat()
+    agregar({
+      quienHabla: 'asistente',
+      texto: `Listo: se guardó el producto «${ultimoProductoGuardado.resumen}» en Inventario.`,
+    })
+  }, [ultimoProductoGuardado, proyecto, marcarProductoAnunciadoEnChat, agregar])
+
   // Lo último dicho siempre a la vista, sin tener que bajar a buscarlo
   useEffect(() => {
     final.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
@@ -423,6 +442,8 @@ function Conversacion({
         // Hay una orden llenada esperando «Guardar orden»: "guárdala" no vuelve a pedir productos
         orden_llenada_pendiente:
           Boolean(proyecto) && useBorradorAsistente.getState().borrador?.proyecto === proyecto,
+        producto_llenado_pendiente:
+          Boolean(proyecto) && useBorradorAsistente.getState().productoPendiente?.proyecto === proyecto,
       })
       // Pidió registrar una venta: el Asistente la deja llenada en Ventas para que la confirme
       const items = respuesta.borrador?.items ?? []
@@ -442,13 +463,22 @@ function Conversacion({
         useBorradorAsistente.getState().poner(proyecto, items, respuesta.borrador?.para)
         verBorrador(esVentana)
       }
-      // "Guárdala" con la orden esperando (Orden 7): la app pregunta y decide la persona
-      const confirmar = respuesta.pedir_confirmacion && items.length === 0
+      // "Guárdala" / "guárdalo" con la orden o ficha esperando: la app pregunta y decide la persona
+      const confirmar = respuesta.pedir_confirmacion && items.length === 0 && !formulario
       if (confirmar) {
         ponerConversacionVoz(false)
-        const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
-        if (pantalla !== 'ventas' || !asistenteFlotante) llevarConAsistente('ventas')
-        useBorradorAsistente.getState().pedirConfirmacion(dicho)
+        const estadoBorrador = useBorradorAsistente.getState()
+        const pantallaActual = useNavegacion.getState().pantalla
+        const { asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
+        const productoEsperando = estadoBorrador.productoPendiente?.proyecto === proyecto
+        const ordenEsperando = estadoBorrador.borrador?.proyecto === proyecto
+        if (productoEsperando && (pantallaActual === 'inventario' || !ordenEsperando)) {
+          if (pantallaActual !== 'inventario' || !asistenteFlotante) llevarConAsistente('inventario')
+          estadoBorrador.pedirConfirmacionProducto(dicho)
+        } else {
+          if (pantallaActual !== 'ventas' || !asistenteFlotante) llevarConAsistente('ventas')
+          estadoBorrador.pedirConfirmacion(dicho)
+        }
       }
       agregar({
         quienHabla: 'asistente',
