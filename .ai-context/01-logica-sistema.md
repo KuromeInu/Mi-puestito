@@ -232,7 +232,7 @@ Asistente lee el texto en voz alta (Piper local vía `POST /api/asistente/hablar
 `speechSynthesis` en `es-PE`; se controla con **«Voz: sí/no»**, **«Escuchar»**, **«Hablar ahora»**, **«Callar»** y
 **«Terminar conversación»**) y reabre el micrófono en modo fluido hasta que se detenga, haya silencio (`no-speech`),
 se escriba/corrija o se abra «¿Guardo la venta…?». En el teléfono la
-hoja del Asistente se achica al tocar la pantalla de atrás (y también al tocar **«Revisar la orden por guardar»**,
+hoja del Asistente se achica al tocar la pantalla de atrás; ese toque solo achica y no ejecuta el botón de atrás (y también al tocar **«Revisar la orden por guardar»**,
 anunciando en el chat al volver a abrirla si la orden se guardó mientras estaba achicada); las preguntas sugeridas van
 en una fila que se desliza y
 «Lo que recuerda de tu negocio» está arriba, junto a «Usar en ventana» y «Limpiar conversación».

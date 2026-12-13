@@ -904,19 +904,23 @@ export function AsistenteFlotante() {
   }, [])
 
   // En la hoja de abajo (teléfono, tablet), tocar la pantalla de atrás la achica, como cualquier
-  // hoja: no hace falta buscar «Achicar». En la columna de la derecha no tapa nada y no se toca
+  // hoja: no hace falta buscar «Achicar». Ese toque SOLO achica: no llega al botón de atrás (la
+  // Auditora tocó «Cobrar con Yape» detrás de la hoja y se cobró). Se escucha el clic y no el
+  // pointerdown, así deslizar la pantalla de atrás no la achica. En la columna de la derecha no tapa nada
   useEffect(() => {
     if (achicado) return
-    const alTocar = (evento: PointerEvent) => {
+    const alTocar = (evento: MouseEvent) => {
       const destino = evento.target
       if (!(destino instanceof Element) || panel.current?.contains(destino)) return
       // El botón «Asistente» de la barra ya abre y cierra la ventana
       if (destino.closest('[data-ai-id="barra.asistente"]')) return
       if (!(window.matchMedia?.(`(width < ${ANCHO_COLUMNA})`).matches ?? false)) return
+      evento.preventDefault()
+      evento.stopPropagation()
       useNavegacion.getState().alternarAchicado()
     }
-    document.addEventListener('pointerdown', alTocar, true)
-    return () => document.removeEventListener('pointerdown', alTocar, true)
+    document.addEventListener('click', alTocar, true)
+    return () => document.removeEventListener('click', alTocar, true)
   }, [achicado])
 
   const sinLlave = estado && !estado.listo && estado.puede_guardar_llave

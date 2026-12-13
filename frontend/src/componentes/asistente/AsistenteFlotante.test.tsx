@@ -33,16 +33,23 @@ describe('la hoja del Asistente se achica al tocar afuera (owner, 2026-12-12)', 
 
   it('en el teléfono, tocar la pantalla de atrás la achica', () => {
     ventana(true)
+    const cobrar = vi.fn()
     render(
       <>
-        <button type="button">Atrás</button>
+        <button type="button" onClick={cobrar}>
+          Atrás
+        </button>
         <AsistenteFlotante />
       </>,
     )
-    fireEvent.pointerDown(screen.getByRole('dialog'))
+    fireEvent.click(screen.getByRole('dialog'))
     expect(useNavegacion.getState().asistenteAchicado).toBe(false)
-    fireEvent.pointerDown(screen.getByText('Atrás'))
+    fireEvent.click(screen.getByText('Atrás'))
     expect(useNavegacion.getState().asistenteAchicado).toBe(true)
+    // Ese toque solo achica: el botón de atrás no se ejecuta (Auditora O9: se cobró por detrás)
+    expect(cobrar).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Atrás'))
+    expect(cobrar).toHaveBeenCalledTimes(1)
   })
 
   it('en la columna de la derecha no tapa nada y no se achica', () => {
@@ -53,7 +60,7 @@ describe('la hoja del Asistente se achica al tocar afuera (owner, 2026-12-12)', 
         <AsistenteFlotante />
       </>,
     )
-    fireEvent.pointerDown(screen.getByText('Atrás'))
+    fireEvent.click(screen.getByText('Atrás'))
     expect(useNavegacion.getState().asistenteAchicado).toBe(false)
   })
 
