@@ -527,3 +527,16 @@
     padding-inline: var(--esp-1);
   }
 }
+
+/* La frase que la voz lee ahora (owner, 2026-12-12: «no me muestra qué parte está leyendo») */
+.fraseLeida {
+  border-radius: var(--esp-1);
+  background: var(--tinte-info);
+}
+
+/* Subtítulo de lo que suena: se ve aunque la conversación quede fuera de vista */
+.subtitulo {
+  margin: 0;
+  font-size: var(--tam-subtitulo);
+  line-height: 1.35;
+}

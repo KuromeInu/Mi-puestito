@@ -449,4 +449,10 @@
   el oído (`frontend/src/componentes/asistente/textoParaLeer.ts`): sin comillas ni ¿ ¡, sin asteriscos ni viñetas, montos
   en palabras («S/ 2.10» → «2 soles con 10 céntimos») y decimales con coma. La pantalla no cambia. Lo vigila
   `textoParaLeer.test.ts`.
+- **Enmienda 4 (2026-12-12, owner: «dice símbolos», «hay latencia y no me muestra qué parte lee»)**: la voz lee
+  **frase por frase**. Con Piper pide el audio de cada frase y la primera suena apenas llega mientras se prepara la
+  siguiente; ya no espera el WAV de la respuesta entera. La frase que suena se resalta en la burbuja y aparece como
+  subtítulo bajo «Respondiendo en voz…». El reproductor se destraba con el primer toque o tecla en cualquier parte de
+  la app (un WAV de silencio real), no solo con «Hablar»: escribir la pregunta ya no cae a la voz del navegador, que
+  era la que leía los signos. La voz del navegador, si se usa, recibe el texto sin «?» ni «!». Lo vigila `voz.test.ts`.
 - **Consecuencias**: conversación continua manos libres manteniendo la regla de que el Asistente nunca guarda solo (ADR-049/ADR-070). Lo vigilan `test_asistente.py` (`/hablar` 503 y 200 WAV) y `voz.test.ts` / `dictado.test.ts`.

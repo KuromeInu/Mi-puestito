@@ -61,7 +61,7 @@ const AVISOS: Record<string, string> = {
 /** Lo que responde el navegador al pedir el micrófono (getUserMedia), en palabras del operador */
 const AVISOS_PERMISO: Record<string, string> = {
   NotAllowedError:
-    'No me dieron permiso para el micrófono. Toca el candado junto a la dirección, permite el micrófono y vuelve a tocar «Hablar».',
+    'El micrófono está bloqueado. Toca el ícono junto a la dirección → Permisos → Micrófono → Permitir (si ya lo está: Ajustes del teléfono → Aplicaciones → Chrome → Permisos → Micrófono). Luego vuelve a tocar «Hablar».',
   SecurityError: AVISOS['not-allowed'],
   NotFoundError: AVISOS['audio-capture'],
   NotReadableError: 'Otra aplicación está usando el micrófono. Ciérrala y vuelve a tocar «Hablar».',

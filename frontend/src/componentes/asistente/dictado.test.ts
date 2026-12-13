@@ -114,7 +114,7 @@ describe('el micrófono nunca se queda callado (owner, 2026-12-12)', () => {
     const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar: vi.fn() }))
     await act(async () => result.current.empezar())
     expect(getUserMedia).toHaveBeenCalledWith({ audio: true })
-    expect(result.current.aviso).toMatch(/candado/)
+    expect(result.current.aviso).toMatch(/Permisos → Micrófono → Permitir/)
     expect(ReconocimientoFalso.ultimo).toBeNull()
     expect(result.current.pidiendoPermiso).toBe(false)
   })

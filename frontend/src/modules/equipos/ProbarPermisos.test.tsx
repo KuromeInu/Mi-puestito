@@ -16,7 +16,7 @@ describe('probar micrófono y cámara (owner, 2026-12-12)', () => {
     })
     render(<ProbarPermisos />)
     fireEvent.click(screen.getByText('Probar el micrófono'))
-    expect(await screen.findByText(/candado/)).toBeDefined()
+    expect(await screen.findByText(/Aplicaciones → Chrome → Permisos → Micrófono/)).toBeDefined()
   })
 
   it('si funciona, lo dice y suelta la cámara', async () => {

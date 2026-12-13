@@ -159,3 +159,70 @@ describe('voz de salida del Asistente (ADR-073)', () => {
     expect(reproductor.play).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('frase por frase (owner, 2026-12-12: latencia y qué parte lee)', () => {
+  it('frasesDe parte en frases sin perder nada del texto', async () => {
+    const { frasesDe } = await import('./voz')
+    const texto = '¡Hola! Sí, te escucho. ¿En qué te ayudo?\n1. El nombre\n2. El precio: S/ 2.10.'
+    const frases = frasesDe(texto)
+    expect(frases.map((f) => f.texto.trim())).toEqual([
+      '¡Hola!',
+      'Sí, te escucho.',
+      '¿En qué te ayudo?',
+      '1. El nombre',
+      '2. El precio:',
+      'S/ 2.10.',
+    ])
+    expect(frases.map((f) => f.texto + f.separador).join('')).toBe(texto)
+  })
+
+  it('la voz del navegador no recibe ? ni !', async () => {
+    const { paraVozDelNavegador } = await import('./voz')
+    expect(paraVozDelNavegador('Hola! En qué te ayudo?')).toBe('Hola. En qué te ayudo.')
+  })
+
+  it('con Piper pide cada frase aparte, suena la primera sin esperar las demás y dice cuál suena', async () => {
+    const pedidas: string[] = []
+    globalThis.fetch = vi.fn((_url: string, init: { body: string }) => {
+      pedidas.push(JSON.parse(init.body).texto)
+      return Promise.resolve(new Response(new Blob(['wav']), { status: 200 }))
+    }) as unknown as typeof fetch
+    URL.createObjectURL = vi.fn(() => `blob:${pedidas.length}`)
+    URL.revokeObjectURL = vi.fn()
+    const audios: AudioFalso[] = []
+    class AudioFalso {
+      src = ''
+      dataset: Record<string, string> = {}
+      onended: (() => void) | null = null
+      onerror: (() => void) | null = null
+      constructor() {
+        audios.push(this)
+      }
+      play = vi.fn(() => Promise.resolve())
+      pause = vi.fn()
+      removeAttribute = vi.fn()
+    }
+    globalThis.Audio = AudioFalso as unknown as typeof Audio
+    const { useVozSalida: usar } = await import('./voz')
+    const { result } = renderHook(() => usar({ vozLocal: true }))
+    const alTerminar = vi.fn()
+    await act(async () => {
+      result.current.hablar('¡Hola! Vendiste S/ 2.10 hoy.', alTerminar, 3)
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(pedidas).toEqual(['Hola!', 'Vendiste 2 soles con 10 céntimos hoy.'])
+    expect(result.current.leyendo).toEqual({ clave: 3, frase: 0 })
+    expect(audios).toHaveLength(1)
+    await act(async () => {
+      audios[0].onended?.()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(result.current.leyendo).toEqual({ clave: 3, frase: 1 })
+    act(() => audios[0].onended?.())
+    expect(result.current.leyendo).toBeNull()
+    expect(alTerminar).toHaveBeenCalledTimes(1)
+  })
+})

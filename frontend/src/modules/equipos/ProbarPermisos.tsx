@@ -13,7 +13,8 @@ export function explicarFallo(nombre: string, que: Que): string {
   const cosa = que === 'microfono' ? 'el micrófono' : 'la cámara'
   switch (nombre) {
     case 'NotAllowedError':
-      return `El navegador no deja usar ${cosa}. Toca el candado (o el ícono junto a la dirección) → Permisos → permite ${cosa}. Si no aparece la pregunta, el navegador la bloquea porque el certificado de esta dirección no es de confianza.`
+      // Si la cámara funciona y el micrófono no, no es el certificado: está bloqueado para el sitio o para Chrome
+      return `${que === 'microfono' ? 'El micrófono está bloqueado' : 'La cámara está bloqueada'} y el navegador ya no pregunta. Para permitirlo: 1) toca el ícono a la izquierda de la dirección → Permisos → ${que === 'microfono' ? 'Micrófono' : 'Cámara'} → Permitir. 2) Si ya está permitido ahí, en los Ajustes del teléfono → Aplicaciones → Chrome → Permisos → ${que === 'microfono' ? 'Micrófono' : 'Cámara'} → «Permitir solo mientras se usa». Luego recarga la página y vuelve a probar.`
     case 'NotFoundError':
       return `Este equipo no tiene ${cosa}.`
     case 'NotReadableError':

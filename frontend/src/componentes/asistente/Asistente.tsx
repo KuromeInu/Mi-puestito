@@ -19,7 +19,7 @@ import estilos from './Asistente.module.css'
 import { useDictado } from './dictado'
 import { Recuerdos, motivoDeFallo } from './Recuerdos'
 import { estaALaVista, senalar } from './senalar'
-import { useVozSalida } from './voz'
+import { frasesDe, useVozSalida } from './voz'
 
 /**
  * El Asistente (AI Companion), en dos formas que comparten la MISMA conversación:
@@ -123,28 +123,52 @@ function verProducto(producto: ProductoCable) {
  * Un mensaje (del Asistente o del operador), con cada producto del inventario que nombra convertido
  * en un enlace a su tarjeta ("Fideos Anita" → Inventario, marcado). El resto queda igual.
  */
-function TextoConProductos({ texto, prefijo, indice }: { texto: string; prefijo: string; indice: number }) {
+function TextoConProductos({
+  texto,
+  prefijo,
+  indice,
+  fraseLeida,
+}: {
+  texto: string
+  prefijo: string
+  indice: number
+  /** La frase que la voz está leyendo ahora: se resalta (owner, 2026-12-12) */
+  fraseLeida?: number
+}) {
   const productos = useInventario((estado) => estado.productos)
   let numero = 0
+  // Solo mientras la voz lee este mensaje se parte en frases; el resto del tiempo es un texto
+  const frases = fraseLeida === undefined ? [{ texto, separador: '' }] : frasesDe(texto)
   return (
     <>
-      {trozosConProductos(texto, productos).map((trozo, i) => {
-        if (!trozo.producto) return <span key={i}>{trozo.texto}</span>
-        const producto = trozo.producto
-        numero += 1
-        return (
-          <button
-            key={i}
-            type="button"
-            className={estilos.enlaceProducto}
-            data-ai-id={`${prefijo}.producto-${indice}-${numero}`}
-            title={`Ver ${producto.nombre} en Inventario`}
-            onClick={() => verProducto(producto)}
+      {frases.map((frase, f) => (
+        <span key={f}>
+          <span
+            className={f === fraseLeida ? estilos.fraseLeida : undefined}
+            data-ai-id={f === fraseLeida ? `${prefijo}.frase-leida` : undefined}
+            ref={f === fraseLeida ? (nodo) => nodo?.scrollIntoView?.({ block: 'nearest' }) : undefined}
           >
-            {trozo.texto}
-          </button>
-        )
-      })}
+            {trozosConProductos(frase.texto, productos).map((trozo, i) => {
+              if (!trozo.producto) return <span key={i}>{trozo.texto}</span>
+              const producto = trozo.producto
+              numero += 1
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={estilos.enlaceProducto}
+                  data-ai-id={`${prefijo}.producto-${indice}-${numero}`}
+                  title={`Ver ${producto.nombre} en Inventario`}
+                  onClick={() => verProducto(producto)}
+                >
+                  {trozo.texto}
+                </button>
+              )
+            })}
+          </span>
+          {frase.separador}
+        </span>
+      ))}
     </>
   )
 }
@@ -293,6 +317,13 @@ function Conversacion({
   const reabrirEspera = useRef<ReturnType<typeof setTimeout> | null>(null)
   const silencios = useRef(0)
   const voz = useVozSalida({ vozLocal })
+  // La frase que suena ahora, para el subtítulo bajo «Respondiendo en voz…»
+  const mensajeLeido =
+    voz.leyendo === null
+      ? undefined
+      : mensajes[voz.leyendo.clave === 'ultima' ? mensajes.length - 1 : Number(voz.leyendo.clave)]
+  const fraseQueSuena =
+    mensajeLeido && voz.leyendo ? frasesDe(mensajeLeido.texto)[voz.leyendo.frase]?.texto.trim() : undefined
 
   const ponerConversacionVoz = (activa: boolean) => {
     conversacionVozRef.current = activa
@@ -527,7 +558,18 @@ function Conversacion({
             <p
               className={`${estilos.burbuja} ${mensaje.quienHabla === 'asistente' ? estilos.burbujaIa : estilos.burbujaOperador}`}
             >
-              <TextoConProductos texto={mensaje.texto} prefijo={prefijo} indice={indice} />
+              <TextoConProductos
+                texto={mensaje.texto}
+                prefijo={prefijo}
+                indice={indice}
+                fraseLeida={
+                  voz.leyendo &&
+                  (voz.leyendo.clave === indice ||
+                    (voz.leyendo.clave === 'ultima' && indice === mensajes.length - 1))
+                    ? voz.leyendo.frase
+                    : undefined
+                }
+              />
             </p>
             {mensaje.hecho && <Nota>{mensaje.hecho}</Nota>}
             {indice === ultimoDelOperador && !enviando && (
@@ -588,7 +630,7 @@ function Conversacion({
                     variante="discreto"
                     onClick={() => {
                       voz.desbloquear()
-                      voz.hablar(mensaje.texto)
+                      voz.hablar(mensaje.texto, undefined, indice)
                     }}
                   >
                     Escuchar
@@ -744,6 +786,11 @@ function Conversacion({
           aria-live="polite"
         >
           <strong>Respondiendo en voz…</strong>
+          {fraseQueSuena && (
+            <p className={estilos.subtitulo} data-ai-id={`${prefijo}.subtitulo`}>
+              {fraseQueSuena}
+            </p>
+          )}
           <div className={estilos.botonesVoz}>
             {dictado.soportado && (
               <Boton aiId={`${prefijo}.interrumpir`} variante="secundario" onClick={empezarHablar}>
