@@ -10,7 +10,12 @@ import {
   type VentaCable,
 } from '../../api/contrato'
 import { baseDe } from '../../sincronizacion/base-local'
-import { alAplicarOperacion, encolar, retractarPendientes, useSincronizacion } from '../../sincronizacion/cola'
+import {
+  alAplicarOperacion,
+  encolar,
+  retractarPendientes,
+  useSincronizacion,
+} from '../../sincronizacion/cola'
 import { usePuesto } from '../../stores/puesto'
 import { useDeshacer } from '../../stores/deshacer'
 import { aCantidad, aMilesimas, useInventario } from '../inventario/almacen'
@@ -392,12 +397,14 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         metodo_pago: metodo,
         monto_esperado: venta?.monto_total,
       })
-      useDeshacer.getState().anunciar(
-        `Cobrado S/ ${(venta ? aCentimos(venta.monto_total) : 0) / 100} · ${descripcion.replace(/^Cobrar /, '')}`,
-        async () => {
-          await get().deshacerCobro(ventaUuid, uuidCobro)
-        },
-      )
+      useDeshacer
+        .getState()
+        .anunciar(
+          `Cobrado S/ ${(venta ? aCentimos(venta.monto_total) : 0) / 100} · ${descripcion.replace(/^Cobrar /, '')}`,
+          async () => {
+            await get().deshacerCobro(ventaUuid, uuidCobro)
+          },
+        )
     },
 
     deshacerCobro: async (ventaUuid, uuidCobro) => {
@@ -442,14 +449,19 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
       )
       if (retiradas.length === 0) {
         // El DELETE ya salió: re-agrega con el MISMO uuid (idempotente) para que no se duplique
-        await enviar('POST', `/api/ventas/${ventaUuid}/items`, `Volver a agregar ${itemQuitado.nombre_producto}`, {
-          uuid: itemQuitado.uuid,
-          nombre_producto: itemQuitado.nombre_producto,
-          cantidad: itemQuitado.cantidad ?? undefined,
-          monto: itemQuitado.monto,
-          producto_uuid: itemQuitado.producto_uuid ?? undefined,
-          cantidad_num: itemQuitado.cantidad_num ?? undefined,
-        })
+        await enviar(
+          'POST',
+          `/api/ventas/${ventaUuid}/items`,
+          `Volver a agregar ${itemQuitado.nombre_producto}`,
+          {
+            uuid: itemQuitado.uuid,
+            nombre_producto: itemQuitado.nombre_producto,
+            cantidad: itemQuitado.cantidad ?? undefined,
+            monto: itemQuitado.monto,
+            producto_uuid: itemQuitado.producto_uuid ?? undefined,
+            cantidad_num: itemQuitado.cantidad_num ?? undefined,
+          },
+        )
       }
       // Lo mismo en pantalla, vivo o retractado: el ítem vuelve (con su uuid original)
       const ventaActual = get().abiertas.find((v) => v.uuid === ventaUuid)
@@ -457,7 +469,9 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         cambiarLocal(ventaUuid, (v) => sumarItems({ ...v, items: [...v.items, itemQuitado] }))
       }
       if (itemQuitado.producto_uuid && itemQuitado.cantidad_num) {
-        useInventario.getState().ajustarLocal(itemQuitado.producto_uuid, -aMilesimas(itemQuitado.cantidad_num))
+        useInventario
+          .getState()
+          .ajustarLocal(itemQuitado.producto_uuid, -aMilesimas(itemQuitado.cantidad_num))
       }
     },
 

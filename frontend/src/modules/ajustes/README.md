@@ -3,6 +3,7 @@
 ## Qué es
 
 Pantalla de configuración del negocio que **solo el dueño** ve (`docs/03-modulos/Modulo-Ajustes.md` pendiente D-75). Permite cambiar dos parámetros de seguridad para el dinero:
+
 - **Umbral de confirmación**: a partir de este monto, al cobrar aparece una confirmación grande con el foco en "No, corregir" (default S/ 100).
 - **Tope de venta rápida**: monto máximo que permite registrar como venta rápida (default S/ 500).
 
@@ -16,12 +17,12 @@ Lee y escribe `GET/PATCH /api/ajustes` vía `almacen.ts` (Zustand con defaults i
 
 ## Qué acciones permite
 
-| Acción | Componente |
-|---|---|
-| Ver y editar umbral de confirmación | `Ajustes.tsx` → input numérico con validación > 0 |
-| Ver y editar tope de venta rápida | `Ajustes.tsx` → input numérico con validación > 0 |
-| Guardar cambios | Botón **Guardar** (PATCH /api/ajustes, solo dueño) |
-| Volver | Botón **Volver** (cierra la pantalla) |
+| Acción                              | Componente                                         |
+| ----------------------------------- | -------------------------------------------------- |
+| Ver y editar umbral de confirmación | `Ajustes.tsx` → input numérico con validación > 0  |
+| Ver y editar tope de venta rápida   | `Ajustes.tsx` → input numérico con validación > 0  |
+| Guardar cambios                     | Botón **Guardar** (PATCH /api/ajustes, solo dueño) |
+| Volver                              | Botón **Volver** (cierra la pantalla)              |
 
 Si el usuario no es dueño, la ruta `/ajustes` no existe en el menú y la pantalla muestra "Solo el dueño puede cambiar los ajustes".
 

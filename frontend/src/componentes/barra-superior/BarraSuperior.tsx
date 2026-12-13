@@ -69,8 +69,12 @@ export function BarraSuperior() {
       {deshacer && (
         <div className={estilos.deshacerToast} data-ai-id="barra.deshacer">
           <span>{deshacer.texto}</span>
-          <Boton aiId="barra.deshacer.boton" variante="secundario" onClick={() => useDeshacer.getState().deshacer()}>
-            {"Deshacer (" + String(deshacer.segundos) + "s)"}
+          <Boton
+            aiId="barra.deshacer.boton"
+            variante="secundario"
+            onClick={() => useDeshacer.getState().deshacer()}
+          >
+            {'Deshacer (' + String(deshacer.segundos) + 's)'}
           </Boton>
         </div>
       )}

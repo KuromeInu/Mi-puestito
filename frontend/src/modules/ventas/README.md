@@ -19,18 +19,18 @@ cuando hay red (ADR-032).
 
 ## Qué acciones permite
 
-| Acción                                             | Botón                                                                     |
-| -------------------------------------------------- | ------------------------------------------------------------------------- |
-| Abrir una orden (con nombre opcional: "Mesa 2")    | **Nueva orden**                                                           |
-| Abrir un fiado eligiendo o registrando al cliente  | **Nuevo fiado**                                                           |
-| Registrar solo el monto cobrado                    | **Venta rápida** → **Cobré en efectivo** / **Cobré con Yape o Plin**      |
-| Cambiar de orden con un toque                      | Pestañas de órdenes abiertas                                              |
-| Agregar / quitar productos                         | **Agregar producto** / **Quitar**                                         |
-| Cerrar la orden                                    | **Cobrar en efectivo**, **Cobrar con Yape o Plin**, **Fiar a un cliente** |
-| Anular una orden vacía                             | **Anular esta orden**                                                     |
+| Acción                                             | Botón                                                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| Abrir una orden (con nombre opcional: "Mesa 2")    | **Nueva orden**                                                            |
+| Abrir un fiado eligiendo o registrando al cliente  | **Nuevo fiado**                                                            |
+| Registrar solo el monto cobrado                    | **Venta rápida** → **Cobré en efectivo** / **Cobré con Yape o Plin**       |
+| Cambiar de orden con un toque                      | Pestañas de órdenes abiertas                                               |
+| Agregar / quitar productos                         | **Agregar producto** / **Quitar**                                          |
+| Cerrar la orden                                    | **Cobrar en efectivo**, **Cobrar con Yape o Plin**, **Fiar a un cliente**  |
+| Anular una orden vacía                             | **Anular esta orden**                                                      |
 | Deshacer un cobro (10 s)                           | Toast inferior **Deshacer** (ADR-073); sin auto-salto a la siguiente orden |
-| Deshacer quitar un producto (10 s)                 | Toast inferior **Deshacer**                                             |
-| Completar una venta rápida (debe sumar lo cobrado) | **Completar el detalle** → **Guardar el detalle**                         |
+| Deshacer quitar un producto (10 s)                 | Toast inferior **Deshacer**                                                |
+| Completar una venta rápida (debe sumar lo cobrado) | **Completar el detalle** → **Guardar el detalle**                          |
 
 Los avisos del servidor (límite de crédito, stock negativo) y las operaciones rechazadas se muestran en palabras, con
 **Entendido**.

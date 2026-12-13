@@ -14,11 +14,11 @@ dónde salió la plata (gaveta o Yape). Opción **Gastos** del menú y acceso **
 
 ## Qué acciones permite
 
-| Acción            | Botón                                                                                                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Anotar un gasto   | **Anotar un gasto** → monto, **De la gaveta (efectivo)** / **Del Yape o Plin**, **Para el puesto** / **Para la casa**, categoría, nota → **Guardar gasto** |
-| Corregir un error | **Borrar** en el gasto                                                                                                                                     |
-| Deshacer un borrado (10 s) | Toast inferior **Deshacer** (ADR-073): si sigue pendiente se retracta; si ya salió, se re-registra con el mismo uuid |
+| Acción                     | Botón                                                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anotar un gasto            | **Anotar un gasto** → monto, **De la gaveta (efectivo)** / **Del Yape o Plin**, **Para el puesto** / **Para la casa**, categoría, nota → **Guardar gasto** |
+| Corregir un error          | **Borrar** en el gasto                                                                                                                                     |
+| Deshacer un borrado (10 s) | Toast inferior **Deshacer** (ADR-073): si sigue pendiente se retracta; si ya salió, se re-registra con el mismo uuid                                       |
 
 El pago de un pedido no se anota aquí: llega solo desde Compras (**Ya le pagué en efectivo / con Yape**).
 

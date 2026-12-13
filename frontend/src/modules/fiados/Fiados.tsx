@@ -82,9 +82,7 @@ export function Fiados() {
   // saldo a favor): al guardar solo `deuda` se pierde el saldo en la pantalla
   const actualizarDeuda = (uuid: string, nuevaDeudaCentimos: number) =>
     setClientes((actuales) =>
-      actuales.map((c) =>
-        c.uuid === uuid ? { ...c, deuda: aSoles(nuevaDeudaCentimos) } : c,
-      ),
+      actuales.map((c) => (c.uuid === uuid ? { ...c, deuda: aSoles(nuevaDeudaCentimos) } : c)),
     )
 
   const cerrarFormulario = () => {
@@ -234,9 +232,8 @@ export function Fiados() {
                     </div>
                     {preguntarPagoTodo?.uuid === cliente.uuid && (
                       <Aviso tipo="pendiente" aiId={`${id}.abono-mayor-que-deuda`}>
-                        {cliente.nombre} debe{' '}
-                        <Monto centimos={cliente.deuda} tamano="orden" tono="deuda" /> y escribiste{' '}
-                        <Monto centimos={preguntarPagoTodo.centimos} tamano="orden" />.
+                        {cliente.nombre} debe <Monto centimos={cliente.deuda} tamano="orden" tono="deuda" /> y
+                        escribiste <Monto centimos={preguntarPagoTodo.centimos} tamano="orden" />.
                         {cliente.deuda > 0
                           ? ' Elige una opción: no se guardó nada todavía.'
                           : ' No tiene deuda: este pago quedará a su favor.'}
@@ -257,7 +254,9 @@ export function Fiados() {
                           variante="secundario"
                           onClick={() => guardarAbono(cable, preguntarPagoTodo.centimos, true)}
                         >
-                          {'Dejar ' + formatearCentimos(preguntarPagoTodo.centimos - cliente.deuda) + ' a favor'}
+                          {'Dejar ' +
+                            formatearCentimos(preguntarPagoTodo.centimos - cliente.deuda) +
+                            ' a favor'}
                         </Boton>
                         <Boton
                           aiId={`${id}.corregir-monto`}
