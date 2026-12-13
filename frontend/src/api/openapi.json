@@ -832,6 +832,7 @@
     "required": [],
     "properties": [
       "codigo_barras",
+      "foto",
       "nombre",
       "precio_venta",
       "stock_minimo",
@@ -861,6 +862,7 @@
       "codigo_barras",
       "costo_ultimo",
       "descuadre",
+      "foto",
       "nombre",
       "precio_venta",
       "stock_actual",
@@ -881,6 +883,7 @@
     ],
     "properties": [
       "codigo_barras",
+      "foto",
       "nombre",
       "ocurrido_en",
       "precio_venta",
@@ -922,6 +925,7 @@
     "properties": [
       "codigo_barras",
       "costo_ultimo",
+      "foto",
       "nombre",
       "precio_venta",
       "stock_actual",
@@ -930,6 +934,20 @@
       "unidad",
       "uuid",
       "vence_el"
+    ]
+  },
+  "ProductoWebSalida": {
+    "required": [
+      "codigo",
+      "encontrado"
+    ],
+    "properties": [
+      "codigo",
+      "encontrado",
+      "foto",
+      "fuente",
+      "nombre",
+      "unidad"
     ]
   },
   "ProveedorEntrada": {

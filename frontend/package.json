@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@fontsource/lexend": "^5.2.5",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "dexie": "^4.4.6",
     "qrcode-generator": "2.0.4",
     "react": "^18.3.1",

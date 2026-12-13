@@ -266,7 +266,6 @@ export function FormularioProducto({
             maxLength={120}
             referencia={campoProducto}
           />
-          <BotonDictado aiId={`${prefijo}.producto.hablar`} alEscuchar={setNombre} alTerminar={setNombre} />
           <EscanearProducto
             aiId={`${prefijo}.producto.escanear`}
             productos={productos}

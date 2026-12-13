@@ -194,7 +194,7 @@ export function Fiados() {
       {clientes.length === 0 && !sinConexion && <Nota>Nadie te debe. ¡Buen trabajo cobrando!</Nota>}
 
       {clientes.length > 0 && (
-        <div className={estilos.buscador}>
+        <Tarjeta aiId="fiados.filtros" className={estilos.buscador}>
           <Campo
             id="fiados-buscar"
             aiId="fiados.buscar"
@@ -205,7 +205,7 @@ export function Fiados() {
             autoComplete="off"
             maxLength={80}
           />
-        </div>
+        </Tarjeta>
       )}
       {clientes.length > 0 && visibles.length === 0 && (
         <Nota>{`Nadie que te deba se llama «${busqueda.trim()}».`}</Nota>

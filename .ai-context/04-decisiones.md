@@ -457,3 +457,4 @@
   la app (un WAV de silencio real), no solo con «Hablar»: escribir la pregunta ya no cae a la voz del navegador, que
   era la que leía los signos. La voz del navegador, si se usa, recibe el texto sin «?» ni «!». Lo vigila `voz.test.ts`.
 - **Consecuencias**: conversación continua manos libres manteniendo la regla de que el Asistente nunca guarda solo (ADR-049/ADR-070). Lo vigilan `test_asistente.py` (`/hablar` 503 y 200 WAV) y `voz.test.ts` / `dictado.test.ts`.
+- **Excepción acotada de íconos (2026-12-13)**: por solicitud expresa del dueño en tablet/celular y desktop, los controles de cámara (`TomarFoto`) y lector de código de barras (`EscanearCodigo`) pueden mostrarse como botones de ícono SVG reconocible con `aria-label` y `title` descriptivos (en lugar de texto largo que desacomoda filas compactas). Los botones generales de acción siguen la regla de texto visible.

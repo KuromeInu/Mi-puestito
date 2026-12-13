@@ -7,6 +7,7 @@ import {
   type CausaSalida,
   type MovimientoCable,
   type ProductoCable,
+  type ProductoWebCable,
   type Unidad,
 } from '../../api/contrato'
 import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
@@ -21,6 +22,7 @@ import { productoPorNombre } from './nombres'
 import estilos from './Inventario.module.css'
 import { Pantalla } from '../../ui/Pantalla'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
+import { TomarFoto } from '../perifericos/TomarFoto'
 
 /**
  * Inventario: cuánto hay de cada producto (docs/03-modulos/Modulo-Inventario.md). El stock
@@ -58,14 +60,47 @@ function fechaCorta(dia: string): string {
 function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
   const productos = useInventario((estado) => estado.productos)
   const crear = useInventario((estado) => estado.crear)
+  const [codigo, setCodigo] = useState('')
   const [nombre, setNombre] = useState('')
   const [unidad, setUnidad] = useState<Unidad>('unidad')
   const [precio, setPrecio] = useState('')
   const [stock, setStock] = useState('')
   const [minimo, setMinimo] = useState('')
   const [vence, setVence] = useState(false)
-  const [codigo, setCodigo] = useState('')
+  const [foto, setFoto] = useState<string | null>(null)
+  const [buscandoWeb, setBuscandoWeb] = useState(false)
+  const [sugerenciaWeb, setSugerenciaWeb] = useState<ProductoWebCable | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const codigoLimpio = codigo.trim()
+  const existentePorCodigo = codigoLimpio
+    ? productos.find((p) => p.codigo_barras?.trim() === codigoLimpio)
+    : undefined
+
+  const consultarWeb = async (valorCodigo: string) => {
+    const limpio = valorCodigo.trim().slice(0, 32)
+    if (!limpio) return
+    setBuscandoWeb(true)
+    setSugerenciaWeb(null)
+    try {
+      const resultado = await pedir<ProductoWebCable>(
+        'GET',
+        `/api/inventario/codigo/${encodeURIComponent(limpio)}`,
+      )
+      setSugerenciaWeb(resultado)
+    } catch {
+      setSugerenciaWeb({
+        encontrado: false,
+        codigo: limpio,
+        nombre: null,
+        unidad: 'unidad',
+        foto: null,
+        fuente: null,
+      })
+    } finally {
+      setBuscandoWeb(false)
+    }
+  }
 
   const guardar = (evento: FormEvent) => {
     evento.preventDefault()
@@ -88,97 +123,165 @@ function NuevoProducto({ alTerminar }: { alTerminar: () => void }) {
       stockInicial: stockInicial ?? undefined,
       stockMinimo: stockMinimo ?? undefined,
       tieneVencimiento: vence,
-      codigoBarras: codigo.trim() || undefined,
+      codigoBarras: codigoLimpio || undefined,
+      foto,
     })
     alTerminar()
   }
 
   return (
-    <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.nuevo">
-      <TituloSeccion>Nuevo producto</TituloSeccion>
-      {error && <Aviso tipo="error">{error}</Aviso>}
-      <Campo
-        id="prod-nombre"
-        aiId="inventario.nombre"
-        etiqueta="Nombre"
-        valor={nombre}
-        alCambiar={setNombre}
-      />
-      <div className={estilos.opciones}>
-        {UNIDADES.map(({ clave, nombre: texto }) => (
+    <Tarjeta aiId="inventario.nuevo-tarjeta" className={estilos.tarjeta}>
+      <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.nuevo">
+        <TituloSeccion>Nuevo producto</TituloSeccion>
+        {error && <Aviso tipo="error">{error}</Aviso>}
+        {/* Primero el código de barras para consultar datos y validar antes de llenar a mano */}
+        <div className={estilos.filaBuscar}>
+          <Campo
+            id="prod-codigo"
+            aiId="inventario.codigo-barras"
+            etiqueta="Código de barras"
+            ayuda="Opcional: cámara, lector o a mano"
+            valor={codigo}
+            alCambiar={(valor) => {
+              setCodigo(valor)
+              setSugerenciaWeb(null)
+            }}
+            maxLength={32}
+            inputMode="numeric"
+          />
+          <EscanearCodigo
+            aiId="inventario.escanear-codigo"
+            etiqueta="Escanear el código"
+            alEncontrar={(leido) => {
+              const limpio = leido.slice(0, 32)
+              setCodigo(limpio)
+              void consultarWeb(limpio)
+            }}
+          />
           <Boton
-            key={clave}
-            aiId={`inventario.unidad-${clave}`}
+            aiId="inventario.buscar-codigo-web"
             variante="secundario"
-            presionado={unidad === clave}
-            onClick={() => setUnidad(clave)}
+            deshabilitado={!codigoLimpio || buscandoWeb}
+            onClick={() => void consultarWeb(codigo)}
           >
-            {texto}
+            {buscandoWeb ? 'Buscando…' : 'Buscar datos'}
           </Boton>
-        ))}
-      </div>
-      <div className={estilos.filaCampos}>
+        </div>
+        {existentePorCodigo && (
+          <Aviso tipo="pendiente" aiId="inventario.codigo-duplicado">
+            {`Ya tienes un producto con este código: «${existentePorCodigo.nombre}».`}
+          </Aviso>
+        )}
+        {sugerenciaWeb &&
+          (sugerenciaWeb.encontrado ? (
+            <div className={estilos.validacionWeb} data-ai-id="inventario.validacion-web">
+              {sugerenciaWeb.foto && (
+                <img
+                  src={sugerenciaWeb.foto}
+                  alt={sugerenciaWeb.nombre ?? 'Producto sugerido'}
+                  className={estilos.fotoMini}
+                />
+              )}
+              <div className={estilos.validacionTexto}>
+                <strong>{sugerenciaWeb.nombre}</strong>
+                <Nota>{`¿Es este producto? (${sugerenciaWeb.fuente ?? 'Web'})`}</Nota>
+              </div>
+              <div className={estilos.acciones}>
+                <Boton
+                  aiId="inventario.usar-datos-web"
+                  variante="secundario"
+                  onClick={() => {
+                    if (sugerenciaWeb.nombre) setNombre(sugerenciaWeb.nombre)
+                    if (sugerenciaWeb.foto) setFoto(sugerenciaWeb.foto)
+                    setSugerenciaWeb(null)
+                  }}
+                >
+                  Sí, usar estos datos
+                </Boton>
+                <Boton
+                  aiId="inventario.descartar-datos-web"
+                  variante="discreto"
+                  onClick={() => setSugerenciaWeb(null)}
+                >
+                  No, escribirlo yo
+                </Boton>
+              </div>
+            </div>
+          ) : (
+            <div data-ai-id="inventario.web-no-encontrado">
+              <Nota>No encontré este código en internet. Escribe el nombre tú mismo.</Nota>
+            </div>
+          ))}
         <Campo
-          id="prod-stock"
-          aiId="inventario.stock-inicial"
-          etiqueta="¿Cuánto hay ahora?"
-          valor={stock}
-          alCambiar={setStock}
-          inputMode="decimal"
+          id="prod-nombre"
+          aiId="inventario.nombre"
+          etiqueta="Nombre"
+          valor={nombre}
+          alCambiar={setNombre}
         />
-        <Campo
-          id="prod-minimo"
-          aiId="inventario.minimo"
-          etiqueta="Avisarme cuando queden"
-          ayuda="Opcional"
-          valor={minimo}
-          alCambiar={setMinimo}
-          inputMode="decimal"
-        />
-        <Campo
-          id="prod-precio"
-          aiId="inventario.precio"
-          etiqueta={
-            unidad === 'unidad' ? 'Precio de venta' : `Precio por ${unidad === 'kg' ? 'kilo' : 'litro'}`
-          }
-          ayuda="Opcional, en soles"
-          valor={precio}
-          alCambiar={setPrecio}
-          inputMode="decimal"
-        />
-        <Campo
-          id="prod-codigo"
-          aiId="inventario.codigo-barras"
-          etiqueta="Código de barras"
-          ayuda="Opcional: escanéalo con la cámara, pasa el lector o escríbelo"
-          valor={codigo}
-          alCambiar={setCodigo}
-          maxLength={32}
-          inputMode="numeric"
-        />
-        <EscanearCodigo
-          aiId="inventario.escanear-codigo"
-          etiqueta="Escanear el código"
-          alEncontrar={(leido) => setCodigo(leido.slice(0, 32))}
-        />
-      </div>
-      <Boton
-        aiId="inventario.vence"
-        variante="secundario"
-        presionado={vence}
-        onClick={() => setVence(!vence)}
-      >
-        {vence ? 'Este producto vence: sí' : 'Este producto vence: no'}
-      </Boton>
-      <div className={estilos.acciones}>
-        <Boton aiId="inventario.nuevo-guardar" tipo="submit">
-          Guardar producto
+        <TomarFoto aiId="inventario.tomar-foto" foto={foto} alCambiar={setFoto} />
+        <div className={estilos.opciones}>
+          {UNIDADES.map(({ clave, nombre: texto }) => (
+            <Boton
+              key={clave}
+              aiId={`inventario.unidad-${clave}`}
+              variante="secundario"
+              presionado={unidad === clave}
+              onClick={() => setUnidad(clave)}
+            >
+              {texto}
+            </Boton>
+          ))}
+        </div>
+        <div className={estilos.filaCampos}>
+          <Campo
+            id="prod-stock"
+            aiId="inventario.stock-inicial"
+            etiqueta="¿Cuánto hay ahora?"
+            ayuda="Opcional, si ya tienes"
+            valor={stock}
+            alCambiar={setStock}
+            inputMode="decimal"
+          />
+          <Campo
+            id="prod-minimo"
+            aiId="inventario.minimo"
+            etiqueta="Avisarme cuando queden"
+            ayuda="Opcional"
+            valor={minimo}
+            alCambiar={setMinimo}
+            inputMode="decimal"
+          />
+          <Campo
+            id="prod-precio"
+            aiId="inventario.precio"
+            etiqueta={
+              unidad === 'unidad' ? 'Precio de venta' : `Precio por ${unidad === 'kg' ? 'kilo' : 'litro'}`
+            }
+            ayuda="Opcional, en soles"
+            valor={precio}
+            alCambiar={setPrecio}
+            inputMode="decimal"
+          />
+        </div>
+        <Boton
+          aiId="inventario.vence"
+          variante="secundario"
+          presionado={vence}
+          onClick={() => setVence(!vence)}
+        >
+          {vence ? 'Este producto vence: sí' : 'Este producto vence: no'}
         </Boton>
-        <Boton aiId="inventario.nuevo-cancelar" variante="discreto" onClick={alTerminar}>
-          Cancelar
-        </Boton>
-      </div>
-    </form>
+        <div className={estilos.acciones}>
+          <Boton aiId="inventario.nuevo-guardar" tipo="submit">
+            Guardar producto
+          </Boton>
+          <Boton aiId="inventario.nuevo-cancelar" variante="discreto" onClick={alTerminar}>
+            Cancelar
+          </Boton>
+        </div>
+      </form>
+    </Tarjeta>
   )
 }
 
@@ -202,6 +305,7 @@ function AccionProducto({
   const [valor, setValor] = useState(llenado?.cantidad ?? '')
   const [minimo, setMinimo] = useState(producto.stock_minimo ?? '')
   const [venceEl, setVenceEl] = useState(producto.vence_el ?? '')
+  const [foto, setFoto] = useState<string | null>(producto.foto)
   const [nota, setNota] = useState(llenado?.nota ?? '')
   const [causa, setCausa] = useState<CausaSalida>('otro')
   const [error, setError] = useState<string | null>(null)
@@ -261,12 +365,15 @@ function AccionProducto({
       const nuevoMinimo = String(minimo).trim() ? leerCantidadEscrita(String(minimo)) : null
       if (String(minimo).trim() && nuevoMinimo === null) return setError('Escribe el mínimo con números.')
       const fechaCambio = venceEl !== (producto.vence_el ?? '')
-      if (!centimos && nuevoMinimo === null && !fechaCambio) return setError('No hay nada que cambiar.')
+      const fotoCambio = foto !== producto.foto
+      if (!centimos && nuevoMinimo === null && !fechaCambio && !fotoCambio)
+        return setError('No hay nada que cambiar.')
       void editar(producto.uuid, {
         precioVenta: centimos ? aSoles(centimos) : undefined,
         stockMinimo: nuevoMinimo ?? undefined,
         // Vaciar la fecha la borra (ya no queda ese lote); no tocarla la deja igual
         venceEl: fechaCambio ? venceEl || null : undefined,
+        foto: fotoCambio ? foto : undefined,
       })
       return alTerminar()
     }
@@ -360,6 +467,7 @@ function AccionProducto({
           />
         )}
       </div>
+      {accion === 'precio' && <TomarFoto aiId="inventario.editar-foto" foto={foto} alCambiar={setFoto} />}
       <div className={estilos.acciones}>
         <Boton aiId={`inventario.${accion}-guardar`} tipo="submit">
           {accion === 'contar' ? 'Guardar conteo' : accion === 'merma' ? 'Guardar salida' : 'Guardar cambios'}
@@ -387,34 +495,37 @@ function TarjetaProducto({
   return (
     <Tarjeta aiId={`inventario.producto-${producto.uuid}`} className={estilos.tarjeta}>
       <div className={estilos.fila}>
-        <div>
-          <div className={estilos.nombre}>{producto.nombre}</div>
-          {producto.precio_venta && (
-            <Nota>
-              Precio <Monto centimos={aCentimos(producto.precio_venta)} />
-              {producto.unidad === 'unidad' ? '' : producto.unidad === 'kg' ? ' el kilo' : ' el litro'}
-            </Nota>
-          )}
-          {producto.costo_ultimo && (
-            <Nota>
-              {/* Lo que costó en la última compra y cuánto queda por cada unidad vendida (D-22) */}
-              Costó <Monto centimos={aCentimos(producto.costo_ultimo)} /> en la última compra
-              {producto.precio_venta && (
-                <>
-                  {' · ganas '}
-                  <Monto
-                    centimos={aCentimos(producto.precio_venta) - aCentimos(producto.costo_ultimo)}
-                    tono={
-                      aCentimos(producto.precio_venta) < aCentimos(producto.costo_ultimo)
-                        ? 'deuda'
-                        : 'ingreso'
-                    }
-                  />
-                  {` por ${NOMBRE_UNIDAD_SUELTA[producto.unidad]}`}
-                </>
-              )}
-            </Nota>
-          )}
+        <div className={estilos.cabeceraProducto}>
+          {producto.foto && <img src={producto.foto} alt={producto.nombre} className={estilos.fotoMini} />}
+          <div>
+            <div className={estilos.nombre}>{producto.nombre}</div>
+            {producto.precio_venta && (
+              <Nota>
+                Precio <Monto centimos={aCentimos(producto.precio_venta)} />
+                {producto.unidad === 'unidad' ? '' : producto.unidad === 'kg' ? ' el kilo' : ' el litro'}
+              </Nota>
+            )}
+            {producto.costo_ultimo && (
+              <Nota>
+                {/* Lo que costó en la última compra y cuánto queda por cada unidad vendida (D-22) */}
+                Costó <Monto centimos={aCentimos(producto.costo_ultimo)} /> en la última compra
+                {producto.precio_venta && (
+                  <>
+                    {' · ganas '}
+                    <Monto
+                      centimos={aCentimos(producto.precio_venta) - aCentimos(producto.costo_ultimo)}
+                      tono={
+                        aCentimos(producto.precio_venta) < aCentimos(producto.costo_ultimo)
+                          ? 'deuda'
+                          : 'ingreso'
+                      }
+                    />
+                    {` por ${NOMBRE_UNIDAD_SUELTA[producto.unidad]}`}
+                  </>
+                )}
+              </Nota>
+            )}
+          </div>
         </div>
         <div
           className={
@@ -577,33 +688,37 @@ export function Inventario() {
         </Nota>
       ) : (
         <>
-          <div className={estilos.filaCampos}>
-            <Campo
-              id="buscar-producto"
-              aiId="inventario.buscar"
-              etiqueta="Buscar producto"
-              ayuda="Por nombre o por código de barras"
-              valor={busqueda}
-              alCambiar={setBusqueda}
-            />
-            <EscanearCodigo aiId="inventario.escanear" alEncontrar={setBusqueda} />
-          </div>
-          <Boton
-            aiId="inventario.solo-poco"
-            variante="secundario"
-            presionado={soloPoco}
-            onClick={() => setSoloPoco(!soloPoco)}
-          >
-            {`Solo lo que queda poco (${conAviso})`}
-          </Boton>
-          <Boton
-            aiId="inventario.por-vencer"
-            variante="secundario"
-            presionado={porVencer}
-            onClick={() => setPorVencer(!porVencer)}
-          >
-            {`Solo lo que vence pronto (${cuantosPorVencer})`}
-          </Boton>
+          <Tarjeta aiId="inventario.filtros" className={estilos.tarjeta}>
+            <div className={estilos.filaBuscar}>
+              <Campo
+                id="buscar-producto"
+                aiId="inventario.buscar"
+                etiqueta="Buscar producto"
+                ayuda="Por nombre o por código de barras"
+                valor={busqueda}
+                alCambiar={setBusqueda}
+              />
+              <EscanearCodigo aiId="inventario.escanear" alEncontrar={setBusqueda} />
+            </div>
+            <div className={estilos.acciones}>
+              <Boton
+                aiId="inventario.solo-poco"
+                variante="secundario"
+                presionado={soloPoco}
+                onClick={() => setSoloPoco(!soloPoco)}
+              >
+                {`Solo lo que queda poco (${conAviso})`}
+              </Boton>
+              <Boton
+                aiId="inventario.por-vencer"
+                variante="secundario"
+                presionado={porVencer}
+                onClick={() => setPorVencer(!porVencer)}
+              >
+                {`Solo lo que vence pronto (${cuantosPorVencer})`}
+              </Boton>
+            </div>
+          </Tarjeta>
           {visibles.length === 0 && <Nota>Ningún producto coincide.</Nota>}
           {visibles.map((producto) => (
             <TarjetaProducto

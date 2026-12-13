@@ -25,7 +25,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, Date, Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, Enum, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base, Cantidad, Dinero, FechaHoraUTC
@@ -117,6 +117,7 @@ class Producto(Base):
     # Debajo de esto, el sistema sugiere pedirlo al proveedor
     stock_minimo: Mapped[Decimal | None] = mapped_column(Cantidad)
     tiene_vencimiento: Mapped[bool] = mapped_column(default=False)
+    foto: Mapped[str | None] = mapped_column(Text, default=None)
     # Lo que costó UNA unidad (kg, litro) en la última compra recibida: monto ÷ cantidad (D-22)
     costo_ultimo: Mapped[Decimal | None] = mapped_column(Dinero)
     # Cuándo vence lo más antiguo que queda: el lote que hay que vender primero (D-22)

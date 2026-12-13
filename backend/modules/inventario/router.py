@@ -22,7 +22,7 @@ from database import obtener_sesion, obtener_sesion_escritura, sesion_escritura_
 from fechas import dia_peruano
 from seguridad import Cuenta, cuenta_autenticada, proyecto_autenticado, solo_gestor
 
-from . import servicio
+from . import catalogo_web, servicio
 from .models import MovimientoInventario, NivelUbicacion, Producto, Traslado, Ubicacion
 from .schemas import (
     AjusteEntrada,
@@ -36,6 +36,7 @@ from .schemas import (
     ProductoConEstado,
     ProductoEntrada,
     ProductoSalida,
+    ProductoWebSalida,
     StockEnPuesto,
     TrasladoEntrada,
     TrasladoSalida,
@@ -133,6 +134,12 @@ def listar_productos(
         for producto in productos:
             producto.costo_ultimo = None
     return productos
+
+
+@router.get("/codigo/{codigo}", response_model=ProductoWebSalida)
+def buscar_codigo_web(codigo: str, _cuenta: Cuenta = Depends(cuenta_autenticada)):
+    """Sugiere nombre y foto desde catálogo público web; si falla o no hay red, devuelve encontrado=False."""
+    return catalogo_web.buscar_por_codigo_web(codigo)
 
 
 @router.post("/productos", response_model=ProductoConEstado, status_code=status.HTTP_201_CREATED)

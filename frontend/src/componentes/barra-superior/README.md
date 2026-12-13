@@ -19,11 +19,12 @@ tamaño de letra.
 
 ## Qué acciones permite
 
-| Acción              | Resultado                                                                                                                                 |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Menú**            | Solo en pantalla angosta: abre el menú lateral (`componentes/menu-lateral`). En la ancha el menú ya está a la vista y el botón no aparece |
-| **Asistente**       | Abre o cierra la ventana flotante del Asistente sobre la pantalla actual (`componentes/asistente`). Su apartado completo está en el menú  |
-| **Tamaño de letra** | Cambia entre los 3 niveles; persiste durante la sesión                                                                                    |
+| Acción              | Resultado                                                                                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Menú**            | Solo en pantalla angosta: abre el menú lateral (`componentes/menu-lateral`). En la ancha el menú ya está a la vista y el botón no aparece                                                    |
+| **Buscar**          | En pantalla ancha vive al centro (`barra.buscar`); en pantalla angosta un botón (`barra.buscar-abrir`) despliega la franja de búsqueda. Busca productos, clientes y pantallas del rol actual |
+| **Asistente**       | Abre o cierra la ventana flotante del Asistente sobre la pantalla actual (`componentes/asistente`). Su apartado completo está en el menú                                                     |
+| **Tamaño de letra** | Cambia entre los 3 niveles; persiste durante la sesión                                                                                                                                       |
 
 Debajo de la barra aparece el estado de conexión cuando hay cambios por enviar o no hay red
 (`componentes/sincronizacion/EstadoSincronizacion.tsx`).
@@ -42,6 +43,7 @@ celulares no pueden entrar. En una sola PC (modo `local`) nunca aparece.
 
 - `barra` — el contenedor completo
 - `barra.menu` — abre el menú lateral en pantalla angosta (la navegación vive en `menu.*`, ver `componentes/menu-lateral`)
+- `barra.buscar` / `barra.buscar-abrir` — buscador global rápido (`BuscadorGlobal`) para ir directo a pantallas, productos o cuentas de clientes
 - `barra.asistente` — botón Asistente (color `--color-info`, identidad del Companion)
 - `barra.letra-normal`, `barra.letra-grande`, `barra.letra-muygrande` — selector
 - `barra.certificado`, `barra.certificado-texto` — aviso del certificado del puesto (solo dueño). La IA puede

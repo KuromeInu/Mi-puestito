@@ -346,7 +346,7 @@ palabras, calculados igual que `_con_estado` del backend.
 **Vender un producto del inventario:** debajo del campo Producto se muestran hasta 6 productos más vendidos como botones
 tocables (ordenados offline-first por uso local en `localStorage` y stock disponible) más «Ver todos». Al escribir el producto en una venta aparecen los que coinciden. Al elegir uno,
 la cantidad se pide en su unidad (`leerCantidadEscrita` acepta decimales, unidades y fracciones como "medio kilo", "un cuarto", "1/2"; `leerMontoEscrito` acepta "S/ 12", "S/12.50", "12 soles") y el monto se sugiere con `montoPorCantidad` (precio × cantidad, redondeado al céntimo;
-el operador puede cambiarlo). Producto, Monto y Cliente en Ventas ofrecen dictado por voz («Hablar», `dictado.ts`) que llena el campo sin enviar solo. El ítem viaja con `producto_uuid` y `cantidad_num`, y el servidor descuenta por el evento
+el operador puede cambiarlo). Monto, Venta rápida y Cliente en Ventas ofrecen dictado por voz («Hablar», `dictado.ts`) que llena el campo sin enviar solo; Producto no lleva dictado por voz (usa escritura, botones rápidos, escáner o lector USB). El ítem viaja con `producto_uuid` y `cantidad_num`, y el servidor descuenta por el evento
 `venta.item_registrado`; quitar el ítem lo devuelve. La pantalla refleja el stock al instante con `ajustarLocal`, que no
 encola nada. Sin elegir, se vende con texto libre y el stock no cambia.
 
@@ -394,8 +394,7 @@ flowchart LR
   la cambia si es más temprano, o si la guardada ya pasó. Se corrige o se borra a mano ("ya no queda ese lote").
   `vence_pronto` = vence en 7 días o menos (o ya venció) **y queda stock**; `vencido` = ya pasó. La Caja de hoy avisa
   cuántos hay (`productos_por_vencer`) y lleva a Inventario.
-- **Código de barras**: se guarda al crear el producto y la búsqueda acepta el código exacto: un lector USB o Bluetooth
-  lo "escribe" en el buscador. Escanear con la cámara queda pendiente (D-30).
+- **Código de barras, ficha web y foto**: al crear un producto se parte del código de barras (escaneado con cámara en celular o laptop/webcam, o leído por USB/Bluetooth). Cuando hay red, consulta `GET /api/inventario/codigo/{codigo}` (Open Food Facts) para mostrar una vista previa y que el operador confirme (`Sí, usar estos datos` o `No, escribirlo yo`); sin red crea el producto igual offline. Opcionalmente guarda una foto tomada con cámara (`TomarFoto`, `foto`) que se muestra como miniatura en el catálogo y en `AccionProducto`. La búsqueda global de la barra superior (`BuscadorGlobal`) también navega a pantallas, productos y clientes desde cualquier vista.
 
 ## 11. Pago de fiado, gasto y merma llenados por el Asistente (D-28)
 
@@ -553,9 +552,7 @@ Invariantes:
 ## 15. Equipos del puesto y el ticket (ADR-057, ADR-062)
 
 - Todo equipo es opcional: sin balanza el peso se escribe; sin impresora el ticket no sale y la venta sigue igual.
-- **Escanear códigos** (D-30, D-67): con la cámara del celular (`BarcodeDetector`, EAN/UPC/Code128/QR) en el buscador
-  y el código de barras de Productos, y en Gestión el QR del puesto o estante y el código del producto. Un lector USB
-  funciona como teclado. Sin soporte en el navegador el botón no aparece.
+- **Escanear códigos y cámara** (D-30, D-67): usa `BarcodeDetector` cuando está disponible o `@zxing/browser` offline sobre cámara web (`getUserMedia`) en laptop/escritorio y celular (EAN/UPC/Code128/QR), además de lector USB como teclado. Los botones de escáner (`EscanearCodigo`) y foto de producto (`TomarFoto`) usan íconos SVG reconocibles con `aria-label` y `title`. Sin cámara o permiso el botón se oculta o muestra aviso.
 - **El ticket** lo define el dueño en «Equipos y ticket»: nombre arriba, un mensaje al pie de hasta 2 líneas (el
   contacto, p. ej. el WhatsApp) y el ancho del rollo (80 mm por defecto: la XP-365B; 58 mm posible). Siempre dice
   "No es comprobante de pago" (D-50). La vista previa y la impresión salen del mismo armado

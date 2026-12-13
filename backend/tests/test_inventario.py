@@ -256,3 +256,67 @@ def test_se_busca_por_nombre_o_por_codigo_de_barras(api):
     crear_producto(api, "Arroz", "kg", "5")
     assert [p["nombre"] for p in api.get("/api/inventario/productos?buscar=7751271001234").json()] == ["Leche Gloria"]
     assert [p["nombre"] for p in api.get("/api/inventario/productos?buscar=gloria").json()] == ["Leche Gloria"]
+
+
+def test_foto_del_producto_se_guarda_y_valida(api):
+    img = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+    uuid = crear_producto(api, "Galleta Soda", "unidad", "12", foto=img)
+    assert producto(api, uuid)["foto"] == img
+    r_edit = api.patch(f"/api/inventario/productos/{uuid}", json={"foto": None})
+    assert r_edit.status_code == 200
+    assert producto(api, uuid)["foto"] is None
+
+    bad = api.post(
+        "/api/inventario/productos",
+        json={"uuid": nuevo(), "nombre": "Mala", "foto": "javascript:alert(1)"},
+    )
+    assert bad.status_code == 422
+
+
+def test_buscar_codigo_web_responde_sugerencia_y_tolera_sin_red(api, monkeypatch):
+    import httpx
+
+    from modules.inventario import catalogo_web
+
+    class RespuestaFalsa:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    monkeypatch.setattr(
+        catalogo_web.httpx,
+        "get",
+        lambda *args, **kwargs: RespuestaFalsa(
+            200,
+            {
+                "status": 1,
+                "product": {
+                    "product_name_es": "Leche Evaporada",
+                    "brands": "Gloria",
+                    "quantity": "400 g",
+                    "image_front_small_url": "https://images.openfoodfacts.org/leche.jpg",
+                },
+            },
+        ),
+    )
+    ok = api.get("/api/inventario/codigo/7751271001234")
+    assert ok.status_code == 200
+    assert ok.json() == {
+        "encontrado": True,
+        "codigo": "7751271001234",
+        "nombre": "Leche Evaporada Gloria 400 g",
+        "unidad": "unidad",
+        "foto": "https://images.openfoodfacts.org/leche.jpg",
+        "fuente": "Open Food Facts",
+    }
+
+    def sin_red(*_a, **_k):
+        raise httpx.ConnectError("sin red")
+
+    monkeypatch.setattr(catalogo_web.httpx, "get", sin_red)
+    off = api.get("/api/inventario/codigo/7751271001234")
+    assert off.status_code == 200
+    assert off.json()["encontrado"] is False

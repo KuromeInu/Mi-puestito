@@ -70,5 +70,5 @@ del Asistente); **Descartar** la quita. Cada línea se enlaza con su producto de
   se pide en su unidad (acepta decimales, unidades y fracciones habladas como "medio kilo", "un cuarto", "1/2"), el monto
   se sugiere con su precio y se puede cambiar. El ítem lleva `producto_uuid` y `cantidad_num`, y el servidor descuenta el
   stock; quitar el ítem lo devuelve. Sin inventario, o sin elegir, todo funciona como antes.
-- Los campos **Producto**, **Monto** (en orden y en venta rápida) y **Cliente** ofrecen el botón **Hablar** (reutiliza
-  `dictado.ts` cuando el navegador lo soporta) para llenar el campo sin enviar el formulario automáticamente.
+- Los campos **Monto** (en orden y en venta rápida) y **Cliente** ofrecen el botón **Hablar** (reutiliza
+  `dictado.ts` cuando el navegador lo soporta) para llenar el campo sin enviar el formulario automáticamente; en **Producto** se elige tocando, escribiendo o escaneando.

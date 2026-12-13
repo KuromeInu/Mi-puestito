@@ -93,6 +93,7 @@
   color: var(--color-texto-suave);
 }
 .control {
+  margin-top: auto;
   width: 100%;
   font-family: var(--tipo-cuerpo);
   font-size: var(--tam-nombre);

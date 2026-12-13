@@ -355,6 +355,7 @@ def crear_producto(sesion: Session, datos: ProductoEntrada) -> tuple[Producto, b
         precio_venta=datos.precio_venta,
         stock_minimo=datos.stock_minimo,
         tiene_vencimiento=datos.tiene_vencimiento,
+        foto=datos.foto,
         creado_en=momento_de_operacion(datos.ocurrido_en),
     )
     ubicacion = ubicacion_o_principal(sesion, datos.ubicacion_uuid) if datos.stock_inicial else None
@@ -380,9 +381,11 @@ def editar_producto(sesion: Session, uuid: str, cambios: ProductoCambios) -> Pro
         valor = getattr(cambios, campo)
         if valor is not None:
             setattr(producto, campo, valor)
-    # La fecha de vencimiento sí se puede borrar: se mira si vino en el pedido, aunque sea null
+    # La fecha de vencimiento y la foto sí se pueden borrar: se mira si vino en el pedido, aunque sea null
     if "vence_el" in cambios.model_fields_set:
         producto.vence_el = cambios.vence_el
+    if "foto" in cambios.model_fields_set:
+        producto.foto = cambios.foto
     sesion.commit()
     return producto
 

@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Boton } from '../../ui/componentes'
+import { Icono } from '../../ui/iconos'
 import estilos from './EscanearCodigo.module.css'
 
 /**
- * Escanear un código de barras o QR con la cámara del celular o la tablet (D-30).
+ * Escanear un código de barras o QR con la cámara del celular, tablet o webcam de laptop (D-30).
  *
- * Usa el lector del navegador (`BarcodeDetector`, Chrome y Edge en Android). Solo funciona en
- * una conexión segura (HTTPS del puesto, D-65, o localhost). Donde el navegador no lo trae
- * (Chrome de escritorio en Windows, Firefox), el botón no aparece y el código se escribe a mano
- * o con un lector USB, que "escribe" en el campo como un teclado.
- *
- * Nada sale del dispositivo: la imagen se lee en el navegador y solo se usa el texto del código.
+ * Usa `BarcodeDetector` nativo si el navegador lo trae (Chrome Android); en computadora o Firefox
+ * usa `@zxing/browser` local (offline, sin enviar imágenes fuera del dispositivo).
  */
 
 interface Detector {
@@ -28,11 +24,7 @@ function detectorDelNavegador(): ConstructorDetector | null {
 }
 
 export function escanerSoportado(): boolean {
-  return (
-    detectorDelNavegador() !== null &&
-    typeof navigator !== 'undefined' &&
-    typeof navigator.mediaDevices?.getUserMedia === 'function'
-  )
+  return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function'
 }
 
 const AVISOS: Record<string, string> = {
@@ -56,9 +48,16 @@ export function EscanearCodigo({
   if (!escanerSoportado()) return null
   return (
     <>
-      <Boton aiId={aiId} variante="secundario" onClick={() => setAbierto(true)}>
-        {etiqueta}
-      </Boton>
+      <button
+        type="button"
+        className={estilos.botonIcono}
+        data-ai-id={aiId}
+        aria-label={etiqueta}
+        title={etiqueta}
+        onClick={() => setAbierto(true)}
+      >
+        <Icono nombre="codigoBarras" tamano="1.6rem" />
+      </button>
       {abierto && (
         <VisorCamara
           aiId={`${aiId}-visor`}
@@ -90,35 +89,57 @@ function VisorCamara({
   useEffect(() => {
     let flujo: MediaStream | null = null
     let reloj: ReturnType<typeof setTimeout> | null = null
+    let detenerZxing: (() => void) | null = null
     let activo = true
     const Detector = detectorDelNavegador()
-    if (!Detector) return
-    const detector = new Detector({ formats: FORMATOS })
+    const detector = Detector ? new Detector({ formats: FORMATOS }) : null
 
-    const buscar = async () => {
-      if (!activo || !video.current) return
-      try {
-        const [hallado] = await detector.detect(video.current)
-        const codigo = hallado?.rawValue.trim()
-        if (activo && codigo) {
-          activo = false
-          llamadas.current.alEncontrar(codigo)
-          return
-        }
-      } catch {
-        // Un cuadro sin imagen todavía: se intenta con el siguiente
-      }
-      if (activo) reloj = setTimeout(() => void buscar(), CADA_MS)
+    const entregar = (codigo: string) => {
+      const limpio = codigo.trim()
+      if (!activo || !limpio) return
+      activo = false
+      llamadas.current.alEncontrar(limpio)
     }
 
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
       .then(async (abierto) => {
         flujo = abierto
-        if (!activo || !video.current) return
-        video.current.srcObject = abierto
-        await video.current.play().catch(() => {})
-        void buscar()
+        if (!activo || !video.current) {
+          abierto.getTracks().forEach((pista) => pista.stop())
+          return
+        }
+        const elementoVideo = video.current
+        elementoVideo.srcObject = abierto
+        await elementoVideo.play().catch(() => {})
+
+        if (detector) {
+          const buscar = async () => {
+            if (!activo || !video.current) return
+            try {
+              const [hallado] = await detector.detect(video.current)
+              if (hallado?.rawValue.trim()) {
+                entregar(hallado.rawValue)
+                return
+              }
+            } catch {
+              // Un cuadro sin imagen todavía: se intenta con el siguiente
+            }
+            if (activo) reloj = setTimeout(() => void buscar(), CADA_MS)
+          }
+          void buscar()
+          return
+        }
+
+        // Respaldo offline para navegadores sin BarcodeDetector nativo (desktop / Firefox)
+        const { BrowserMultiFormatReader } = await import('@zxing/browser')
+        if (!activo) return
+        const lector = new BrowserMultiFormatReader()
+        const controles = await lector.decodeFromStream(abierto, elementoVideo, (resultado) => {
+          const texto = resultado?.getText()
+          if (texto?.trim()) entregar(texto)
+        })
+        detenerZxing = () => controles.stop()
       })
       .catch((error: unknown) => {
         const nombre = error instanceof Error ? error.name : ''
@@ -128,6 +149,7 @@ function VisorCamara({
     return () => {
       activo = false
       if (reloj) clearTimeout(reloj)
+      detenerZxing?.()
       flujo?.getTracks().forEach((pista) => pista.stop())
     }
   }, [])
@@ -151,9 +173,14 @@ function VisorCamara({
         ) : (
           <video ref={video} className={estilos.video} muted playsInline aria-label="Lo que ve la cámara" />
         )}
-        <Boton aiId={`${aiId}-cancelar`} variante="secundario" onClick={alCerrar}>
+        <button
+          type="button"
+          className={estilos.botonCerrar}
+          data-ai-id={`${aiId}-cancelar`}
+          onClick={alCerrar}
+        >
           {aviso ? 'Cerrar' : 'Cancelar'}
-        </Boton>
+        </button>
       </div>
     </div>
   )

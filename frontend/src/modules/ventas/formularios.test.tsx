@@ -17,6 +17,7 @@ function producto(nombre: string, uuid: string, precio = '4.00', stock = '10.000
     stock_minimo: null,
     codigo_barras: null,
     tiene_vencimiento: false,
+    foto: null,
     costo_ultimo: null,
     vence_el: null,
     bajo_minimo: false,
@@ -146,26 +147,14 @@ describe('Dictado («Hablar») en Ventas (Orden 15.3)', () => {
     expect(screen.queryByRole('button', { name: 'Hablar' })).toBeNull()
   })
 
-  it('muestra «Hablar» en Producto, Monto y Cliente y llena el campo sin enviar solo', () => {
+  it('muestra «Hablar» en Monto y Cliente (no en Producto) y llena el campo sin enviar solo', () => {
     ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
     const alAgregar = vi.fn()
     render(<FormularioProducto prefijo="orden-1" alAgregar={alAgregar} />)
 
-    const hablarProducto = document.querySelector(
-      '[data-ai-id="orden-1.producto.hablar"]',
-    ) as HTMLButtonElement
+    expect(document.querySelector('[data-ai-id="orden-1.producto.hablar"]')).toBeNull()
     const hablarMonto = document.querySelector('[data-ai-id="orden-1.monto.hablar"]') as HTMLButtonElement
-    expect(hablarProducto?.textContent).toBe('Hablar')
     expect(hablarMonto?.textContent).toBe('Hablar')
-
-    // Dictado en Producto: llena el campo y no envía el formulario
-    act(() => fireEvent.click(hablarProducto))
-    act(() => {
-      ReconocimientoFalso.ultimo?.oir('Arroz Costeño', true)
-      ReconocimientoFalso.ultimo?.onend?.()
-    })
-    expect((screen.getByLabelText('Producto') as HTMLInputElement).value).toBe('Arroz Costeño')
-    expect(alAgregar).not.toHaveBeenCalled()
 
     // Dictado en Monto: normaliza "12 soles" → "12.00" sin enviar
     act(() => fireEvent.click(hablarMonto))

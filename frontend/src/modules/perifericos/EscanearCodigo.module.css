@@ -1,5 +1,43 @@
 /* Visor de la cámara para escanear códigos (D-30). CSS Module. Solo tokens. */
 
+.botonIcono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tactil-min);
+  min-height: var(--tactil-min);
+  padding: var(--esp-1);
+  border: 2px solid var(--color-accion);
+  border-radius: var(--radio-s);
+  background: var(--color-superficie);
+  color: var(--color-accion);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.botonIcono:hover {
+  background: var(--tinte-accion);
+}
+
+.botonIcono:focus-visible,
+.botonCerrar:focus-visible {
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
+}
+
+.botonCerrar {
+  font-family: var(--tipo-cuerpo);
+  font-size: var(--tam-boton);
+  font-weight: 600;
+  min-height: var(--tactil-min);
+  padding: var(--esp-1) var(--esp-4);
+  border: 2px solid var(--color-accion);
+  border-radius: var(--radio-s);
+  background: var(--color-superficie);
+  color: var(--color-accion);
+  cursor: pointer;
+}
+
 .fondo {
   position: fixed;
   inset: 0;
@@ -40,4 +78,29 @@
 .aviso {
   margin: 0;
   color: var(--color-peligro);
+}
+
+.fotoControl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.miniatura {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: var(--radio-s);
+  border: 1px solid var(--color-linea);
+}
+
+.archivoOculto {
+  display: none;
+}
+
+.accionesVisor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
 }

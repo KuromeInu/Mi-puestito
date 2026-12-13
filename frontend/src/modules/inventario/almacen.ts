@@ -158,11 +158,12 @@ interface EstadoInventario {
     tieneVencimiento: boolean
     /** Lo que "escribe" un lector de códigos (D-22) */
     codigoBarras?: string
+    foto?: string | null
   }) => Promise<void>
   /** `venceEl: null` borra la fecha; sin `venceEl` no se toca (D-22) */
   editar: (
     uuid: string,
-    cambios: { precioVenta?: string; stockMinimo?: number; venceEl?: string | null },
+    cambios: { precioVenta?: string; stockMinimo?: number; venceEl?: string | null; foto?: string | null },
   ) => Promise<void>
   /** Conteo en un puesto (por defecto, el de este dispositivo): el servidor calcula la diferencia */
   contar: (uuid: string, contado: number, ubicacionUuid?: string | null) => Promise<void>
@@ -284,6 +285,7 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
       stockMinimo,
       tieneVencimiento,
       codigoBarras,
+      foto,
     }) => {
       const uuid = crypto.randomUUID()
       reemplazar(
@@ -296,6 +298,7 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
           stock_minimo: stockMinimo === undefined ? null : aCantidad(stockMinimo),
           codigo_barras: codigoBarras ?? null,
           tiene_vencimiento: tieneVencimiento,
+          foto: foto ?? null,
           costo_ultimo: null,
           vence_el: null,
           bajo_minimo: false,
@@ -314,21 +317,24 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
         stock_minimo: stockMinimo === undefined ? null : aCantidad(stockMinimo),
         tiene_vencimiento: tieneVencimiento,
         codigo_barras: codigoBarras ?? null,
+        foto: foto ?? null,
       })
     },
 
-    editar: async (uuid, { precioVenta, stockMinimo, venceEl }) => {
+    editar: async (uuid, { precioVenta, stockMinimo, venceEl, foto }) => {
       const producto = cambiarLocal(uuid, (p) => ({
         ...p,
         precio_venta: precioVenta ?? p.precio_venta,
         stock_minimo: stockMinimo === undefined ? p.stock_minimo : aCantidad(stockMinimo),
         vence_el: venceEl === undefined ? p.vence_el : venceEl,
+        foto: foto === undefined ? p.foto : foto,
       }))
       if (!producto) return
       const cuerpo: Record<string, unknown> = {}
       if (precioVenta !== undefined) cuerpo.precio_venta = precioVenta
       if (stockMinimo !== undefined) cuerpo.stock_minimo = aCantidad(stockMinimo)
       if (venceEl !== undefined) cuerpo.vence_el = venceEl
+      if (foto !== undefined) cuerpo.foto = foto
       await enviar(
         'PATCH',
         `/api/inventario/productos/${uuid}`,

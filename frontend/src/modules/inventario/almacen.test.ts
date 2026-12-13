@@ -88,6 +88,7 @@ describe('estado del producto, igual que el backend', () => {
     stock_minimo: '5.000',
     codigo_barras: null,
     tiene_vencimiento: false,
+    foto: null,
     costo_ultimo: null,
     vence_el: null,
     bajo_minimo: false,

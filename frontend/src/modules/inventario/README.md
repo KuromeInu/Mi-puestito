@@ -19,14 +19,14 @@ stock al vender, pero no entra aquí.
 
 ## Qué acciones permite
 
-| Acción                         | Botón                                             |
-| ------------------------------ | ------------------------------------------------- |
-| Registrar un producto          | **Nuevo producto** → **Guardar producto**         |
-| Corregir el stock con la vista | **Contar lo que hay** → **Guardar conteo**        |
-| Algo salió sin venderse        | **Salida sin venta** → causa → **Guardar salida** |
-| Precio de venta y aviso        | **Cambiar precio o mínimo** → **Guardar cambios** |
-| Por qué cambió el stock        | **Ver historial**                                 |
-| Ver lo que se acaba            | **Solo lo que queda poco**                        |
+| Acción                         | Botón                                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registrar un producto          | **Nuevo producto** (escanea o escribe código de barras primero, valida sugerencia web o completa manual y toma foto opcional) → **Guardar producto** |
+| Corregir el stock con la vista | **Contar lo que hay** → **Guardar conteo**                                                                                                           |
+| Algo salió sin venderse        | **Salida sin venta** → causa → **Guardar salida**                                                                                                    |
+| Precio de venta y aviso        | **Cambiar precio o mínimo** → **Guardar cambios**                                                                                                    |
+| Por qué cambió el stock        | **Ver historial**                                                                                                                                    |
+| Ver lo que se acaba            | **Solo lo que queda poco**                                                                                                                           |
 
 Todo se guarda sin red y se envía por la cola (`sincronizacion/cola.ts`); el stock se refleja al instante y el servidor
 lo confirma.
@@ -46,14 +46,15 @@ también ofrece `ingreso(...)` y `stockEnPuesto(...)`, que usan las pantallas de
 
 ## Límites conocidos
 
-- Sin búsqueda por código de barras, foto, alertas de vencimiento ni costo desde la última compra (pendientes del módulo).
+- Sin costo desde la última compra (pendiente del módulo); las alertas de vencimiento están cubiertas por `vence_el`.
+- La consulta web por código de barras requiere red solo para autocompletar desde Open Food Facts; crear, editar y tomar foto del producto funcionan 100% offline.
 - Las ventas descuentan stock solo si el operador elige el producto del inventario al venderlo (`FormularioProducto`);
   con texto libre no se toca el stock.
 
-## Costo, vencimiento y código de barras (D-22)
+## Costo, vencimiento, código de barras y foto (D-22)
 
 - La tarjeta dice cuánto costó en la última compra y cuánto se gana por unidad, y avisa "Vence el …: véndelo primero"
   o "Venció el …" con palabras (`inventario.vence-pronto-<uuid>`, `inventario.vencido-<uuid>`).
 - **Cambiar precio, mínimo o vencimiento** (`inventario.precio-vence`) corrige la fecha; vaciarla la borra.
 - **Solo lo que vence pronto** (`inventario.por-vencer`) filtra; el buscador acepta el código de barras y **Nuevo
-  producto** tiene el campo `inventario.codigo-barras` (un lector USB o Bluetooth lo escribe solo).
+  producto** parte del campo `inventario.codigo-barras` con lector por cámara (celular o webcam de laptop) o USB/Bluetooth, consulta sugerencia web cuando hay red para que el operador confirme (`Sí, usar estos datos` / `No, escribirlo yo`), y permite tomar o quitar foto (`TomarFoto`, visible en la tarjeta y en `AccionProducto`). Tanto **Nuevo producto** como la búsqueda/filtros viven en tarjetas separadas.

@@ -588,6 +588,7 @@ export interface ProductoCable {
   stock_minimo: string | null
   codigo_barras: string | null
   tiene_vencimiento: boolean
+  foto: string | null
   /** Lo que costó UNA unidad (kg, litro) en la última compra recibida (D-22) */
   costo_ultimo: string | null
   /** "2026-11-24": cuándo vence lo más antiguo que queda (D-22) */
@@ -599,6 +600,15 @@ export interface ProductoCable {
   vencido: boolean
   /** Cuánto hay en cada puesto, solo los que tienen algo (ADR-060) */
   stock_por_puesto: StockEnPuestoCable[]
+}
+
+export interface ProductoWebCable {
+  encontrado: boolean
+  codigo: string
+  nombre: string | null
+  unidad: Unidad
+  foto: string | null
+  fuente: string | null
 }
 
 export interface StockEnPuestoCable {
@@ -1017,6 +1027,7 @@ export const CAMPOS_DEL_CONTRATO = {
     'stock_minimo',
     'codigo_barras',
     'tiene_vencimiento',
+    'foto',
     'costo_ultimo',
     'vence_el',
     'bajo_minimo',
@@ -1024,6 +1035,14 @@ export const CAMPOS_DEL_CONTRATO = {
     'vence_pronto',
     'vencido',
     'stock_por_puesto',
+  ]),
+  ProductoWebSalida: camposDe<ProductoWebCable>()([
+    'encontrado',
+    'codigo',
+    'nombre',
+    'unidad',
+    'foto',
+    'fuente',
   ]),
   MovimientoSalida: camposDe<MovimientoCable>()([
     'delta',

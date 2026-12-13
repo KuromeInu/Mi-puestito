@@ -9,7 +9,7 @@ transacción que la venta, dentro de un SAVEPOINT (si falla, la venta se guarda 
 ## Qué datos maneja (tablas)
 
 - **`productos`**: `uuid`, nombre único, código de barras opcional, unidad (`unidad` / `kg` / `litro`), precio de venta
-  (céntimos), `stock_actual` (milésimas; caché de Σ movimientos), stock mínimo y si vence.
+  (céntimos), `stock_actual` (milésimas; caché de Σ movimientos), stock mínimo, `foto` opcional (`data:image/` o `https://`) y si vence.
 - **`movimientos_inventario`**: `delta` ±, motivo (`venta`, `anulacion_venta`, `compra`, `ajuste`, `merma`, `ingreso`,
   `traslado`), origen (`origen_tipo` + `origen_ref`, único), nota, **`ubicacion_id`** (dónde ocurrió), **`causa`** (solo
   mermas e ingresos) y **`registrado_por`** (usuario). Solo se insertan, nunca se editan.
@@ -47,7 +47,8 @@ Reglas clave:
 | Endpoint | Acción |
 |---|---|
 | `GET /api/inventario/productos` | Listar (con `bajo_minimo` y `descuadre`); filtros `buscar`, `solo_bajo_minimo` |
-| `POST /api/inventario/productos`, `PATCH …/{uuid}` | Registrar producto (con stock inicial opcional), editar datos maestros |
+| `GET /api/inventario/codigo/{codigo}` | Consulta best-effort en Open Food Facts para prellenar un producto nuevo; tolera ausencia de red |
+| `POST /api/inventario/productos`, `PATCH …/{uuid}` | Registrar producto (con stock inicial y foto opcionales), editar datos maestros |
 | `GET /api/inventario/productos/{uuid}/movimientos` | Por qué cambió el stock |
 | `POST /api/inventario/ajustes` | Conteo físico en un puesto (`ubicacion_uuid` opcional: el principal) |
 | `POST /api/inventario/mermas` | Salida sin venta con `causa`: vencido, danado, regalado, consumo_casa, perdida, otro |

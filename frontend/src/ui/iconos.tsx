@@ -25,6 +25,9 @@ export type NombreIcono =
   | 'usuarios'
   | 'equipos'
   | 'ajustes'
+  | 'camara'
+  | 'codigoBarras'
+  | 'buscar'
 
 const TRAZOS: Record<NombreIcono, string[]> = {
   // Caja registradora: cajón y ranura de billetes
@@ -77,6 +80,21 @@ const TRAZOS: Record<NombreIcono, string[]> = {
   equipos: ['M6 9V3h12v6', 'M4 9h16v8H4z', 'M7 14h10v7H7z', 'M9 17h6'],
   // Tres perillas: ajustes
   ajustes: ['M5 6h6', 'M13 6h6', 'M5 12h14', 'M5 18h4', 'M11 18h8', 'M12 4v4', 'M16 10v4', 'M10 16v4'],
+  // Cámara de fotos
+  camara: ['M4 7h4l2-2h4l2 2h4v12H4z', 'M12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7'],
+  // Código de barras con marco de lector
+  codigoBarras: [
+    'M4 7V5h3',
+    'M17 5h3v2',
+    'M4 17v2h3',
+    'M17 19h3v-2',
+    'M7 8v8',
+    'M10 8v8',
+    'M13 8v8',
+    'M17 8v8',
+  ],
+  // Lupa: buscador global
+  buscar: ['M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M20 20l-4.2-4.2'],
 }
 
 export function Icono({ nombre, tamano = '1.6rem' }: { nombre: NombreIcono; tamano?: string }) {

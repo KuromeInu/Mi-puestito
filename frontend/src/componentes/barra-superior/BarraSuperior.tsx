@@ -7,6 +7,7 @@ import { AvisoVersionNueva } from './AccionesBarra'
 import { AvisoCertificado } from './AvisoCertificado'
 import { useSincronizacion } from '../../sincronizacion/cola'
 import { useDeshacer } from '../../stores/deshacer'
+import { BuscadorGlobal } from './BuscadorGlobal'
 import estilos from './BarraSuperior.module.css'
 
 /**
@@ -23,6 +24,7 @@ export function BarraSuperior() {
     useNavegacion()
   const rechazadas = useSincronizacion((estado) => estado.rechazadas.length)
   const [mostrarRechazadas, setMostrarRechazadas] = useState(false)
+  const [buscarAbiertoMovil, setBuscarAbiertoMovil] = useState(false)
   // Sin rechazos la lista se cierra: el próximo vuelve a aparecer como aviso, no abierto
   useEffect(() => {
     if (rechazadas === 0) setMostrarRechazadas(false)
@@ -51,12 +53,31 @@ export function BarraSuperior() {
           >
             Asistente
           </Boton>
+          <span className={estilos.soloMovilBuscar}>
+            <BuscadorGlobal
+              enMovil
+              abiertoMovil={buscarAbiertoMovil}
+              alAlternarMovil={() => setBuscarAbiertoMovil((v) => !v)}
+            />
+          </span>
+        </div>
+
+        <div className={estilos.centro}>
+          <BuscadorGlobal />
         </div>
 
         <div className={estilos.derecha}>
           <SelectorLetra aiId="barra" />
         </div>
       </div>
+      {buscarAbiertoMovil && (
+        <div className={estilos.franjaBuscarMovil}>
+          <BuscadorGlobal
+            abiertoMovil={buscarAbiertoMovil}
+            alCerrarMovil={() => setBuscarAbiertoMovil(false)}
+          />
+        </div>
+      )}
       {/* En su propia franja, de lado a lado: en el teléfono no se sale de la pantalla (Auditora O9-R) */}
       {rechazadas > 0 && (
         <div className={estilos.franjaRechazos}>

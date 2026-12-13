@@ -31,6 +31,142 @@
   font-size: var(--tam-nota);
 }
 
+.centro {
+  flex: 1 1 14rem;
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.soloMovilBuscar {
+  display: none;
+}
+
+.franjaBuscarMovil {
+  display: none;
+}
+
+.buscadorContenedor {
+  position: relative;
+  width: 100%;
+}
+
+.campoBuscar {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+  min-height: var(--tactil-barra);
+  padding: 0 var(--esp-2);
+  background: var(--color-fondo);
+  border: 1.5px solid var(--borde-fuerte);
+  border-radius: var(--radio-s);
+  color: var(--color-texto-suave);
+}
+
+.campoBuscar:focus-within {
+  border-color: var(--color-accion);
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
+}
+
+.entradaBuscar {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--tipo-cuerpo);
+  font-size: var(--tam-nota);
+  color: var(--color-texto);
+}
+
+.entradaBuscar:focus {
+  outline: none;
+}
+
+.resultadosBuscar {
+  position: absolute;
+  top: calc(100% + var(--esp-1));
+  left: 0;
+  right: 0;
+  z-index: 220;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: var(--esp-1);
+  background: var(--color-superficie);
+  border: 1.5px solid var(--borde-fuerte);
+  border-radius: var(--radio-m);
+  box-shadow: var(--sombra-barra);
+}
+
+.vacioBuscar {
+  margin: 0;
+  padding: var(--esp-2);
+  font-size: var(--tam-nota);
+  color: var(--color-texto-suave);
+}
+
+.opcionBuscar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-1) var(--esp-2);
+  padding: var(--esp-1) var(--esp-2);
+  min-height: var(--tactil-barra);
+  border: 0;
+  border-radius: var(--radio-s);
+  background: transparent;
+  font-family: var(--tipo-cuerpo);
+  text-align: left;
+  cursor: pointer;
+}
+
+.opcionBuscar:hover,
+.opcionBuscar:focus-visible {
+  background: var(--tinte-accion);
+}
+
+.opcionBuscar:focus-visible {
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
+}
+
+.tipoBuscar {
+  font-size: var(--tam-rotulo);
+  font-weight: 700;
+  color: var(--color-accion);
+}
+
+.tituloBuscar {
+  font-size: var(--tam-nota);
+  font-weight: 600;
+  color: var(--color-texto);
+}
+
+.subtituloBuscar {
+  font-size: var(--tam-rotulo);
+  color: var(--color-texto-suave);
+}
+
+.botonBuscarMovil {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  border: 1.5px solid var(--borde-fuerte);
+  border-radius: var(--radio-s);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--tipo-cuerpo);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.botonBuscarMovil:focus-visible {
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
+}
+
 .derecha {
   display: flex;
   gap: var(--esp-2);
@@ -61,13 +197,24 @@
     gap: var(--esp-1);
     min-width: 0;
   }
-  /* El texto de la barra no pasa de 4.2% del ancho: Menú, Asistente y Aa Letra en una fila,
+  /* El texto de la barra no pasa de 3.9% del ancho: Menú, Asistente, Buscar y Aa Letra en una fila,
      también a 375 px con letra grande (Auditora 13e) */
   .izquierda > button,
   .izquierda > span > button {
     padding-inline: var(--esp-1);
-    font-size: min(var(--tam-nota), 4.2vw);
+    font-size: min(var(--tam-nota), 3.9vw);
     min-width: 0;
+  }
+  .centro {
+    display: none;
+  }
+  .soloMovilBuscar {
+    display: contents;
+  }
+  .franjaBuscarMovil {
+    display: block;
+    padding: var(--esp-1) var(--esp-2);
+    border-top: 1px solid var(--color-linea);
   }
   .fila {
     flex-wrap: nowrap;

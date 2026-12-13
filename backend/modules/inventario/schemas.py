@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .models import CausaIngreso, CausaSalida, MotivoMovimiento, NivelUbicacion, Unidad
 
@@ -13,6 +13,16 @@ Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 CantidadPositiva = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=3)]
 CantidadNoNegativa = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=3)]
 Precio = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
+
+
+def _validar_foto(valor: str) -> str:
+    limpio = valor.strip()
+    if not (limpio.startswith("data:image/") or limpio.startswith("https://")):
+        raise ValueError("La foto debe ser una imagen válida.")
+    return limpio
+
+
+FotoTexto = Annotated[str, StringConstraints(max_length=200_000), AfterValidator(_validar_foto)]
 
 
 class ProductoEntrada(BaseModel):
@@ -24,6 +34,7 @@ class ProductoEntrada(BaseModel):
     stock_inicial: CantidadNoNegativa | None = None
     codigo_barras: Annotated[str, StringConstraints(max_length=32)] | None = None
     tiene_vencimiento: bool = False
+    foto: FotoTexto | None = None
     # Dónde está el stock inicial; sin esto, en el puesto principal
     ubicacion_uuid: Uuid | None = None
     ocurrido_en: datetime | None = None
@@ -35,6 +46,7 @@ class ProductoCambios(BaseModel):
     stock_minimo: CantidadNoNegativa | None = None
     codigo_barras: Annotated[str, StringConstraints(max_length=32)] | None = None
     tiene_vencimiento: bool | None = None
+    foto: FotoTexto | None = None
     # Enviar `"vence_el": null` borra la fecha (ya no queda ese lote); omitirlo no la toca
     vence_el: date | None = None
 
@@ -50,8 +62,20 @@ class ProductoSalida(BaseModel):
     stock_minimo: Decimal | None
     codigo_barras: str | None
     tiene_vencimiento: bool
+    foto: str | None = None
     costo_ultimo: Decimal | None
     vence_el: date | None
+
+
+class ProductoWebSalida(BaseModel):
+    """Resultado de consultar un código de barras en catálogo web público."""
+
+    encontrado: bool
+    codigo: str
+    nombre: str | None = None
+    unidad: Unidad = Unidad.UNIDAD
+    foto: str | None = None
+    fuente: str | None = None
 
 
 class StockEnPuesto(BaseModel):

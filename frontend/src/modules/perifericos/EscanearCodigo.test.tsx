@@ -36,9 +36,16 @@ describe('escanear un código con la cámara (D-30)', () => {
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
   })
 
-  it('sin lector en el navegador no aparece el botón (se escribe a mano o con lector USB)', () => {
+  it('sin cámara en el navegador no aparece el botón (se escribe a mano o con lector USB)', () => {
     render(<EscanearCodigo aiId="prueba.escanear" alEncontrar={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Escanear con la cámara' })).toBeNull()
+  })
+
+  it('con cámara disponible (aunque falte BarcodeDetector nativo, p. ej. laptop) muestra el botón de ícono accesible', () => {
+    conCamara()
+    delete (window as unknown as Record<string, unknown>).BarcodeDetector
+    render(<EscanearCodigo aiId="prueba.escanear" alEncontrar={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Escanear con la cámara' })).toBeDefined()
   })
 
   it('lee el código, lo entrega sin espacios y apaga la cámara', async () => {

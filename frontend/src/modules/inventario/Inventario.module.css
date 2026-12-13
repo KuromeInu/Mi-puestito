@@ -89,3 +89,50 @@
   font-size: var(--tam-nota);
   color: var(--color-texto-suave);
 }
+
+.filaBuscar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--esp-2);
+}
+
+.filaBuscar > :first-child {
+  flex: 1 1 var(--min-columna);
+  min-width: 0;
+}
+
+.validacionWeb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: var(--esp-2);
+  border-radius: var(--radio-s);
+  background: var(--tinte-info);
+  border: 1px solid var(--color-linea);
+}
+
+.validacionTexto {
+  flex: 1 1 var(--min-columna);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.cabeceraProducto {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+
+.fotoMini {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: var(--radio-s);
+  border: 1px solid var(--color-linea);
+  flex-shrink: 0;
+}
