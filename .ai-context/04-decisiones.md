@@ -445,4 +445,8 @@
   navegador). En la conversación, un silencio o un cierre del micrófono sin texto vuelve a escuchar; recién tras 3
   seguidos pregunta «¿Sigues ahí?». El permiso del micrófono se pide una sola vez. Lo vigilan `voz.test.ts` y
   `dictado.test.ts`.
+- **Enmienda 3 (2026-12-12, owner: «lee en voz alta los símbolos "" o ¿?»)**: la voz recibe una versión del texto para
+  el oído (`frontend/src/componentes/asistente/textoParaLeer.ts`): sin comillas ni ¿ ¡, sin asteriscos ni viñetas, montos
+  en palabras («S/ 2.10» → «2 soles con 10 céntimos») y decimales con coma. La pantalla no cambia. Lo vigila
+  `textoParaLeer.test.ts`.
 - **Consecuencias**: conversación continua manos libres manteniendo la regla de que el Asistente nunca guarda solo (ADR-049/ADR-070). Lo vigilan `test_asistente.py` (`/hablar` 503 y 200 WAV) y `voz.test.ts` / `dictado.test.ts`.

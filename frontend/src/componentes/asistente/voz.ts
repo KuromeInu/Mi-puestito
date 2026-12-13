@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSesion } from '../../stores/sesion'
+import { textoParaLeer } from './textoParaLeer'
 
 /**
  * Voz de salida del Asistente (ADR-073): lee en voz alta lo mismo que aparece en pantalla.
@@ -114,7 +115,8 @@ export function useVozSalida({ vozLocal }: { vozLocal: boolean }) {
 
   const hablar = useCallback(
     (texto: string, alTerminar?: () => void) => {
-      const limpio = texto.trim()
+      // La pantalla muestra el texto tal cual; la voz lee una versión sin símbolos ni formato
+      const limpio = textoParaLeer(texto)
       if (!limpio) {
         alTerminar?.()
         return
