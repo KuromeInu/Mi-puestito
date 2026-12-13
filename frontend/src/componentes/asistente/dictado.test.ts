@@ -141,4 +141,28 @@ describe('el micrófono nunca se queda callado (owner, 2026-12-12)', () => {
     expect(reconocimiento?.abort).toHaveBeenCalled()
     expect(result.current.aviso).toMatch(/micrófono no respondió/)
   })
+
+  it('avisa silencio (no-speech), cancela sin enviar y recuerda el permiso en el siguiente turno', async () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const pista = { stop: vi.fn() }
+    const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [pista] })
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+
+    const alTerminar = vi.fn()
+    const alSilencio = vi.fn()
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar, alSilencio }))
+
+    await act(async () => result.current.empezar())
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    act(() => ReconocimientoFalso.ultimo?.oir('hola', false))
+    act(() => result.current.cancelar())
+    expect(result.current.escuchando).toBe(false)
+    expect(alTerminar).not.toHaveBeenCalled()
+
+    // Segundo turno: ya no vuelve a pedir getUserMedia
+    await act(async () => result.current.empezar())
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    act(() => ReconocimientoFalso.ultimo?.onerror?.({ error: 'no-speech' }))
+    expect(alSilencio).toHaveBeenCalledTimes(1)
+  })
 })

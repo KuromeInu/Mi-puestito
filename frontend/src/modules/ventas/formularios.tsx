@@ -9,8 +9,9 @@ import {
   type ProductoCable,
 } from '../../api/contrato'
 import { ConfirmacionCobro, useAjustes } from '../ajustes'
+import { useDictado } from '../../componentes/asistente/dictado'
 import { useSesion } from '../../stores/sesion'
-import { Boton, Campo, Nota, Tarjeta } from '../../ui/componentes'
+import { Aviso, Boton, Campo, Nota, Tarjeta } from '../../ui/componentes'
 import {
   aMilesimas,
   formatearCantidad,
@@ -19,7 +20,7 @@ import {
   useInventario,
 } from '../inventario/almacen'
 import { kilosParaEscribir, usePerifericos } from '../perifericos/almacen'
-import { useVentas } from './almacen'
+import { ordenarMasVendidos, useVentas } from './almacen'
 import estilos from './Ventas.module.css'
 
 /**
@@ -28,6 +29,45 @@ import estilos from './Ventas.module.css'
  */
 
 const MAX_SUGERENCIAS = 4
+const MAX_MAS_VENDIDOS = 6
+
+/** Botón «Hablar» reutilizando el dictado del navegador (solo aparece si el navegador lo soporta). */
+function BotonDictado({
+  aiId,
+  alEscuchar,
+  alTerminar,
+}: {
+  aiId: string
+  alEscuchar: (texto: string) => void
+  alTerminar: (texto: string) => void
+}) {
+  const dictado = useDictado({ alEscuchar, alTerminar })
+  if (!dictado.soportado) return null
+
+  return (
+    <div className={estilos.dictado}>
+      <Boton
+        aiId={aiId}
+        variante="secundario"
+        deshabilitado={dictado.pidiendoPermiso}
+        presionado={dictado.escuchando}
+        onClick={dictado.escuchando ? dictado.detener : dictado.empezar}
+      >
+        {dictado.escuchando
+          ? 'Dejar de escuchar'
+          : dictado.pidiendoPermiso
+            ? 'Abriendo micrófono…'
+            : 'Hablar'}
+      </Boton>
+      {dictado.escuchando && <Nota>{dictado.oyendo ? 'Te oigo…' : 'Te escucho… habla ahora'}</Nota>}
+      {dictado.aviso && (
+        <Aviso tipo="pendiente" aiId={`${aiId}.aviso`}>
+          {dictado.aviso}
+        </Aviso>
+      )}
+    </div>
+  )
+}
 
 /**
  * Producto vendido. Si coincide con uno del inventario, se puede elegir: entonces la
@@ -52,8 +92,10 @@ export function FormularioProducto({
   const productos = useInventario((estado) => estado.productos)
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
+  const usoProductos = useVentas((estado) => estado.usoProductos)
   const [nombre, setNombre] = useState('')
   const [elegido, setElegido] = useState<ProductoCable | null>(null)
+  const [verTodos, setVerTodos] = useState(false)
   const [cantidad, setCantidad] = useState('')
   const [monto, setMonto] = useState('')
   const [montoEscrito, setMontoEscrito] = useState(false)
@@ -88,6 +130,9 @@ export function FormularioProducto({
     elegido || !texto
       ? []
       : productos.filter((p) => p.nombre.toLowerCase().includes(texto)).slice(0, MAX_SUGERENCIAS)
+  const masVendidos =
+    elegido || texto || productos.length === 0 ? [] : ordenarMasVendidos(productos, usoProductos)
+  const visibles = verTodos ? masVendidos : masVendidos.slice(0, MAX_MAS_VENDIDOS)
 
   const cambiarCantidad = (valor: string) => {
     setCantidad(valor)
@@ -99,6 +144,7 @@ export function FormularioProducto({
   const elegir = (producto: ProductoCable) => {
     setElegido(producto)
     setNombre(producto.nombre)
+    setVerTodos(false)
     setCantidad('')
     setNotaPeso(null)
     setMonto('')
@@ -108,6 +154,7 @@ export function FormularioProducto({
 
   const soltar = () => {
     setElegido(null)
+    setVerTodos(false)
     setCantidad('')
     setNotaPeso(null)
     setMonto('')
@@ -150,15 +197,44 @@ export function FormularioProducto({
           </Boton>
         </div>
       ) : (
-        <Campo
-          id={`${prefijo}-producto`}
-          aiId={`${prefijo}.producto`}
-          etiqueta="Producto"
-          valor={nombre}
-          alCambiar={setNombre}
-          autoComplete="off"
-          maxLength={120}
-        />
+        <div className={estilos.campoConDictado}>
+          <Campo
+            id={`${prefijo}-producto`}
+            aiId={`${prefijo}.producto`}
+            etiqueta="Producto"
+            valor={nombre}
+            alCambiar={setNombre}
+            autoComplete="off"
+            maxLength={120}
+          />
+          <BotonDictado aiId={`${prefijo}.producto.hablar`} alEscuchar={setNombre} alTerminar={setNombre} />
+        </div>
+      )}
+      {visibles.length > 0 && (
+        <div className={estilos.masVendidos} data-ai-id={`${prefijo}.mas-vendidos`}>
+          <Nota>{verTodos ? 'Todos los productos' : 'Más vendidos'}</Nota>
+          <div className={estilos.sugerencias}>
+            {visibles.map((producto) => (
+              <Boton
+                key={producto.uuid}
+                aiId={`${prefijo}.mas-vendido-${producto.uuid}`}
+                variante="secundario"
+                onClick={() => elegir(producto)}
+              >
+                {producto.nombre}
+              </Boton>
+            ))}
+            {masVendidos.length > MAX_MAS_VENDIDOS && (
+              <Boton
+                aiId={`${prefijo}.ver-todos`}
+                variante="discreto"
+                onClick={() => setVerTodos((actual) => !actual)}
+              >
+                {verTodos ? 'Ver solo los más vendidos' : 'Ver todos'}
+              </Boton>
+            )}
+          </div>
+        </div>
       )}
       {sugerencias.length > 0 && (
         <div className={estilos.sugerencias} data-ai-id={`${prefijo}.sugerencias`}>
@@ -186,24 +262,38 @@ export function FormularioProducto({
           inputMode={elegido ? 'decimal' : undefined}
           maxLength={60}
         />
-        <Campo
-          id={`${prefijo}-monto`}
-          aiId={`${prefijo}.monto`}
-          etiqueta="Monto en soles"
-          ayuda={
-            elegido?.precio_venta
-              ? 'Calculado con el precio; puedes cambiarlo'
-              : 'Lo que cobras por este producto'
-          }
-          valor={monto}
-          alCambiar={(valor) => {
-            setMonto(valor)
-            setMontoEscrito(true)
-          }}
-          inputMode="decimal"
-          autoComplete="off"
-          error={error}
-        />
+        <div className={estilos.campoConDictado}>
+          <Campo
+            id={`${prefijo}-monto`}
+            aiId={`${prefijo}.monto`}
+            etiqueta="Monto en soles"
+            ayuda={
+              elegido?.precio_venta
+                ? 'Calculado con el precio; puedes cambiarlo'
+                : 'Lo que cobras por este producto'
+            }
+            valor={monto}
+            alCambiar={(valor) => {
+              setMonto(valor)
+              setMontoEscrito(true)
+            }}
+            inputMode="decimal"
+            autoComplete="off"
+            error={error}
+          />
+          <BotonDictado
+            aiId={`${prefijo}.monto.hablar`}
+            alEscuchar={(valor) => {
+              setMonto(valor)
+              setMontoEscrito(true)
+            }}
+            alTerminar={(valor) => {
+              const centimos = leerMontoEscrito(valor)
+              setMonto(centimos !== null ? aSoles(centimos) : valor)
+              setMontoEscrito(true)
+            }}
+          />
+        </div>
       </div>
       {hayBalanza && (!elegido || elegido.unidad === 'kg') && (
         <div className={estilos.sugerencias}>
@@ -295,17 +385,27 @@ export function FormularioVentaRapida({ alTerminar }: { alTerminar: () => void }
     <>
       <Tarjeta aiId="ventas.venta-rapida">
         <div className={estilos.formulario}>
-          <Campo
-            id="venta-rapida-monto"
-            aiId="ventas.venta-rapida.monto"
-            etiqueta="¿Cuánto cobraste?"
-            ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
-            valor={monto}
-            alCambiar={setMonto}
-            inputMode="decimal"
-            autoFocus
-            error={error}
-          />
+          <div className={estilos.campoConDictado}>
+            <Campo
+              id="venta-rapida-monto"
+              aiId="ventas.venta-rapida.monto"
+              etiqueta="¿Cuánto cobraste?"
+              ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
+              valor={monto}
+              alCambiar={setMonto}
+              inputMode="decimal"
+              autoFocus
+              error={error}
+            />
+            <BotonDictado
+              aiId="ventas.venta-rapida.monto.hablar"
+              alEscuchar={setMonto}
+              alTerminar={(valor) => {
+                const centimos = leerMontoEscrito(valor)
+                setMonto(centimos !== null ? aSoles(centimos) : valor)
+              }}
+            />
+          </div>
           <div className={estilos.accionesCabecera}>
             <Boton
               referencia={botonCobrarEfectivoRef}
@@ -370,17 +470,24 @@ export function SelectorCliente({
   return (
     <Tarjeta aiId="ventas.selector-cliente">
       <div className={estilos.formulario}>
-        <Campo
-          id="selector-cliente-nombre"
-          aiId="ventas.selector-cliente.buscar"
-          etiqueta="¿A quién le fías?"
-          ayuda="Escribe parte del nombre"
-          valor={buscado}
-          alCambiar={setBuscado}
-          autoFocus
-          autoComplete="off"
-          maxLength={120}
-        />
+        <div className={estilos.campoConDictado}>
+          <Campo
+            id="selector-cliente-nombre"
+            aiId="ventas.selector-cliente.buscar"
+            etiqueta="¿A quién le fías?"
+            ayuda="Escribe parte del nombre"
+            valor={buscado}
+            alCambiar={setBuscado}
+            autoFocus
+            autoComplete="off"
+            maxLength={120}
+          />
+          <BotonDictado
+            aiId="ventas.selector-cliente.buscar.hablar"
+            alEscuchar={setBuscado}
+            alTerminar={setBuscado}
+          />
+        </div>
         <ul className={estilos.resultados} aria-label="Clientes encontrados">
           {clientes.map((cliente) => (
             <li key={cliente.uuid}>

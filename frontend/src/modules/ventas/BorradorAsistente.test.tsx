@@ -45,7 +45,12 @@ function conOrdenLlenada() {
 describe('guardar con confirmación de la persona (Orden 7)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    useBorradorAsistente.setState({ borrador: null, formulario: null, pedidoDeConfirmacion: 0 })
+    useBorradorAsistente.setState({
+      borrador: null,
+      ultimaGuardada: null,
+      formulario: null,
+      pedidoDeConfirmacion: 0,
+    })
   })
   afterEach(() => {
     cleanup()
@@ -135,5 +140,19 @@ describe('guardar con confirmación de la persona (Orden 7)', () => {
     expect(
       llano(resumenDeLaOrden('', [{ nombre: 'Fideos Anita', cantidad: '2', precio: '4.80' }], 960)),
     ).toBe('¿Guardo la venta: 2 de Fideos Anita, total S/ 9.60?')
+  })
+
+  it('al guardar desaparece la tarjeta de llenado y muestra «Orden guardada» hasta cerrar', async () => {
+    conOrdenLlenada()
+    render(<BorradorAsistente />)
+    expect(screen.getByText('El Asistente llenó esta orden')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar orden' }))
+    })
+    expect(screen.queryByText('El Asistente llenó esta orden')).toBeNull()
+    const aviso = screen.getByText(/Orden guardada:/)
+    expect(llano(aviso.textContent)).toContain('Orden guardada: Sra. Martha · S/ 2.10')
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }))
+    expect(screen.queryByText(/Orden guardada:/)).toBeNull()
   })
 })

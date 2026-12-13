@@ -62,6 +62,37 @@ function declaraciones(texto: string): { propiedad: string; valor: string }[] {
   }))
 }
 
+/** Contenido de cada bloque `@container pantalla (max-width: <corte>) { ... }`. */
+function bloquesContainer(texto: string, corte: string): string[] {
+  const salida: string[] = []
+  const patron = new RegExp(
+    `@container\\s+${CONTENEDOR_PANTALLA}\\s+\\(max-width:\\s*${corte}\\)\\s*\\{`,
+    'g',
+  )
+  for (const m of texto.matchAll(patron)) {
+    let nivel = 1
+    let i = m.index + m[0].length
+    const inicio = i
+    while (i < texto.length && nivel > 0) {
+      if (texto[i] === '{') nivel++
+      else if (texto[i] === '}') nivel--
+      i++
+    }
+    if (nivel === 0) salida.push(texto.slice(inicio, i - 1))
+  }
+  return salida
+}
+
+function fijaVariasColumnas(valor: string): boolean {
+  if (valor.includes('auto-fit') || valor.includes('auto-fill')) return false
+  if (/\brepeat\(\s*(?:[2-9]|\d{2,})\s*,/.test(valor)) return true
+  let sinParentesis = valor
+  while (/\([^()]*\)/.test(sinParentesis)) {
+    sinParentesis = sinParentesis.replace(/\([^()]*\)/g, '')
+  }
+  return /\s/.test(sinParentesis.trim())
+}
+
 /** Condiciones de @media que miran el tamaño de la ventana. */
 function mediaDeTamano(texto: string): string[] {
   return [...texto.matchAll(/@media\s+([^{]+)\{/g)]
@@ -152,6 +183,22 @@ describe('medidas desde el código (ADR-069)', () => {
       }),
     )
     expect(problemas).toEqual([])
+  })
+
+  it('en pantalla angosta (28rem) ningún CSS fija múltiples columnas sin auto-fit/auto-fill', () => {
+    const problemas = sinPendientes().flatMap(({ nombre, texto }) =>
+      bloquesContainer(texto, CORTES.angosta).flatMap((bloque) =>
+        declaraciones(bloque)
+          .filter(
+            ({ propiedad, valor }) => propiedad === 'grid-template-columns' && fijaVariasColumnas(valor),
+          )
+          .map(({ valor }) => `${nombre} → grid-template-columns: ${valor}`),
+      ),
+    )
+    expect(
+      problemas,
+      'Usa repeat(auto-fit, minmax(min(…, 100%), 1fr)) para que pase a 1 columna con letra Muy grande en 375 px.',
+    ).toEqual([])
   })
 
   it('la lista de pendientes del arquitecto no guarda archivos ya migrados', () => {

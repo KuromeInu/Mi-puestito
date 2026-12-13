@@ -181,10 +181,18 @@ _ENVASE = r"(?:kilos?|kg|unidades?|bolsas?|paquetes?|latas?|botellas?|sobres?|ca
 _PREGUNTA = re.compile(
     r"\?|^\s*(?:cu[aá]nt[oa]s?|cu[aá]l|qu[eé]|d[oó]nde|c[oó]mo|por\s+qu[eé])\b", re.IGNORECASE
 )
+_NO_ES_NOMBRE = r"(?!que\b|con\b|el\b|la\b|un\b|una\b|por\b|de\b|para\b|sin\b|del\b|al\b)"
+_PALABRA_NOMBRE = rf"{_NO_ES_NOMBRE}[A-ZÁÉÍÓÚÑa-záéíóúñ][a-záéíóúñ]+"
 _CLIENTE_DICHO = re.compile(
-    r"\bpara\s+(?:el|la)\s+(?P<nombre>(?:se[ñn]or(?:a|ita)?|sr|sra|srta|don|do[ñn]a)\.?\s+"
-    r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)",
+    rf"\bpara\s+(?:el|la)\s+(?P<nombre>(?:se[ñn]or(?:a|ita)?|sr|sra|srta|don|do[ñn]a)\.?\s+"
+    rf"{_PALABRA_NOMBRE}(?:\s+{_PALABRA_NOMBRE})?)",
+    re.IGNORECASE,
 )
+
+
+def es_pregunta(texto: str) -> bool:
+    """True si el operador está preguntando algo (no dictando productos para llenar)."""
+    return bool(_PREGUNTA.search(texto))
 
 
 def _plano(texto: str) -> str:
@@ -262,6 +270,56 @@ def pide_guardar(mensaje: str) -> bool:
 
 CONFIRMA_TU = "Te muestro la orden: si está bien, dime «sí» o toca «Sí, guardar». Yo solo no la guardo."
 
+# El Asistente nunca guarda, registra ni cobra por su cuenta (ADR-049/ADR-070): si un modelo
+# lo afirma igual (ej. dictado mal oído "sí puerta la orden"), su respuesta se descarta.
+_DICE_QUE_GUARDO = re.compile(
+    r"\b(?:qued[oó]|ya\s+est[aá]|est[aá])\s+(?:bien\s+)?"
+    r"(?:guardad[oa]|registrad[oa]|anotad[oa]|cobrad[oa]|grabad[oa]|confirmad[oa])\b"
+    r"|\b(?:ya\s+)?se\s+(?:guard[oó]|registr[oó]|anot[oó]|grab[oó]|confirm[oó])\b"
+    r"|\bya\s+se\s+cobr[oó]\b"
+    r"|\bse\s+cobr[oó]\s+(?:la|el|tu|esa|esta)\s+(?:orden|venta|cuenta|fiado)\b"
+    r"|\b(?:la|lo|te\s+l[oa]|se\s+l[oa]|ya\s+l[oa])\s+"
+    r"(?:guard[eé]|registr[eé]|anot[eé]|cobr[eé]|grab[eé]|confirm[eé])\b"
+    r"|\b(?:guard[eé]|registr[eé]|anot[eé]|cobr[eé]|grab[eé]|confirm[eé])\s+"
+    r"(?:la|el|tu|esa|esta)\s+(?:orden|venta|pago|abono|gasto|merma|fiado|compra)\b"
+    r"|\b(?:he|acabo\s+de)\s+"
+    r"(?:guardado|registrado|anotado|cobrado|grabado|confirmado|guardar|registrar|anotar|cobrar)\b"
+    r"|\b(?:la\s+)?(?:orden|venta|pago|abono|gasto|merma)\s+"
+    r"(?:guardad[oa]|registrad[oa]|anotad[oa]|cobrad[oa])\b",
+    re.IGNORECASE,
+)
+_NEGACION_ANTES = re.compile(
+    r"\b(?:no|nunca|jam[aá]s|sin|a[uú]n\s+no|todav[ií]a\s+no|tampoco)\b",
+    re.IGNORECASE,
+)
 
-# "Va a llevar medio kilo de arroz", "se lleva 2 leches", "lleva un aceite": describe una venta
-LLEVA = re.compile(r"\b(?:va\s+a\s+llevar|se\s+lleva|lleva|llevar[aá]|me\s+compra|quiere)\b", re.IGNORECASE)
+NO_LA_GUARDE_PENDIENTE = (
+    "Aún no se guardó: yo solo no guardo órdenes. "
+    "Revísala arriba en Ventas y toca «Guardar orden», o dime «guárdala»."
+)
+NO_GUARDO_YO = (
+    "Yo solo no guardo ventas ni cobros. Dime qué productos lleva para llenarte la orden, o hazlo en Ventas."
+)
+
+
+def afirma_que_guardo(texto: str) -> bool:
+    """True si el modelo asegura haber guardado, registrado o cobrado algo por su cuenta."""
+    for m in _DICE_QUE_GUARDO.finditer(texto):
+        clausula = re.split(r"[.!?\n,;:]", texto[: m.start()])[-1]
+        if not _NEGACION_ANTES.search(clausula):
+            return True
+    return False
+
+
+# El Asistente pidió explícitamente los productos en el turno anterior ("Dime qué productos lleva…")
+ASISTENTE_PIDIO_PRODUCTOS = re.compile(
+    r"qu[eé]\s+productos?\s+lleva|cu[aá]ntos?\s+de\s+cada\s+uno",
+    re.IGNORECASE,
+)
+
+# "Va a llevar medio kilo de arroz", "se lleva 2 leches", "orden para la señora Carmen": describe una venta
+LLEVA = re.compile(
+    r"\b(?:va\s+a\s+llevar|se\s+lleva|lleva|llevar[aá]|me\s+compra|quiere)\b"
+    r"|\b(?:orden|venta|pedido)\s+(?:de|para)\b",
+    re.IGNORECASE,
+)

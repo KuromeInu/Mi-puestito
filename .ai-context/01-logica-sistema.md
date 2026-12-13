@@ -1,6 +1,6 @@
 # 01 · Lógica del sistema
 
-> Flujos transaccionales, inventario, cobro offline y Asistente. Última revisión: 2026-12-12 (Orden 11: ajustes, confirmación de cobro, anulación y deshacer 10 s).
+> Flujos transaccionales, inventario, cobro offline y Asistente. Última revisión: 2026-12-13 (Orden 11 dinero a prueba de errores: ajustes, confirmación de cobro, anulación y deshacer 10 s; productos frecuentes, dictado en Ventas y fronteras de entrada en `leerMontoEscrito` / `leerCantidadEscrita`).
 > Todo lo descrito aquí está **implementado** salvo lo marcado **[Pendiente]**.
 > Fuente funcional: `docs/03-modulos/Modulo-Ventas.md`, `Modulo-Inventario.md`, `docs/02-arquitectura/Sincronizacion-Offline.md`. (Pendiente crear `Modulo-Ajustes.md`: ver D-75 en la pestaña 05.)
 > Código: `backend/modules/ventas/servicio.py`, `backend/modules/inventario/servicio.py`, `backend/modules/ajustes/servicio.py`, `frontend/src/sincronizacion/cola.ts`, `frontend/src/stores/deshacer.ts`.
@@ -101,7 +101,6 @@ El stock **no es un número que se sobreescribe**: es Σ de `movimientos_inventa
 | Conteo físico | `contado − stock actual` | `ajuste` + uuid del ajuste |
 | Merma / vencido | `−cantidad` | `merma` + uuid |
 | Pedido recibido con cantidad (evento `compra.item_recibido`) | `+cantidad_stock` | `item_compra` + uuid del ítem |
-| Cobro anulado (`anular_cobro`) revierte el ítem | `+cantidad_num` | `item_venta_anulado` + uuid del ítem |
 
 ```mermaid
 flowchart TD
@@ -198,11 +197,11 @@ y el contenido gana espacio al final para que todo campo quede por encima. Lleva
 la conversación a la ventana (`llevarConAsistente`): nunca se pierde de vista. La app actúa sola solo en dos casos, que
 decide una regla fija sobre lo que escribió el operador (`ia/acciones.py`, nunca el modelo):
 
-| El operador… | Ejemplo | La app |
-|---|---|---|
-| pide ir o hacer algo | "Quiero registrar una compra" | abre Compras con el Asistente al lado: "Abrí Compras. Sigo aquí…" |
-| pregunta dónde está algo o qué tocar | "¿Qué botón toco para hacer un pedido?" | abre la pantalla y **marca** `compras.nuevo-pedido` 4 s |
-| pregunta una cifra o cómo se hace algo | "¿Qué pedido llega mañana?" | solo deja el botón ("Ir a…", "Muéstrame…") |
+| El operador…                           | Ejemplo                                 | La app                                                            |
+| -------------------------------------- | --------------------------------------- | ----------------------------------------------------------------- |
+| pide ir o hacer algo                   | "Quiero registrar una compra"           | abre Compras con el Asistente al lado: "Abrí Compras. Sigo aquí…" |
+| pregunta dónde está algo o qué tocar   | "¿Qué botón toco para hacer un pedido?" | abre la pantalla y **marca** `compras.nuevo-pedido` 4 s           |
+| pregunta una cifra o cómo se hace algo | "¿Qué pedido llega mañana?"             | solo deja el botón ("Ir a…", "Muéstrame…")                        |
 
 El modelo señala con `ACCION: resaltar <apartado>`: el apartado es un `data-ai-id` real de la lista blanca `APARTADOS`
 (16 partes, solo lo visible al abrir cada pantalla; un test verifica que existan en el frontend). La app lo trae a la
@@ -214,7 +213,9 @@ Con una orden llenada esperando «Guardar orden», el frontend envía `orden_lle
 guardarla sin negarlo ("guárdala", "grábala", "sí, dale"; no "no la guardes": `borrador.pide_guardar`), la respuesta es fija,
 sin llamar al modelo (funciona con el proveedor caído)
 (`CONFIRMA_TU`), lleva `pedir_confirmacion: true` y la tarjeta de la orden abre «¿Guardo la venta…?» (ADR-070): guarda
-solo si la persona toca o dice «sí» mientras está a la vista. Con orden
+solo si la persona toca o dice «sí» mientras está a la vista. Al guardarse desde `BorradorAsistente`, desaparece la
+tarjeta de llenado y se muestra `Orden guardada` tanto en Ventas (`ventas.borrador-guardado`, 10 s o hasta «Entendido»)
+como en la conversación del Asistente. Con orden
 pendiente no se reemplaza "revisa la orden" por el pedido de productos, y la red de seguridad `desde_lo_dicho` solo mira
 el mensaje actual (no rehace la orden anterior).
 
@@ -224,10 +225,17 @@ pliega y vuelve al cerrarla (ADR-072). Al dictar, el Asistente muestra un aviso 
 micrófono abierto y "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`), más lo que va
 entendiendo. Quieto con `prefers-reduced-motion`. Lo dictado se envía solo al terminar de hablar (decisión del owner,
 2026-12-12, en lugar de revisarlo antes); si salió mal, «Corregir» en el último mensaje lo retira junto con la respuesta
-  Al tocar «Hablar» se pide el micrófono primero (getUserMedia), así el navegador muestra su permiso; si lo niega,
-  no hay https o el micrófono no responde en 6 s, se avisa junto al botón en vez de quedarse callado. En el teléfono la
-  hoja del Asistente se achica al tocar la pantalla de atrás; las preguntas sugeridas van en una fila que se desliza y
-  «Lo que recuerda de tu negocio» está arriba, junto a «Usar en ventana» y «Limpiar conversación».
+Al tocar «Hablar» se pide el micrófono primero (`getUserMedia`, y se recuerda en la conversación para los turnos
+siguientes), así el navegador muestra su permiso; si lo niega,
+no hay https o el micrófono no responde en 6 s, se avisa junto al botón en vez de quedarse callado. Al responder, el
+Asistente lee el texto en voz alta (Piper local vía `POST /api/asistente/hablar` si `voz_local` está activo, o
+`speechSynthesis` en `es-PE`; se controla con **«Voz: sí/no»**, **«Escuchar»**, **«Hablar ahora»**, **«Callar»** y
+**«Terminar conversación»**) y reabre el micrófono en modo fluido hasta que se detenga, haya silencio (`no-speech`),
+se escriba/corrija o se abra «¿Guardo la venta…?». En el teléfono la
+hoja del Asistente se achica al tocar la pantalla de atrás (y también al tocar **«Revisar la orden por guardar»**,
+anunciando en el chat al volver a abrirla si la orden se guardó mientras estaba achicada); las preguntas sugeridas van
+en una fila que se desliza y
+«Lo que recuerda de tu negocio» está arriba, junto a «Usar en ventana» y «Limpiar conversación».
 (y la orden que haya llenado) y lo devuelve a la caja. «Limpiar» se puede deshacer durante 10 s.
 
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",
@@ -250,15 +258,21 @@ guardado hasta tocar **«Guardar orden»**. Invariantes, ninguna depende del mod
 - Si un modelo dice que llenó algo ("te dejé la orden llenada", "te lo dejé llenado", "toca «Guardar»") y no trae
   ninguna línea `VENTA` ni de formulario, esa respuesta se descarta y responde el siguiente modelo; si ninguno las
   trae, se le pide al operador lo que falta y nunca le llega la afirmación falsa (`DICE_QUE_LLENO_UNA_ORDEN`).
+- Si un modelo afirma haber guardado, registrado o cobrado algo por su cuenta ("la orden quedó guardada", "la registré",
+  `borrador.afirma_que_guardo`), esa respuesta también se descarta; si ningún modelo responde sin mentir (y en el
+  router como defensa final), responde con `NO_LA_GUARDE_PENDIENTE` señalando `ventas.borrador-guardar` si hay orden
+  pendiente, o con `NO_GUARDO_YO`.
 - Lo que dijo el operador manda sobre lo que escribió el modelo (`ia/borrador.py`):
   - con un solo producto, una fracción dicha ("medio kilo", "kilo y medio", "un cuarto", "1/2") reemplaza la
     cantidad del modelo (`corregir_cantidad`); con dos fracciones no se adivina. "Medio kilo" cuenta aunque
     vaya tras "por" ("por medio kilo de arroz"); solo "por/en medio de…" no es cantidad. Con una orden ya
     llenada esperando, la fracción sale solo del mensaje actual;
   - un tratamiento solo ("señor", "la clienta", "doña") no es nombre de orden: queda sin nombre (`nombre_de_orden`);
-  - red de seguridad: si pidió o describió una venta ("va a llevar…", `LLEVA`), nombró UN producto del inventario
-    sin dudas EN EL MENSAJE ACTUAL y ningún modelo escribió `VENTA`, la app arma la orden con lo dicho, sin precio
-    (lo pone el inventario) (`desde_lo_dicho`). De los mensajes anteriores solo toma para quién es: así nunca
+  - red de seguridad: si pidió o describió una venta ("va a llevar…", "orden/venta/pedido de/para…", `LLEVA`), o si
+    está respondiendo a "Dime qué productos lleva…" (`ASISTENTE_PIDIO_PRODUCTOS`) sin hacer una pregunta, nombró UN
+    producto del inventario sin dudas EN EL MENSAJE ACTUAL y ningún modelo escribió `VENTA`, la app arma la orden con lo
+    dicho, sin precio (lo pone el inventario) (`desde_lo_dicho`). De los mensajes anteriores solo toma para quién es
+    (`_CLIENTE_DICHO`, con o sin mayúscula en el nombre): así nunca
     rehace la orden anterior ante un "hola, ¿me escuchas?". Con dos
     candidatos, una pregunta o nada reconocible no se llena nada.
 - "Genera", "véndele", "haz", "nueva venta/orden" cuentan como pedido de hacer (`acciones.pide_ir_o_hacer`); el
@@ -314,9 +328,10 @@ recibidas con cantidad lo mueven solas. Las cantidades viajan con 3 decimales y 
 enteras, igual que el dinero en céntimos. Todo pasa por la cola offline; "Queda poco" y "Descuadre" se dicen con
 palabras, calculados igual que `_con_estado` del backend.
 
-**Vender un producto del inventario:** al escribir el producto en una venta aparecen los que coinciden. Al elegir uno,
-la cantidad se pide en su unidad y el monto se sugiere con `montoPorCantidad` (precio × cantidad, redondeado al céntimo;
-el operador puede cambiarlo). El ítem viaja con `producto_uuid` y `cantidad_num`, y el servidor descuenta por el evento
+**Vender un producto del inventario:** debajo del campo Producto se muestran hasta 6 productos más vendidos como botones
+tocables (ordenados offline-first por uso local en `localStorage` y stock disponible) más «Ver todos». Al escribir el producto en una venta aparecen los que coinciden. Al elegir uno,
+la cantidad se pide en su unidad (`leerCantidadEscrita` acepta decimales, unidades y fracciones como "medio kilo", "un cuarto", "1/2"; `leerMontoEscrito` acepta "S/ 12", "S/12.50", "12 soles") y el monto se sugiere con `montoPorCantidad` (precio × cantidad, redondeado al céntimo;
+el operador puede cambiarlo). Producto, Monto y Cliente en Ventas ofrecen dictado por voz («Hablar», `dictado.ts`) que llena el campo sin enviar solo. El ítem viaja con `producto_uuid` y `cantidad_num`, y el servidor descuenta por el evento
 `venta.item_registrado`; quitar el ítem lo devuelve. La pantalla refleja el stock al instante con `ajustarLocal`, que no
 encola nada. Sin elegir, se vende con texto libre y el stock no cambia.
 
@@ -413,7 +428,6 @@ Código: `backend/modules/analisis/`, `frontend/src/modules/analisis/`. Solo lec
   más" o "gastaste más de lo que vendiste".
 - El Asistente recibe la semana y el mes: deja de responder "solo tengo las cifras de hoy".
 
-
 ## 13. Puestos, gestión de inventario y zonas por rol (ADR-059, 060, 066)
 
 Implementado el 2026-12-10 (migración 0009). Tests en `backend/tests/test_puestos.py`.
@@ -434,15 +448,15 @@ por dirección una pantalla que no le toca, la app lo lleva a la Caja de hoy.
 
 ### Movimientos de inventario por tipo
 
-| Tipo | `motivo` | Signo | Quién | Ubicación |
-|---|---|---|---|---|
-| Venta | `venta` | − | todos | puesto del celular (`puesto_uuid`); sin puesto, el principal |
-| Ingreso por proveedor | `compra` | + | gestor, dueño (al recibir en Compras) | `destino_uuid`, o el primer puesto que almacena |
-| Ingreso sin compra | `ingreso` + `causa` (`bonificacion`, `devolucion_cliente`, `stock_inicial`) | + | gestor, dueño | puesto o estante |
-| Salida sin venta | `merma` + `causa` (`vencido`, `danado`, `regalado`, `consumo_casa`, `perdida`, `otro`) | − | gestor, dueño | puesto o estante |
-| Anulación de venta | `venta` (devuelve) | + | quien anula | el mismo lugar de donde salió |
-| Traslado | `traslado`: `traslado_salida` y `traslado_entrada` | − / + | gestor, dueño | origen y destino |
-| Conteo | `ajuste` | ± | gestor, dueño | el puesto: el contado fija el stock de ese puesto, no el total |
+| Tipo                  | `motivo`                                                                               | Signo | Quién                                 | Ubicación                                                      |
+| --------------------- | -------------------------------------------------------------------------------------- | ----- | ------------------------------------- | -------------------------------------------------------------- |
+| Venta                 | `venta`                                                                                | −     | todos                                 | puesto del celular (`puesto_uuid`); sin puesto, el principal   |
+| Ingreso por proveedor | `compra`                                                                               | +     | gestor, dueño (al recibir en Compras) | `destino_uuid`, o el primer puesto que almacena                |
+| Ingreso sin compra    | `ingreso` + `causa` (`bonificacion`, `devolucion_cliente`, `stock_inicial`)            | +     | gestor, dueño                         | puesto o estante                                               |
+| Salida sin venta      | `merma` + `causa` (`vencido`, `danado`, `regalado`, `consumo_casa`, `perdida`, `otro`) | −     | gestor, dueño                         | puesto o estante                                               |
+| Anulación de venta    | `venta` (devuelve)                                                                     | +     | quien anula                           | el mismo lugar de donde salió                                  |
+| Traslado              | `traslado`: `traslado_salida` y `traslado_entrada`                                     | − / + | gestor, dueño                         | origen y destino                                               |
+| Conteo                | `ajuste`                                                                               | ±     | gestor, dueño                         | el puesto: el contado fija el stock de ese puesto, no el total |
 
 Cada fila es un movimiento idempotente por `(origen_tipo, origen_ref)` (ADR-031, ADR-032) y suma o resta en
 `productos.stock_actual`, que sigue siendo el total. El stock de un puesto es `Σ delta` del puesto y sus estantes.
@@ -476,8 +490,6 @@ flowchart LR
 
 Cada aviso nacido de un evento lleva un `origen_ref` único (`merma:<uuid>`, `venta:<item>`): reenviar la operación no
 lo duplica. Pendiente: SSE en la red local, voz y push (ADR-061).
-
-
 
 ## 14. Memoria del Asistente y conversación guardada (D-26, ADR-052)
 
@@ -514,7 +526,6 @@ Invariantes:
   tener en cuenta."
 - Se guarda con el nombre real (solo en la base del negocio); hacia el proveedor siempre viaja con alias.
 - Máximo 20, de 160 caracteres. El operador ve todo en el panel "Lo que el Asistente recuerda" y olvida uno o todos.
-
 
 ## 15. Equipos del puesto y el ticket (ADR-057, ADR-062)
 

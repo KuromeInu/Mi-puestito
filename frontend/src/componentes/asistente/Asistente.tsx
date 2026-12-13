@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorApi, SinConexion, pedir } from '../../api/cliente'
 import type {
   AccionSugeridaCable,
@@ -19,6 +19,7 @@ import estilos from './Asistente.module.css'
 import { useDictado } from './dictado'
 import { Recuerdos, motivoDeFallo } from './Recuerdos'
 import { estaALaVista, senalar } from './senalar'
+import { useVozSalida } from './voz'
 
 /**
  * El Asistente (AI Companion), en dos formas que comparten la MISMA conversación:
@@ -98,10 +99,16 @@ const BOTON_DEL_FORMULARIO: Record<FormularioLlenadoCable['tipo'], string> = {
   merma: 'Guardar salida',
 }
 
-/** Lleva a Ventas, donde espera la orden que llenó el Asistente, y la señala */
-function verBorrador() {
-  const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
+/**
+ * Lleva a Ventas, donde espera la orden que llenó el Asistente, y la señala.
+ * Si la persona toca «Revisar la orden por guardar» en la hoja móvil, achica la hoja para destaparla.
+ */
+function verBorrador(achicarEnHoja = false) {
+  const { pantalla, asistenteFlotante, llevarConAsistente, achicarAsistente } = useNavegacion.getState()
   if (pantalla !== 'ventas' || !asistenteFlotante) llevarConAsistente('ventas')
+  if (achicarEnHoja && (window.matchMedia?.(`(width < ${ANCHO_COLUMNA})`).matches ?? false)) {
+    achicarAsistente()
+  }
   void senalar(APARTADO_BORRADOR)
 }
 
@@ -225,11 +232,35 @@ function PedirLlave({ alGuardar }: { alGuardar: (estado: EstadoAsistenteCable) =
   )
 }
 
+const CLAVE_VOZ = 'mi-puestito:asistente-voz'
+
+function leerVozActiva(): boolean {
+  try {
+    return window.localStorage?.getItem(CLAVE_VOZ) !== 'no'
+  } catch {
+    return true
+  }
+}
+
+function guardarVozActiva(activa: boolean) {
+  try {
+    window.localStorage?.setItem(CLAVE_VOZ, activa ? 'si' : 'no')
+  } catch {
+    // Sin almacenamiento, vale mientras la app siga abierta
+  }
+}
+
 /**
  * La conversación: mensajes, preguntas sugeridas y la caja para escribir. La usan el
  * apartado y la ventana; `prefijo` separa sus `data-ai-id` y los ids de los campos.
  */
-function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' }) {
+function Conversacion({
+  prefijo,
+  vozLocal = false,
+}: {
+  prefijo: 'asistente' | 'asistente-ventana'
+  vozLocal?: boolean
+}) {
   const proyecto = useSesion((estado) => estado.proyecto)
   const esReal = useSesion((estado) => estado.esReal)
   const {
@@ -245,11 +276,33 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
     deshacerLimpiar,
   } = useConversacion()
   const [avisoMemoria, setAvisoMemoria] = useState<string | null>(null)
+  const [avisoFluido, setAvisoFluido] = useState<string | null>(null)
+  const [vozActiva, setVozActiva] = useState(leerVozActiva)
+  const [conversacionVoz, setConversacionVoz] = useState(false)
+  const conversacionVozRef = useRef(false)
   const borradorPendiente = useBorradorAsistente((estado) => estado.borrador)
+  const ultimaGuardada = useBorradorAsistente((estado) => estado.ultimaGuardada)
+  const marcarAnunciadaEnChat = useBorradorAsistente((estado) => estado.marcarAnunciadaEnChat)
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
   const [pregunta, setPregunta] = useState('')
   const final = useRef<HTMLDivElement>(null)
+  const reabrirEspera = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const voz = useVozSalida({ vozLocal })
+
+  const ponerConversacionVoz = (activa: boolean) => {
+    conversacionVozRef.current = activa
+    setConversacionVoz(activa)
+  }
+
+  const limpiarReapertura = useCallback(() => {
+    if (reabrirEspera.current) {
+      clearTimeout(reabrirEspera.current)
+      reabrirEspera.current = null
+    }
+  }, [])
+
+  useEffect(() => limpiarReapertura, [limpiarReapertura])
 
   // «Deshacer» de «Limpiar» dura 10 segundos, como el del cobro
   useEffect(() => {
@@ -268,14 +321,42 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
     if (proyecto && proyectoInventario !== proyecto) void iniciarInventario(proyecto).catch(() => {})
   }, [proyecto, proyectoInventario, iniciarInventario])
 
+  // Cuando la persona guarda la orden llenada en Ventas, el Asistente también lo confirma
+  // aunque la hoja haya estado achicada en el teléfono mientras tocaba «Guardar orden»
+  useEffect(() => {
+    if (!ultimaGuardada || ultimaGuardada.anunciadaEnChat || ultimaGuardada.proyecto !== proyecto) return
+    marcarAnunciadaEnChat()
+    agregar({
+      quienHabla: 'asistente',
+      texto: `Listo: se guardó tu orden (${ultimaGuardada.resumen}). Ya está en tus órdenes abiertas de Ventas.`,
+    })
+  }, [ultimaGuardada, proyecto, marcarAnunciadaEnChat, agregar])
+
   // Lo último dicho siempre a la vista, sin tener que bajar a buscarlo
   useEffect(() => {
     final.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [mensajes.length, enviando])
 
-  /** `dicho`: llegó por voz; decide si la confirmación de guardar escucha sola (B10b) */
+  const dictadoRef = useRef<{ empezar: () => void; cancelar: () => void }>({
+    empezar: () => {},
+    cancelar: () => {},
+  })
+
+  const reabrirMicrofono = () => {
+    limpiarReapertura()
+    reabrirEspera.current = setTimeout(() => {
+      reabrirEspera.current = null
+      if (!conversacionVozRef.current) return
+      dictadoRef.current.empezar()
+    }, 350)
+  }
+
+  /** `dicho`: llegó por voz; decide si la confirmación de guardar escucha sola (B10b) y si responde en voz */
   const preguntar = async (texto: string, dicho = false) => {
     if (!texto || enviando) return
+    setAvisoFluido(null)
+    limpiarReapertura()
+    voz.callar()
     // La memoria son los turnos reales (no el saludo), los más recientes
     const historial = mensajes
       .slice(1)
@@ -314,6 +395,7 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
       // "Guárdala" con la orden esperando (Orden 7): la app pregunta y decide la persona
       const confirmar = respuesta.pedir_confirmacion && items.length === 0
       if (confirmar) {
+        ponerConversacionVoz(false)
         const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
         if (pantalla !== 'ventas' || !asistenteFlotante) llevarConAsistente('ventas')
         useBorradorAsistente.getState().pedirConfirmacion(dicho)
@@ -334,6 +416,15 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
               ? 'La orden está en Ventas, arriba. Hasta que toques «Guardar orden» no se guarda nada.'
               : hacerSolo(respuesta.acciones),
       })
+      if (!confirmar) {
+        if (voz.soportado && (vozActiva || dicho)) {
+          voz.hablar(respuesta.respuesta, () => {
+            if (conversacionVozRef.current) reabrirMicrofono()
+          })
+        } else if (conversacionVozRef.current) {
+          reabrirMicrofono()
+        }
+      }
     } catch (error) {
       const aviso =
         error instanceof SinConexion
@@ -342,6 +433,13 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
             ? error.detalle
             : 'El Asistente no pudo responder ahora mismo.'
       agregar({ quienHabla: 'asistente', texto: aviso })
+      if (voz.soportado && (vozActiva || dicho)) {
+        voz.hablar(aviso, () => {
+          if (conversacionVozRef.current) reabrirMicrofono()
+        })
+      } else if (conversacionVozRef.current) {
+        reabrirMicrofono()
+      }
     } finally {
       setEnviando(false)
     }
@@ -355,9 +453,28 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
       setPregunta('')
       void preguntar(texto, true)
     },
+    alSilencio: () => {
+      if (!conversacionVozRef.current) return
+      ponerConversacionVoz(false)
+      setAvisoFluido('¿Sigues ahí? Toca «Hablar» cuando quieras seguir.')
+    },
   })
+  dictadoRef.current = { empezar: dictado.empezar, cancelar: dictado.cancelar }
+
+  const empezarHablar = () => {
+    setAvisoFluido(null)
+    limpiarReapertura()
+    voz.desbloquear()
+    voz.callar()
+    ponerConversacionVoz(true)
+    dictado.empezar()
+  }
 
   const corregir = (indice: number) => {
+    limpiarReapertura()
+    ponerConversacionVoz(false)
+    dictado.cancelar()
+    voz.callar()
     // Si esa respuesta llenó una orden, la orden se va con ella: se vuelve a pedir corregida
     if (mensajes.slice(indice).some((m) => m.conBorrador)) useBorradorAsistente.getState().descartar()
     setPregunta(retirarDesde(indice))
@@ -427,7 +544,11 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
               )
             })}
             {mensaje.conBorrador && borradorPendiente?.proyecto === proyecto && (
-              <Boton aiId={`${prefijo}.ver-borrador-${indice}`} variante="secundario" onClick={verBorrador}>
+              <Boton
+                aiId={`${prefijo}.ver-borrador-${indice}`}
+                variante="secundario"
+                onClick={() => verBorrador(true)}
+              >
                 Revisar la orden por guardar
               </Boton>
             )}
@@ -445,28 +566,41 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
                 </Boton>
               )
             })}
-            {mensaje.idRespuesta && (
+            {(mensaje.idRespuesta || (mensaje.quienHabla === 'asistente' && voz.soportado)) && (
               <div className={estilos.valoracion}>
-                {mensaje.valorada ? (
-                  <span className={estilos.gracias}>Gracias por avisar.</span>
-                ) : (
-                  <>
-                    <Boton
-                      aiId={`${prefijo}.sirvio-${indice}`}
-                      variante="discreto"
-                      onClick={() => valorar(indice, true)}
-                    >
-                      Me sirvió
-                    </Boton>
-                    <Boton
-                      aiId={`${prefijo}.no-sirvio-${indice}`}
-                      variante="discreto"
-                      onClick={() => valorar(indice, false)}
-                    >
-                      No me sirvió
-                    </Boton>
-                  </>
+                {mensaje.quienHabla === 'asistente' && voz.soportado && (
+                  <Boton
+                    aiId={`${prefijo}.escuchar-${indice}`}
+                    variante="discreto"
+                    onClick={() => {
+                      voz.desbloquear()
+                      voz.hablar(mensaje.texto)
+                    }}
+                  >
+                    Escuchar
+                  </Boton>
                 )}
+                {mensaje.idRespuesta &&
+                  (mensaje.valorada ? (
+                    <span className={estilos.gracias}>Gracias por avisar.</span>
+                  ) : (
+                    <>
+                      <Boton
+                        aiId={`${prefijo}.sirvio-${indice}`}
+                        variante="discreto"
+                        onClick={() => valorar(indice, true)}
+                      >
+                        Me sirvió
+                      </Boton>
+                      <Boton
+                        aiId={`${prefijo}.no-sirvio-${indice}`}
+                        variante="discreto"
+                        onClick={() => valorar(indice, false)}
+                      >
+                        No me sirvió
+                      </Boton>
+                    </>
+                  ))}
               </div>
             )}
           </div>
@@ -524,7 +658,14 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
           etiqueta="Escribe tu pregunta"
           placeholder="Por ejemplo: ¿cuánto vendí hoy?"
           valor={pregunta}
-          alCambiar={setPregunta}
+          alCambiar={(valor) => {
+            if (conversacionVozRef.current || voz.hablando) {
+              limpiarReapertura()
+              ponerConversacionVoz(false)
+              voz.callar()
+            }
+            setPregunta(valor)
+          }}
           maxLength={500}
           autoComplete="off"
         />
@@ -535,7 +676,7 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
               variante="secundario"
               deshabilitado={(enviando && !dictado.escuchando) || dictado.pidiendoPermiso}
               presionado={dictado.escuchando}
-              onClick={dictado.escuchando ? dictado.detener : dictado.empezar}
+              onClick={dictado.escuchando ? dictado.detener : empezarHablar}
             >
               {dictado.escuchando
                 ? 'Listo, enviar'
@@ -552,6 +693,22 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
           >
             Enviar pregunta
           </Boton>
+          {voz.soportado && (
+            <Boton
+              aiId={`${prefijo}.voz`}
+              variante="discreto"
+              presionado={vozActiva}
+              onClick={() => {
+                const siguiente = !vozActiva
+                setVozActiva(siguiente)
+                guardarVozActiva(siguiente)
+                if (!siguiente) voz.callar()
+                else voz.desbloquear()
+              }}
+            >
+              {vozActiva ? 'Voz: sí' : 'Voz: no'}
+            </Boton>
+          )}
         </div>
         {/* Junto a «Hablar»: en la hoja del teléfono, más abajo no se ve */}
         {dictado.aviso && (
@@ -559,7 +716,57 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
             {dictado.aviso}
           </Aviso>
         )}
+        {avisoFluido && (
+          <Aviso tipo="info" aiId={`${prefijo}.aviso-fluido`}>
+            {avisoFluido}
+          </Aviso>
+        )}
       </form>
+      {voz.hablando && (
+        <div
+          className={estilos.estadoVoz}
+          data-ai-id={`${prefijo}.hablando`}
+          role="status"
+          aria-live="polite"
+        >
+          <strong>Respondiendo en voz…</strong>
+          <div className={estilos.botonesVoz}>
+            {dictado.soportado && (
+              <Boton aiId={`${prefijo}.interrumpir`} variante="secundario" onClick={empezarHablar}>
+                Hablar ahora
+              </Boton>
+            )}
+            <Boton
+              aiId={`${prefijo}.callar`}
+              variante="discreto"
+              onClick={() => {
+                limpiarReapertura()
+                ponerConversacionVoz(false)
+                voz.callar()
+              }}
+            >
+              Callar
+            </Boton>
+          </div>
+        </div>
+      )}
+      {conversacionVoz && !voz.hablando && (
+        <div className={estilos.estadoVoz} data-ai-id={`${prefijo}.modo-voz`}>
+          <span>Conversación por voz activa.</span>
+          <Boton
+            aiId={`${prefijo}.terminar-voz`}
+            variante="discreto"
+            onClick={() => {
+              limpiarReapertura()
+              ponerConversacionVoz(false)
+              dictado.cancelar()
+              voz.callar()
+            }}
+          >
+            Terminar conversación
+          </Boton>
+        </div>
+      )}
       {dictado.escuchando && (
         <IndicadorEscucha
           aiId={`${prefijo}.escuchando`}
@@ -654,7 +861,7 @@ export function Asistente() {
               los ve.
             </Aviso>
           )}
-          <Conversacion prefijo="asistente" />
+          <Conversacion prefijo="asistente" vozLocal={estado?.voz_local ?? false} />
           {estado?.llave_guardada && estado.puede_guardar_llave && (
             <div className={estilos.pie}>
               <Nota>Usa la llave guardada en esta computadora.</Nota>
@@ -765,7 +972,7 @@ export function AsistenteFlotante() {
         </div>
       ) : (
         <div className={estilos.cuerpoVentana}>
-          <Conversacion prefijo="asistente-ventana" />
+          <Conversacion prefijo="asistente-ventana" vozLocal={estado?.voz_local ?? false} />
         </div>
       )}
     </section>

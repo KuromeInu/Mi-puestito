@@ -40,13 +40,18 @@ def _estado(h, cliente=desde_el_equipo) -> dict:
 
 
 def test_sin_llave_se_ofrece_guardarla(cabeceras_demo):
-    assert _estado(cabeceras_demo) == {"listo": False, "puede_guardar_llave": True, "llave_guardada": False}
+    assert _estado(cabeceras_demo) == {
+        "listo": False,
+        "puede_guardar_llave": True,
+        "llave_guardada": False,
+        "voz_local": False,
+    }
 
 
 def test_guardar_la_llave_activa_el_asistente_y_nunca_la_devuelve(cabeceras_demo, tmp_path):
     r = desde_el_equipo.post("/api/asistente/llave", json={"llave": LLAVE_DE_PRUEBA}, headers=cabeceras_demo)
     assert r.status_code == 200
-    assert r.json() == {"listo": True, "puede_guardar_llave": True, "llave_guardada": True}
+    assert r.json() == {"listo": True, "puede_guardar_llave": True, "llave_guardada": True, "voz_local": False}
     assert LLAVE_DE_PRUEBA not in r.text
     assert LLAVE_DE_PRUEBA not in desde_el_equipo.get("/api/asistente/estado", headers=cabeceras_demo).text
 

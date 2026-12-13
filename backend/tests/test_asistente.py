@@ -1281,3 +1281,145 @@ def test_por_medio_kilo_en_una_sola_frase(cliente, cabeceras_demo, modelo):
     modelo["respuesta"] = "Listo.\nPARA: señora Martha\nVENTA: Arroz Costeño | 1"
     datos = preguntar(cliente, cabeceras_demo, "una nueva venta a la señora Martha por medio kilo de arroz").json()
     assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "Perfecto. La orden quedó guardada. ¿En qué más te ayudo?",
+        "Listo, la guardé.",
+        "Ya se guardó la orden.",
+        "Venta registrada.",
+        "El pago quedó registrado.",
+        "Se cobró la orden.",
+    ],
+)
+def test_afirma_que_guardo_detecta_falso_guardado(frase):
+    from ia.borrador import afirma_que_guardo
+
+    assert afirma_que_guardo(frase) is True
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "Aún no se guardó nada.",
+        "No la guardé.",
+        "Hoy se cobró S/ 485.50 en 12 ventas cobradas.",
+        "Revísala y toca «Guardar orden».",
+    ],
+)
+def test_afirma_que_guardo_permite_negaciones_y_cifras_de_caja(frase):
+    from ia.borrador import afirma_que_guardo
+
+    assert afirma_que_guardo(frase) is False
+
+
+def test_si_el_dictado_no_dijo_guardar_y_el_modelo_miente_no_llega_al_operador(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): "sí puerta la orden" llegaba al modelo y respondía "Perfecto. La orden quedó guardada."
+    modelo["respuesta"] = "Perfecto. La orden quedó guardada. ¿En qué más te ayudo?"
+    datos = preguntar(
+        cliente,
+        cabeceras_demo,
+        "sí puerta la orden",
+        historial=HISTORIAL_MARTHA,
+        orden_llenada_pendiente=True,
+    ).json()
+    assert "quedó guardada" not in datos["respuesta"].lower()
+    assert datos["respuesta"].startswith("Aún no se guardó")
+    assert datos["pedir_confirmacion"] is False
+    assert datos["acciones"][0]["apartado"] == "ventas.borrador-guardar"
+
+
+def test_servicio_descarta_modelo_que_afirma_haber_guardado(monkeypatch):
+    import asyncio
+
+    from ia import borrador, servicio
+
+    llamadas = _falsear_modelos(
+        monkeypatch,
+        {
+            "mentiroso": "Perfecto. La orden quedó guardada. ¿En qué más te ayudo?",
+            "honesto": "Revísala arriba y toca «Guardar orden».",
+        },
+    )
+    respuesta = asyncio.run(servicio.preguntar("sí puerta la orden", "{}"))
+    assert llamadas == ["mentiroso", "honesto"]
+    assert respuesta.modelo == "honesto"
+
+    llamadas_todos = _falsear_modelos(
+        monkeypatch,
+        {
+            "a": "La orden quedó guardada.",
+            "b": "Listo, ya la registré.",
+        },
+    )
+    respaldo = asyncio.run(servicio.preguntar("sí puerta la orden", "{}"))
+    assert llamadas_todos == ["a", "b"]
+    assert respaldo.modelo == servicio.MODELO_VERIFICADOR
+    assert respaldo.texto == borrador.NO_GUARDO_YO
+
+
+def test_orden_para_cliente_con_pedido_de_medio_kilo_llena_borrador(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): dictado "género de doma orden para la señora Carmen con un pedido de medio kilo de arroz"
+    modelo["respuesta"] = "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."
+    datos = preguntar(
+        cliente,
+        cabeceras_demo,
+        "género de doma orden para la señora Carmen con un pedido de medio kilo de arroz",
+    ).json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+    assert "arroz" in datos["borrador"]["items"][0]["nombre"].lower()
+    assert datos["borrador"]["para"] == "señora Carmen"
+
+
+def test_respuesta_con_producto_tras_pedido_del_asistente_llena_borrador(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): turno 1 pidió productos; turno 2 "medio kilo de arroz costeño" sin verbo
+    historial = [
+        {"rol": "operador", "texto": "género de doma orden para la señora Carmen"},
+        {"rol": "asistente", "texto": "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."},
+    ]
+    modelo["respuesta"] = "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."
+    datos = preguntar(cliente, cabeceras_demo, "medio kilo de arroz costeño", historial=historial).json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+    assert "arroz" in datos["borrador"]["items"][0]["nombre"].lower()
+    assert datos["borrador"]["para"] == "señora Carmen"
+
+    # Y cuando el modelo SÍ escribe VENTA en el turno 2, no se descarta por falta de verbo
+    modelo["respuesta"] = "Te la dejé lista.\nVENTA: 1 x Arroz Costeño\nPARA: Sra. Carmen"
+    datos_con_venta = preguntar(
+        cliente, cabeceras_demo, "medio kilo de arroz costeño", historial=historial
+    ).json()
+    assert datos_con_venta["borrador"]["items"][0]["cantidad"] == "0.5"
+
+
+def test_pregunta_tras_pedir_productos_no_inventa_borrador(cliente, cabeceras_demo, modelo):
+    historial = [
+        {"rol": "operador", "texto": "quiero una orden"},
+        {"rol": "asistente", "texto": "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."},
+    ]
+    modelo["respuesta"] = "Hoy vendiste S/ 100.00."
+    datos = preguntar(cliente, cabeceras_demo, "¿cuánto vendí hoy?", historial=historial).json()
+    assert datos["borrador"] is None
+
+
+def test_hablar_sin_piper_devuelve_503_y_con_piper_devuelve_wav(cliente, cabeceras_demo, monkeypatch):
+    monkeypatch.delenv("MI_PUESTITO_PIPER_BIN", raising=False)
+    monkeypatch.delenv("MI_PUESTITO_PIPER_MODELO", raising=False)
+    monkeypatch.setattr("ia.voz.shutil.which", lambda _: None)
+
+    estado = cliente.get("/api/asistente/estado", headers=cabeceras_demo)
+    assert estado.status_code == 200
+    assert estado.json()["voz_local"] is False
+
+    sin_piper = cliente.post("/api/asistente/hablar", json={"texto": "Hola"}, headers=cabeceras_demo)
+    assert sin_piper.status_code == 503
+    assert "piper" in sin_piper.json()["detail"].lower()
+
+    monkeypatch.setattr("ia.voz.disponible", lambda: True)
+    monkeypatch.setattr("ia.voz.sintetizar", lambda texto: b"RIFFdemoWAV")
+    assert cliente.get("/api/asistente/estado", headers=cabeceras_demo).json()["voz_local"] is True
+    ok = cliente.post("/api/asistente/hablar", json={"texto": "Hola"}, headers=cabeceras_demo)
+    assert ok.status_code == 200
+    assert ok.headers["content-type"].startswith("audio/wav")
+    assert ok.content == b"RIFFdemoWAV"

@@ -42,6 +42,13 @@ class EstadoAsistente(BaseModel):
     listo: bool
     puede_guardar_llave: bool
     llave_guardada: bool
+    voz_local: bool = False
+
+
+class HablarEntrada(BaseModel):
+    """Texto de la respuesta que se convierte a audio con Piper en el servidor del puesto."""
+
+    texto: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
 class AccionSugerida(BaseModel):

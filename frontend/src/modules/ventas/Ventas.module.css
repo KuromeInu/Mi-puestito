@@ -314,6 +314,26 @@
   gap: var(--esp-2);
 }
 
+.masVendidos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.campoConDictado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+
+.dictado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-2);
+}
+
 .productoElegido {
   display: flex;
   flex-wrap: wrap;

@@ -162,6 +162,7 @@
 
 .acceso {
   font-family: var(--tipo-cuerpo);
+  min-width: 0;
   min-height: calc(var(--tactil-min) * 2);
   display: flex;
   flex-direction: column;
@@ -222,11 +223,11 @@
   line-height: 1.3;
 }
 
-/* Teléfono: dos por fila para que las cifras de la caja no queden muy abajo;
-   "Registrar venta", lo más usado, ocupa la fila entera */
+/* Teléfono: dos por fila en letra Normal para que las cifras no queden muy abajo,
+   y una columna cuando Grande/Muy grande no cabe sin desbordar; "Registrar venta" ocupa la fila entera */
 @container pantalla (max-width: 28rem) {
   .cuadriculaAccesos {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
   }
   .acceso {
     min-height: calc(var(--tactil-min) * 1.6);

@@ -39,13 +39,32 @@ describe('dinero en céntimos (ADR-033)', () => {
     expect(aSoles(suma)).toBe('0.30')
   })
 
-  it('lee lo que escribe el operador, con punto o coma', () => {
+  it('lee lo que escribe o dicta el operador (soles, punto, coma, espacios) y rechaza formas inválidas', () => {
     expect(leerMontoEscrito('12')).toBe(1200)
+    expect(leerMontoEscrito('12.5')).toBe(1250)
     expect(leerMontoEscrito('12,50')).toBe(1250)
     expect(leerMontoEscrito(' 7.5 ')).toBe(750)
+    expect(leerMontoEscrito('0')).toBe(0)
+    expect(leerMontoEscrito('S/ 12')).toBe(1200)
+    expect(leerMontoEscrito('S/12.50')).toBe(1250)
+    expect(leerMontoEscrito('s/ 12,50')).toBe(1250)
+    expect(leerMontoEscrito('S/. 8')).toBe(800)
+    expect(leerMontoEscrito('S / 9 . 50')).toBe(950)
+    expect(leerMontoEscrito('12 soles')).toBe(1200)
+    expect(leerMontoEscrito('12.50 soles')).toBe(1250)
+    expect(leerMontoEscrito('1 sol')).toBe(100)
+    expect(leerMontoEscrito('  S/  15 , 00  soles ')).toBe(1500)
+
     expect(leerMontoEscrito('')).toBeNull()
+    expect(leerMontoEscrito('   ')).toBeNull()
+    expect(leerMontoEscrito('S/')).toBeNull()
+    expect(leerMontoEscrito('soles')).toBeNull()
     expect(leerMontoEscrito('-5')).toBeNull()
+    expect(leerMontoEscrito('S/ -5')).toBeNull()
     expect(leerMontoEscrito('3.999')).toBeNull()
+    expect(leerMontoEscrito('12 50')).toBeNull()
+    expect(leerMontoEscrito('medio kilo')).toBeNull()
+    expect(leerMontoEscrito('abc')).toBeNull()
   })
 
   it('formatea en soles peruanos', () => {

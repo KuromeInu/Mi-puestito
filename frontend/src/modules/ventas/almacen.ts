@@ -5,6 +5,7 @@ import {
   aSoles,
   type ClienteCable,
   type MetodoPago,
+  type ProductoCable,
   type ResultadoVentaCable,
   type VentaCable,
 } from '../../api/contrato'
@@ -26,6 +27,51 @@ import type { ItemVentaCable } from '../../api/contrato'
 
 const nuevoUuid = () => crypto.randomUUID()
 
+function claveUsoProductos(proyecto: string): string {
+  return `mi-puestito:ventas:uso-productos:${proyecto}`
+}
+
+function leerUsoProductos(proyecto: string): Record<string, number> {
+  try {
+    const bruto = localStorage.getItem(claveUsoProductos(proyecto))
+    if (!bruto) return {}
+    const datos = JSON.parse(bruto) as Record<string, unknown>
+    const limpio: Record<string, number> = {}
+    for (const [uuid, veces] of Object.entries(datos)) {
+      if (typeof veces === 'number' && Number.isFinite(veces) && veces > 0) limpio[uuid] = veces
+    }
+    return limpio
+  } catch {
+    return {}
+  }
+}
+
+function guardarUsoProductos(proyecto: string, uso: Record<string, number>) {
+  try {
+    localStorage.setItem(claveUsoProductos(proyecto), JSON.stringify(uso))
+  } catch {
+    // Sin almacenamiento: el orden por uso dura mientras la app esté abierta
+  }
+}
+
+/**
+ * Ordena productos del inventario para mostrar los más vendidos primero (offline-first).
+ * Desempata poniendo productos con stock positivo antes, y luego orden alfabético.
+ */
+export function ordenarMasVendidos(
+  productos: ProductoCable[],
+  usoProductos: Record<string, number>,
+): ProductoCable[] {
+  return [...productos].sort((a, b) => {
+    const difUso = (usoProductos[b.uuid] ?? 0) - (usoProductos[a.uuid] ?? 0)
+    if (difUso !== 0) return difUso
+    const tieneStockA = aMilesimas(a.stock_actual) > 0 ? 1 : 0
+    const tieneStockB = aMilesimas(b.stock_actual) > 0 ? 1 : 0
+    if (tieneStockB !== tieneStockA) return tieneStockB - tieneStockA
+    return a.nombre.localeCompare(b.nombre)
+  })
+}
+
 function sumarItems(venta: VentaCable): VentaCable {
   if (venta.tipo === 'venta_rapida') return venta
   // Solo para mostrar al instante: el servidor recalcula y su total manda
@@ -43,6 +89,8 @@ interface EstadoVentas {
   rapidas: VentaCable[]
   seleccionada: string | null
   clientes: ClienteCable[]
+  /** Veces que se agregó cada producto del inventario en este dispositivo (offline-first) */
+  usoProductos: Record<string, number>
   avisos: string[]
   /**
    * La última orden cobrada o fiada en este aparato: para «Imprimir ticket» (D-47)
@@ -172,13 +220,22 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
     ultimaCerrada: null,
     olvidarUltimaCerrada: () => set({ ultimaCerrada: null }),
     clientes: [],
+    usoProductos: {},
     avisos: [],
     cargando: false,
     desdeDispositivo: false,
 
     iniciar: async (proyecto) => {
       if (get().proyecto === proyecto) return
-      set({ proyecto, abiertas: [], rapidas: [], seleccionada: null, avisos: [], ultimaCerrada: null })
+      set({
+        proyecto,
+        abiertas: [],
+        rapidas: [],
+        seleccionada: null,
+        usoProductos: leerUsoProductos(proyecto),
+        avisos: [],
+        ultimaCerrada: null,
+      })
       // La respuesta del servidor manda, salvo que aún haya cambios de esa
       // venta por enviar (si no, se borrarían de la pantalla un momento)
       dejarDeEscuchar?.()
@@ -284,7 +341,13 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         producto_uuid: producto?.uuid,
         cantidad_num: cantidadNum ?? undefined,
       })
-      if (producto) useInventario.getState().ajustarLocal(producto.uuid, -producto.milesimas)
+      if (producto) {
+        useInventario.getState().ajustarLocal(producto.uuid, -producto.milesimas)
+        const { proyecto, usoProductos } = get()
+        const siguienteUso = { ...usoProductos, [producto.uuid]: (usoProductos[producto.uuid] ?? 0) + 1 }
+        set({ usoProductos: siguienteUso })
+        if (proyecto) guardarUsoProductos(proyecto, siguienteUso)
+      }
     },
 
     quitarItem: async (ventaUuid, itemUuid) => {

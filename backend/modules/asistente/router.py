@@ -14,17 +14,18 @@
   si no está disponible, responde igual pero sin cifras.
 """
 
+import asyncio
 import json
 import logging
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 import seguridad
 from database import obtener_sesion, obtener_sesion_escritura
 from fechas import dia_peruano
-from ia import borrador, configuracion, formularios, llave_local, memoria, registro
+from ia import borrador, configuracion, formularios, llave_local, memoria, registro, voz
 from ia.acciones import (
     accion_por_tema,
     corregir_destino,
@@ -35,6 +36,7 @@ from ia.acciones import (
 )
 from ia.privacidad import Seudonimos, seudonimizar_resumen
 from ia.servicio import (
+    MODELO_VERIFICADOR,
     TEXTO_SI_SOLO_HUBO_BORRADOR,
     AsistenteNoDisponible,
     armar_mensajes,
@@ -46,6 +48,7 @@ from seguridad import Cuenta, cuenta_autenticada, proyecto_autenticado, solo_due
 from . import recuerdos
 from .schemas import (
     EstadoAsistente,
+    HablarEntrada,
     LlaveEntrada,
     PreguntaEntrada,
     RecuerdoAnotado,
@@ -238,11 +241,21 @@ async def preguntar_endpoint(
         modelo=respuesta.modelo,
     )
     # Orden llenada (ADR-049): solo si el operador pidió registrar (ahora, o en su mensaje anterior:
-    # "regístrala por mí"), y solo con precios que él dijo
+    # "regístrala por mí"), o si acaba de responder a "Dime qué productos lleva…"
     del_operador = [t.texto for t in datos.historial if t.rol == "operador"]
+    ultimo_asistente = next(
+        (t.texto for t in reversed(datos.historial) if t.rol == "asistente"), ""
+    )
+    asistente_pidio_productos = bool(
+        borrador.ASISTENTE_PIDIO_PRODUCTOS.search(ultimo_asistente)
+    ) and not borrador.es_pregunta(datos.mensaje)
     lo_pidio = pide_ir_o_hacer(datos.mensaje) or bool(del_operador and pide_ir_o_hacer(del_operador[-1]))
+    acepta_borrador = lo_pidio or (
+        (bool(borrador.LLEVA.search(datos.mensaje)) or asistente_pidio_productos)
+        and not borrador.es_pregunta(datos.mensaje)
+    )
     items = []
-    if respuesta.borrador and lo_pidio:
+    if respuesta.borrador and acepta_borrador:
         dicho = " ".join([datos.mensaje, *del_operador])
         items = [
             {**item, "nombre": alias.reidentificar(item["nombre"])}
@@ -278,9 +291,18 @@ async def preguntar_endpoint(
     texto = alias.reidentificar(respuesta.texto)
     para = borrador.nombre_de_orden(alias.reidentificar(respuesta.para or ""))
     acciones = respuesta.acciones
+    # Red de seguridad: si el modelo (o la salida ya reidentificada) afirmó haber guardado,
+    # nunca llega al operador; con orden pendiente, señala «Guardar orden».
+    if borrador.afirma_que_guardo(texto) or (
+        respuesta.modelo == MODELO_VERIFICADOR and texto == borrador.NO_GUARDO_YO
+    ):
+        if datos.orden_llenada_pendiente and not items:
+            texto = borrador.NO_LA_GUARDE_PENDIENTE
+            acciones = [resaltar_ahora("ventas.borrador-guardar")]
+        else:
+            texto = borrador.NO_GUARDO_YO
     # Red de seguridad: pidió una venta, dijo el producto y ningún modelo lo escribió en VENTA
-    describe_venta = lo_pidio or bool(borrador.LLEVA.search(datos.mensaje))
-    if describe_venta and not items and not formulario:
+    if acepta_borrador and not items and not formulario:
         # Con una orden ya llenada esperando, solo cuenta lo de ahora: no se rehace la anterior
         anteriores = [] if datos.orden_llenada_pendiente else list(reversed(del_operador))
         dicho_reciente_primero = [datos.mensaje, *anteriores]
@@ -353,7 +375,21 @@ def _estado(request: Request) -> EstadoAsistente:
         listo=ajustes.lista,
         puede_guardar_llave=_se_puede_guardar(ajustes.proveedor, request),
         llave_guardada=llave_local.guardada(),
+        voz_local=voz.disponible(),
     )
+
+
+@router.post("/hablar", response_class=Response)
+async def hablar(
+    datos: HablarEntrada,
+    _: Cuenta = Depends(cuenta_autenticada),
+) -> Response:
+    """Devuelve audio WAV con Piper (proceso aparte) si está configurado en el puesto."""
+    try:
+        audio = await asyncio.to_thread(voz.sintetizar, datos.texto)
+    except voz.VozNoDisponible as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from error
+    return Response(content=audio, media_type="audio/wav")
 
 
 def _se_puede_guardar(proveedor: str, request: Request) -> bool:

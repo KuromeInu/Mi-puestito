@@ -81,11 +81,14 @@ function sinConexionSegura(): boolean {
 export function useDictado({
   alEscuchar,
   alTerminar,
+  alSilencio,
 }: {
   /** Lo que se va entendiendo, para mostrarlo mientras se habla */
   alEscuchar: (texto: string) => void
   /** El texto completo al terminar de hablar */
   alTerminar: (texto: string) => void
+  /** Opcional: cuando el micrófono cierra por silencio (`no-speech`) */
+  alSilencio?: () => void
 }) {
   const [escuchando, setEscuchando] = useState(false)
   /** El micrófono capta voz ahora mismo (no solo está abierto) */
@@ -97,11 +100,12 @@ export function useDictado({
   const [pidiendoPermiso, setPidiendoPermiso] = useState(false)
   const reconocimiento = useRef<Reconocimiento | null>(null)
   const pidiendo = useRef(false)
+  const permisoOk = useRef(false)
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
   const textoFinal = useRef('')
   // Las funciones más recientes, sin reiniciar el reconocimiento en cada render
-  const llamadas = useRef({ alEscuchar, alTerminar })
-  llamadas.current = { alEscuchar, alTerminar }
+  const llamadas = useRef({ alEscuchar, alTerminar, alSilencio })
+  llamadas.current = { alEscuchar, alTerminar, alSilencio }
 
   const soportado = constructorDelNavegador() !== null
 
@@ -147,6 +151,7 @@ export function useDictado({
       nuevo.onspeechend = () => setOyendo(false)
       nuevo.onerror = (evento) => {
         dejarDeEsperar()
+        if (evento.error === 'no-speech') llamadas.current.alSilencio?.()
         if (evento.error !== 'aborted')
           setAviso(AVISOS[evento.error] ?? 'No pude escucharte. Puedes escribir tu pregunta.')
       }
@@ -190,7 +195,7 @@ export function useDictado({
       return
     }
     const medios = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
-    if (!medios?.getUserMedia) {
+    if (!medios?.getUserMedia || permisoOk.current) {
       arrancar(Constructor)
       return
     }
@@ -201,6 +206,7 @@ export function useDictado({
     medios
       .getUserMedia({ audio: true })
       .then((flujo) => {
+        permisoOk.current = true
         flujo.getTracks().forEach((pista) => pista.stop())
         arrancar(Constructor)
       })
@@ -217,5 +223,17 @@ export function useDictado({
   /** Deja de escuchar y envía lo entendido hasta ahora */
   const detener = useCallback(() => reconocimiento.current?.stop(), [])
 
-  return { soportado, escuchando, pidiendoPermiso, oyendo, entendido, aviso, empezar, detener }
+  /** Cancela la escucha actual sin enviar lo que se entendió hasta ahora */
+  const cancelar = useCallback(() => {
+    dejarDeEsperar()
+    textoFinal.current = ''
+    const actual = reconocimiento.current
+    reconocimiento.current = null
+    setEscuchando(false)
+    setOyendo(false)
+    setEntendido('')
+    actual?.abort()
+  }, [dejarDeEsperar])
+
+  return { soportado, escuchando, pidiendoPermiso, oyendo, entendido, aviso, empezar, detener, cancelar }
 }
