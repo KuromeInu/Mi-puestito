@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as ClienteApi from '../../api/cliente'
 import type { ClienteConDeudaCable } from '../../api/contrato'
 import { useSesion } from '../../stores/sesion'
 import { POR_PAGINA, type MovimientoCuentaCable } from './CuentaCliente'
@@ -9,7 +10,7 @@ import { Fiados } from './Fiados'
 const respuestas = new Map<string, unknown>()
 const pedidas: string[] = []
 vi.mock('../../api/cliente', async (original) => {
-  const real = await original<typeof import('../../api/cliente')>()
+  const real = await original<typeof ClienteApi>()
   return {
     ...real,
     pedir: vi.fn(async (_metodo: string, ruta: string) => {
