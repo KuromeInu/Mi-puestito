@@ -206,8 +206,9 @@ export const useNavegacion = create<EstadoNavegacion>()((set, get) => ({
   },
   llevarConAsistente: (pantalla) => {
     if (pantalla === 'asistente') return get().irA('asistente')
+    const mantenerAchicado = get().asistenteFlotante && get().asistenteAchicado
     get().irA(pantalla)
-    set({ asistenteFlotante: true, asistenteAchicado: false })
+    set({ asistenteFlotante: true, asistenteAchicado: mantenerAchicado })
   },
   alternarAchicado: () => set((estado) => ({ asistenteAchicado: !estado.asistenteAchicado })),
   achicarAsistente: () => set({ asistenteAchicado: true }),

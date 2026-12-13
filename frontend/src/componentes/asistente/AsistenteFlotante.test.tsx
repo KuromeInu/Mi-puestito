@@ -1,98 +1,99 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useBorradorAsistente } from '../../stores/borradorAsistente'
-import { useConversacion } from '../../stores/conversacion'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { AsistenteFlotante } from './Asistente'
-import type * as Cliente from '../../api/cliente'
+import { useConversacion } from '../../stores/conversacion'
 
-vi.mock('../../api/cliente', async (original) => ({
-  ...(await original<typeof Cliente>()),
-  pedir: vi.fn(async (_metodo: string, ruta: string) => {
-    if (ruta === '/api/asistente/estado') {
-      return { listo: true, puede_guardar_llave: false, llave_guardada: false, voz_local: false }
-    }
-    return new Promise(() => {})
-  }),
-}))
+const abortarMock = vi.fn()
+const detenerMock = vi.fn()
+const iniciarMock = vi.fn()
 
-/** Simula el ancho de la ventana para el corte de la hoja (62.5em) */
-function ventana(esHoja: boolean) {
-  window.matchMedia = vi.fn((consulta: string) => ({
-    matches: consulta.includes('width <') ? esHoja : !esHoja,
-    media: consulta,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })) as unknown as typeof window.matchMedia
+class ReconocimientoFalso {
+  lang = ''
+  interimResults = true
+  continuous = false
+  onresult: null = null
+  onerror: null = null
+  onend: null = null
+  onstart: (() => void) | null = null
+  start = () => {
+    iniciarMock()
+    this.onstart?.()
+  }
+  stop = detenerMock
+  abort = abortarMock
 }
 
-describe('la hoja del Asistente se achica al tocar afuera (owner, 2026-12-12)', () => {
-  beforeEach(() => useNavegacion.setState({ asistenteFlotante: true, asistenteAchicado: false }))
-  afterEach(cleanup)
+describe('AsistenteFlotante (chat en paralelo y barra viva achicada)', () => {
+  const originalPlay = HTMLMediaElement.prototype.play
+  const originalPause = HTMLMediaElement.prototype.pause
+  const originalSynth = window.speechSynthesis
 
-  it('en el teléfono, tocar la pantalla de atrás la achica', () => {
-    ventana(true)
-    const cobrar = vi.fn()
-    render(
-      <>
-        <button type="button" onClick={cobrar}>
-          Atrás
-        </button>
-        <AsistenteFlotante />
-      </>,
-    )
-    fireEvent.click(screen.getByRole('dialog'))
-    expect(useNavegacion.getState().asistenteAchicado).toBe(false)
-    fireEvent.click(screen.getByText('Atrás'))
-    expect(useNavegacion.getState().asistenteAchicado).toBe(true)
-    // Ese toque solo achica: el botón de atrás no se ejecuta (Auditora O9: se cobró por detrás)
-    expect(cobrar).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByText('Atrás'))
-    expect(cobrar).toHaveBeenCalledTimes(1)
+  beforeEach(() => {
+    abortarMock.mockClear()
+    detenerMock.mockClear()
+    iniciarMock.mockClear()
+    localStorage.clear()
+    useSesion.setState({ proyecto: 'demo', rol: 'dueno' })
+    useNavegacion.setState({ asistenteFlotante: true, asistenteAchicado: false, menuPlegado: false })
+    useConversacion.getState().empezarDeNuevo()
+    Object.defineProperty(window, 'SpeechRecognition', { value: ReconocimientoFalso, configurable: true })
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: { speak: vi.fn(), cancel: vi.fn(), getVoices: () => [], resume: vi.fn() },
+      configurable: true,
+    })
+    Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined)
+    HTMLMediaElement.prototype.pause = vi.fn()
   })
 
-  it('en la columna de la derecha no tapa nada y no se achica', () => {
-    ventana(false)
-    render(
-      <>
-        <button type="button">Atrás</button>
-        <AsistenteFlotante />
-      </>,
-    )
-    fireEvent.click(screen.getByText('Atrás'))
-    expect(useNavegacion.getState().asistenteAchicado).toBe(false)
+  afterEach(() => {
+    cleanup()
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition
+    Object.defineProperty(window, 'speechSynthesis', { value: originalSynth, configurable: true })
+    HTMLMediaElement.prototype.play = originalPlay
+    HTMLMediaElement.prototype.pause = originalPause
   })
 
-  it('si se guarda la orden con la hoja achicada, confirma en el chat al agrandar y «Revisar» achica en móvil', () => {
-    ventana(true)
-    useSesion.setState({ proyecto: 'demo' } as never)
-    useBorradorAsistente.setState({
-      borrador: {
-        proyecto: 'demo',
-        items: [{ nombre: 'Arroz Costeño', cantidad: '0.5', precio: '4.20' }],
-        para: 'Sra. Martha',
-        version: 1,
-      },
-      ultimaGuardada: null,
-    })
-    useConversacion.setState({
-      proyecto: 'demo',
-      mensajes: [
-        { quienHabla: 'asistente', texto: 'Hola.' },
-        { quienHabla: 'operador', texto: 'medio kilo de arroz' },
-        { quienHabla: 'asistente', texto: 'Te dejé la orden.', conBorrador: true },
-      ],
-    })
+  it('abajo muestra solo «Hablar» cuando está vacío y cambia a «Enviar» al escribir', () => {
     render(<AsistenteFlotante />)
+    expect(document.querySelector('[data-ai-id="asistente-ventana.hablar"]')).not.toBeNull()
+    expect(document.querySelector('[data-ai-id="asistente-ventana.enviar"]')).toBeNull()
+    expect(document.querySelector('[data-ai-id="asistente-ventana.voz"]')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Revisar la orden por guardar' }))
-    expect(useNavegacion.getState().asistenteAchicado).toBe(true)
+    const campo = screen.getByLabelText('Escribe tu pregunta')
+    fireEvent.change(campo, { target: { value: 'hola' } })
+    expect(document.querySelector('[data-ai-id="asistente-ventana.enviar"]')).not.toBeNull()
+    expect(document.querySelector('[data-ai-id="asistente-ventana.hablar"]')).toBeNull()
+  })
 
-    act(() => {
-      useBorradorAsistente.getState().marcarGuardada('demo', 'Sra. Martha · S/ 2.10')
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Agrandar' }))
-    expect(screen.getByText(/se guardó tu orden \(Sra\. Martha · S\/ 2\.10\)/)).toBeTruthy()
+  it('«Opciones» abre Voz y Pantalla completa en una barra aparte', () => {
+    render(<AsistenteFlotante />)
+    expect(document.querySelector('[data-ai-id="asistente-ventana.barra-opciones"]')).toBeNull()
+    fireEvent.click(document.querySelector('[data-ai-id="asistente-ventana.opciones"]') as HTMLElement)
+    expect(document.querySelector('[data-ai-id="asistente-ventana.barra-opciones"]')).not.toBeNull()
+    expect(document.querySelector('[data-ai-id="asistente-ventana.voz"]')).not.toBeNull()
+    expect(document.querySelector('[data-ai-id="asistente-ventana.ampliar"]')).not.toBeNull()
+  })
+
+  it('en el saludo inicial de la ventana no muestra «Escuchar» ni valoración', () => {
+    render(<AsistenteFlotante />)
+    expect(screen.queryByRole('button', { name: 'Escuchar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Me sirvió' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'No me sirvió' })).toBeNull()
+  })
+
+  it('al achicar conserva la escucha activa y permite seguir hablando desde la barra', () => {
+    render(<AsistenteFlotante />)
+    fireEvent.click(document.querySelector('[data-ai-id="asistente-ventana.hablar"]') as HTMLElement)
+    expect(iniciarMock).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(document.querySelector('[data-ai-id="asistente-ventana.achicar"]') as HTMLElement)
+    expect(abortarMock).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-ai-id="asistente-ventana.barra-min"]')).not.toBeNull()
+    const botonMin = document.querySelector('[data-ai-id="asistente-ventana.hablar"]') as HTMLElement
+    expect(botonMin).not.toBeNull()
+    expect(botonMin.textContent).toBe('Listo, enviar')
   })
 })

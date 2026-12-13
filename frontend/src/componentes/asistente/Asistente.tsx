@@ -53,14 +53,22 @@ const esPantalla = (pantalla: string): pantalla is Pantalla =>
 
 const nombreDe = (pantalla: Pantalla) => PANTALLAS.find((p) => p.clave === pantalla)?.nombre ?? pantalla
 
+/** En hoja móvil/tablet, achica la ventana para dejar ver cómo navega y qué señala la app */
+function achicarSiEsHoja() {
+  if (window.matchMedia?.(`(width < ${ANCHO_COLUMNA})`).matches ?? false) {
+    useNavegacion.getState().achicarAsistente()
+  }
+}
+
 /**
  * Sigue una acción del Asistente: lleva a su pantalla sin perder la conversación y, si es
  * "resaltar", señala esa parte. Solo navega y marca: nunca llena ni guarda nada (ADR-047).
  */
-function seguir(accion: AccionSugeridaCable) {
+function seguir(accion: AccionSugeridaCable, achicarEnHoja = false) {
   if (!esPantalla(accion.pantalla)) return
   const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
   if (pantalla !== accion.pantalla || !asistenteFlotante) llevarConAsistente(accion.pantalla)
+  if (achicarEnHoja) achicarSiEsHoja()
   if (accion.tipo === 'resaltar' && accion.apartado) void senalar(accion.apartado)
 }
 
@@ -69,17 +77,17 @@ function seguir(accion: AccionSugeridaCable) {
  * `automatica`: el operador pidió ir o hacer algo, o preguntó dónde está algo), y cómo se le
  * cuenta. Se dice solo lo que seguro pasó.
  */
-function hacerSolo(acciones: AccionSugeridaCable[]): string | undefined {
+function hacerSolo(acciones: AccionSugeridaCable[], achicarEnHoja = false): string | undefined {
   const pedida = acciones.find((accion) => accion.automatica && esPantalla(accion.pantalla))
   if (!pedida || !esPantalla(pedida.pantalla)) return undefined
   if (pedida.pantalla !== useNavegacion.getState().pantalla) {
-    seguir(pedida)
+    seguir(pedida, achicarEnHoja)
     return `Abrí ${nombreDe(pedida.pantalla)}. Sigo aquí: llena los datos y pregúntame lo que necesites.`
   }
   // En la misma pantalla: se marca solo si esa parte está a la vista ahora (con un formulario
   // abierto, el botón de la pantalla no existe y no se busca)
   if (pedida.apartado && estaALaVista(pedida.apartado)) {
-    seguir(pedida)
+    seguir(pedida, achicarEnHoja)
     return 'Te lo marqué en la pantalla.'
   }
   return undefined
@@ -104,11 +112,9 @@ const BOTON_DEL_FORMULARIO: Record<FormularioLlenadoCable['tipo'], string> = {
  * Si la persona toca «Revisar la orden por guardar» en la hoja móvil, achica la hoja para destaparla.
  */
 function verBorrador(achicarEnHoja = false) {
-  const { pantalla, asistenteFlotante, llevarConAsistente, achicarAsistente } = useNavegacion.getState()
+  const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
   if (pantalla !== 'ventas' || !asistenteFlotante) llevarConAsistente('ventas')
-  if (achicarEnHoja && (window.matchMedia?.(`(width < ${ANCHO_COLUMNA})`).matches ?? false)) {
-    achicarAsistente()
-  }
+  if (achicarEnHoja) achicarSiEsHoja()
   void senalar(APARTADO_BORRADOR)
 }
 
@@ -284,10 +290,17 @@ function guardarVozActiva(activa: boolean) {
 function Conversacion({
   prefijo,
   vozLocal = false,
+  achicado = false,
+  vozActivaControl,
+  alCambiarVoz,
 }: {
   prefijo: 'asistente' | 'asistente-ventana'
   vozLocal?: boolean
+  achicado?: boolean
+  vozActivaControl?: boolean
+  alCambiarVoz?: (activa: boolean) => void
 }) {
+  const esVentana = prefijo === 'asistente-ventana'
   const proyecto = useSesion((estado) => estado.proyecto)
   const esReal = useSesion((estado) => estado.esReal)
   const {
@@ -304,7 +317,8 @@ function Conversacion({
   } = useConversacion()
   const [avisoMemoria, setAvisoMemoria] = useState<string | null>(null)
   const [avisoFluido, setAvisoFluido] = useState<string | null>(null)
-  const [vozActiva, setVozActiva] = useState(leerVozActiva)
+  const [vozActivaInterna, setVozActivaInterna] = useState(leerVozActiva)
+  const vozActiva = vozActivaControl ?? vozActivaInterna
   const [conversacionVoz, setConversacionVoz] = useState(false)
   const conversacionVozRef = useRef(false)
   const borradorPendiente = useBorradorAsistente((estado) => estado.borrador)
@@ -422,10 +436,11 @@ function Conversacion({
         const destino = PANTALLA_DEL_FORMULARIO[formulario.tipo]
         const { pantalla, asistenteFlotante, llevarConAsistente } = useNavegacion.getState()
         if (pantalla !== destino || !asistenteFlotante) llevarConAsistente(destino)
+        if (esVentana) achicarSiEsHoja()
       }
       if (items.length > 0 && proyecto) {
         useBorradorAsistente.getState().poner(proyecto, items, respuesta.borrador?.para)
-        verBorrador()
+        verBorrador(esVentana)
       }
       // "Guárdala" con la orden esperando (Orden 7): la app pregunta y decide la persona
       const confirmar = respuesta.pedir_confirmacion && items.length === 0
@@ -449,7 +464,7 @@ function Conversacion({
             ? `Lo dejé llenado en ${nombreDe(PANTALLA_DEL_FORMULARIO[formulario.tipo])}. Revísalo y toca «${BOTON_DEL_FORMULARIO[formulario.tipo]}»: hasta entonces no se guarda nada.`
             : items.length > 0
               ? 'La orden está en Ventas, arriba. Hasta que toques «Guardar orden» no se guarda nada.'
-              : hacerSolo(respuesta.acciones),
+              : hacerSolo(respuesta.acciones, esVentana),
       })
       if (!confirmar) {
         if (voz.soportado && (vozActiva || dicho)) {
@@ -525,7 +540,31 @@ function Conversacion({
     setPregunta(retirarDesde(indice))
     document.getElementById(`${prefijo}-pregunta`)?.focus()
   }
+  const terminarVoz = () => {
+    limpiarReapertura()
+    ponerConversacionVoz(false)
+    dictado.cancelar()
+    voz.callar()
+  }
+
+  const alternarVozSalida = () => {
+    const siguiente = !vozActiva
+    if (alCambiarVoz) alCambiarVoz(siguiente)
+    else {
+      setVozActivaInterna(siguiente)
+      guardarVozActiva(siguiente)
+    }
+    if (!siguiente) voz.callar()
+    else voz.desbloquear()
+  }
+
+  // Si desde la barra de Opciones apagan la voz mientras habla, calla al instante
+  useEffect(() => {
+    if (!vozActiva) voz.callar()
+  }, [vozActiva, voz])
+
   const ultimoDelOperador = mensajes.map((m) => m.quienHabla).lastIndexOf('operador')
+  const ultimoDelAsistente = mensajes.map((m) => m.quienHabla).lastIndexOf('asistente')
 
   const valorar = (indice: number, util: boolean) => {
     const mensaje = mensajes[indice]
@@ -545,6 +584,102 @@ function Conversacion({
   }
 
   const soloSaludo = mensajes.length === 1
+
+  // Hoja achicada en teléfono/tablet: barra viva compacta para seguir hablando, oír la
+  // respuesta y ver la pantalla de atrás mientras se mueve o señala algo (sin perder el hilo).
+  if (esVentana && achicado) {
+    const ultimoAsistente = [...mensajes].reverse().find((m) => m.quienHabla === 'asistente')
+    const textoEstado = dictado.escuchando
+      ? dictado.entendido
+        ? `«${dictado.entendido}»`
+        : dictado.oyendo
+          ? 'Te oigo…'
+          : 'Escuchando…'
+      : voz.hablando
+        ? fraseQueSuena || 'Respondiendo en voz…'
+        : enviando
+          ? 'Pensando…'
+          : dictado.aviso
+            ? dictado.aviso
+            : avisoFluido
+              ? avisoFluido
+              : mensajes.length > 1 && ultimoAsistente
+                ? ultimoAsistente.texto
+                : 'Toca «Hablar» para seguir sin agrandar.'
+
+    return (
+      <div className={estilos.barraMinimizada} data-ai-id="asistente-ventana.barra-min">
+        <div className={estilos.estadoMin} role="status" aria-live="polite">
+          {dictado.escuchando && (
+            <span
+              className={`${estilos.ondas} ${dictado.oyendo ? estilos.oyendoOndas : ''}`}
+              aria-hidden="true"
+            >
+              <span />
+              <span />
+              <span />
+            </span>
+          )}
+          <span className={estilos.textoMin}>{textoEstado}</span>
+        </div>
+        <div className={estilos.accionesMin}>
+          {dictado.escuchando ? (
+            <>
+              <Boton aiId={`${prefijo}.hablar`} variante="secundario" presionado onClick={dictado.detener}>
+                Listo, enviar
+              </Boton>
+              {conversacionVoz && (
+                <Boton aiId={`${prefijo}.terminar-voz`} variante="discreto" onClick={terminarVoz}>
+                  Parar
+                </Boton>
+              )}
+            </>
+          ) : voz.hablando ? (
+            <>
+              {dictado.soportado && (
+                <Boton aiId={`${prefijo}.interrumpir`} variante="secundario" onClick={empezarHablar}>
+                  Hablar
+                </Boton>
+              )}
+              <Boton
+                aiId={`${prefijo}.callar`}
+                variante="discreto"
+                onClick={() => {
+                  limpiarReapertura()
+                  ponerConversacionVoz(false)
+                  voz.callar()
+                }}
+              >
+                Callar
+              </Boton>
+            </>
+          ) : dictado.pidiendoPermiso ? (
+            <Boton aiId={`${prefijo}.hablar`} variante="secundario" deshabilitado>
+              Abriendo…
+            </Boton>
+          ) : (
+            dictado.soportado && (
+              <>
+                <Boton
+                  aiId={`${prefijo}.hablar`}
+                  variante="ia"
+                  deshabilitado={enviando}
+                  onClick={empezarHablar}
+                >
+                  Hablar
+                </Boton>
+                {conversacionVoz && (
+                  <Boton aiId={`${prefijo}.terminar-voz`} variante="discreto" onClick={terminarVoz}>
+                    Terminar
+                  </Boton>
+                )}
+              </>
+            )
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -616,27 +751,33 @@ function Conversacion({
                   key={destino}
                   aiId={`${prefijo}.accion-${indice}-${destino}`}
                   variante="secundario"
-                  onClick={() => seguir(accion)}
+                  onClick={() => seguir(accion, esVentana)}
                 >
                   {accion.etiqueta}
                 </Boton>
               )
             })}
-            {(mensaje.idRespuesta || (mensaje.quienHabla === 'asistente' && voz.soportado)) && (
+            {((!esVentana && Boolean(mensaje.idRespuesta)) ||
+              (mensaje.quienHabla === 'asistente' &&
+                voz.soportado &&
+                (!esVentana || (indice > 0 && indice === ultimoDelAsistente && !voz.hablando)))) && (
               <div className={estilos.valoracion}>
-                {mensaje.quienHabla === 'asistente' && voz.soportado && (
-                  <Boton
-                    aiId={`${prefijo}.escuchar-${indice}`}
-                    variante="discreto"
-                    onClick={() => {
-                      voz.desbloquear()
-                      voz.hablar(mensaje.texto, undefined, indice)
-                    }}
-                  >
-                    Escuchar
-                  </Boton>
-                )}
-                {mensaje.idRespuesta &&
+                {mensaje.quienHabla === 'asistente' &&
+                  voz.soportado &&
+                  (!esVentana || (indice > 0 && indice === ultimoDelAsistente && !voz.hablando)) && (
+                    <Boton
+                      aiId={`${prefijo}.escuchar-${indice}`}
+                      variante="discreto"
+                      onClick={() => {
+                        voz.desbloquear()
+                        voz.hablar(mensaje.texto, undefined, indice)
+                      }}
+                    >
+                      Escuchar
+                    </Boton>
+                  )}
+                {!esVentana &&
+                  mensaje.idRespuesta &&
                   (mensaje.valorada ? (
                     <span className={estilos.gracias}>Gracias por avisar.</span>
                   ) : (
@@ -726,45 +867,71 @@ function Conversacion({
           autoComplete="off"
         />
         <div className={estilos.botonesPregunta}>
-          {dictado.soportado && (
-            <Boton
-              aiId={`${prefijo}.hablar`}
-              variante="secundario"
-              deshabilitado={(enviando && !dictado.escuchando) || dictado.pidiendoPermiso}
-              presionado={dictado.escuchando}
-              onClick={dictado.escuchando ? dictado.detener : empezarHablar}
-            >
-              {dictado.escuchando
-                ? 'Listo, enviar'
-                : dictado.pidiendoPermiso
-                  ? 'Abriendo micrófono…'
-                  : 'Hablar'}
-            </Boton>
-          )}
-          <Boton
-            tipo="submit"
-            aiId={`${prefijo}.enviar`}
-            variante="ia"
-            deshabilitado={enviando || dictado.escuchando || !pregunta.trim()}
-            corto={prefijo === 'asistente' ? 'Enviar' : undefined}
-          >
-            {prefijo === 'asistente-ventana' ? 'Enviar' : 'Enviar pregunta'}
-          </Boton>
-          {voz.soportado && (
-            <Boton
-              aiId={`${prefijo}.voz`}
-              variante="discreto"
-              presionado={vozActiva}
-              onClick={() => {
-                const siguiente = !vozActiva
-                setVozActiva(siguiente)
-                guardarVozActiva(siguiente)
-                if (!siguiente) voz.callar()
-                else voz.desbloquear()
-              }}
-            >
-              {vozActiva ? 'Voz: sí' : 'Voz: no'}
-            </Boton>
+          {esVentana ? (
+            dictado.escuchando ? (
+              <Boton aiId={`${prefijo}.hablar`} variante="secundario" presionado onClick={dictado.detener}>
+                Listo, enviar
+              </Boton>
+            ) : dictado.pidiendoPermiso ? (
+              <Boton aiId={`${prefijo}.hablar`} variante="secundario" deshabilitado>
+                Abriendo…
+              </Boton>
+            ) : !dictado.soportado || pregunta.trim().length > 0 ? (
+              <Boton
+                tipo="submit"
+                aiId={`${prefijo}.enviar`}
+                variante="ia"
+                deshabilitado={enviando || !pregunta.trim()}
+              >
+                Enviar
+              </Boton>
+            ) : (
+              <Boton
+                aiId={`${prefijo}.hablar`}
+                variante="ia"
+                deshabilitado={enviando}
+                onClick={empezarHablar}
+              >
+                Hablar
+              </Boton>
+            )
+          ) : (
+            <>
+              {dictado.soportado && (
+                <Boton
+                  aiId={`${prefijo}.hablar`}
+                  variante="secundario"
+                  deshabilitado={(enviando && !dictado.escuchando) || dictado.pidiendoPermiso}
+                  presionado={dictado.escuchando}
+                  onClick={dictado.escuchando ? dictado.detener : empezarHablar}
+                >
+                  {dictado.escuchando
+                    ? 'Listo, enviar'
+                    : dictado.pidiendoPermiso
+                      ? 'Abriendo micrófono…'
+                      : 'Hablar'}
+                </Boton>
+              )}
+              <Boton
+                tipo="submit"
+                aiId={`${prefijo}.enviar`}
+                variante="ia"
+                deshabilitado={enviando || dictado.escuchando || !pregunta.trim()}
+                corto="Enviar"
+              >
+                Enviar pregunta
+              </Boton>
+              {voz.soportado && (
+                <Boton
+                  aiId={`${prefijo}.voz`}
+                  variante="discreto"
+                  presionado={vozActiva}
+                  onClick={alternarVozSalida}
+                >
+                  {vozActiva ? 'Voz: sí' : 'Voz: no'}
+                </Boton>
+              )}
+            </>
           )}
         </div>
         {/* Junto a «Hablar»: en la hoja del teléfono, más abajo no se ve */}
@@ -786,8 +953,8 @@ function Conversacion({
           role="status"
           aria-live="polite"
         >
-          <strong>Respondiendo en voz…</strong>
-          {fraseQueSuena && (
+          <strong>{esVentana ? 'Leyendo…' : 'Respondiendo en voz…'}</strong>
+          {!esVentana && fraseQueSuena && (
             <p className={estilos.subtitulo} data-ai-id={`${prefijo}.subtitulo`}>
               {fraseQueSuena}
             </p>
@@ -795,7 +962,7 @@ function Conversacion({
           <div className={estilos.botonesVoz}>
             {dictado.soportado && (
               <Boton aiId={`${prefijo}.interrumpir`} variante="secundario" onClick={empezarHablar}>
-                Hablar ahora
+                {esVentana ? 'Hablar' : 'Hablar ahora'}
               </Boton>
             )}
             <Boton
@@ -812,20 +979,11 @@ function Conversacion({
           </div>
         </div>
       )}
-      {conversacionVoz && !voz.hablando && (
+      {conversacionVoz && !voz.hablando && !dictado.escuchando && (
         <div className={estilos.estadoVoz} data-ai-id={`${prefijo}.modo-voz`}>
-          <span>Conversación por voz activa.</span>
-          <Boton
-            aiId={`${prefijo}.terminar-voz`}
-            variante="discreto"
-            onClick={() => {
-              limpiarReapertura()
-              ponerConversacionVoz(false)
-              dictado.cancelar()
-              voz.callar()
-            }}
-          >
-            Terminar conversación
+          <span>{esVentana ? 'Voz activa' : 'Conversación por voz activa.'}</span>
+          <Boton aiId={`${prefijo}.terminar-voz`} variante="discreto" onClick={terminarVoz}>
+            {esVentana ? 'Terminar' : 'Terminar conversación'}
           </Boton>
         </div>
       )}
@@ -834,6 +992,8 @@ function Conversacion({
           aiId={`${prefijo}.escuchando`}
           oyendo={dictado.oyendo}
           entendido={dictado.entendido}
+          compacto={esVentana}
+          alTerminar={conversacionVoz ? terminarVoz : undefined}
         />
       )}
       {avisoMemoria && <Aviso tipo="error">{avisoMemoria}</Aviso>}
@@ -850,7 +1010,19 @@ function Conversacion({
  * mueven) y lo que va entendiendo. Con texto siempre, nunca solo un ícono; quieto si el
  * sistema pide menos movimiento.
  */
-function IndicadorEscucha({ aiId, oyendo, entendido }: { aiId: string; oyendo: boolean; entendido: string }) {
+function IndicadorEscucha({
+  aiId,
+  oyendo,
+  entendido,
+  compacto = false,
+  alTerminar,
+}: {
+  aiId: string
+  oyendo: boolean
+  entendido: string
+  compacto?: boolean
+  alTerminar?: () => void
+}) {
   return (
     <div
       className={`${estilos.escucha} ${oyendo ? estilos.oyendo : ''}`}
@@ -865,13 +1037,18 @@ function IndicadorEscucha({ aiId, oyendo, entendido }: { aiId: string; oyendo: b
         <span />
       </span>
       <span className={estilos.textoEscucha}>
-        <strong>{oyendo ? 'Te oigo…' : 'Te escucho… habla ahora'}</strong>
+        <strong>{oyendo ? 'Te oigo…' : compacto ? 'Escuchando…' : 'Te escucho… habla ahora'}</strong>
         {entendido ? (
           <span className={estilos.entendido}>«{entendido}»</span>
-        ) : (
+        ) : compacto ? null : (
           <span>Al terminar de hablar se envía solo. Si salió mal, toca «Corregir».</span>
         )}
       </span>
+      {compacto && alTerminar && (
+        <Boton aiId="asistente-ventana.terminar-voz" variante="discreto" onClick={alTerminar}>
+          Terminar
+        </Boton>
+      )}
     </div>
   )
 }
@@ -971,7 +1148,16 @@ export function AsistenteFlotante() {
   const alternarAchicado = useNavegacion((estado) => estado.alternarAchicado)
   const { mensajes, enviando, empezarDeNuevo } = useConversacion()
   const [estado] = useEstadoAsistente()
+  const [opcionesAbiertas, setOpcionesAbiertas] = useState(false)
+  const [vozActiva, setVozActiva] = useState(leerVozActiva)
   const panel = useRef<HTMLElement>(null)
+  const vozSoportada =
+    typeof window !== 'undefined' && ('speechSynthesis' in window || Boolean(estado?.voz_local))
+
+  const cambiarVoz = (activa: boolean) => {
+    setVozActiva(activa)
+    guardarVozActiva(activa)
+  }
 
   useEffect(() => {
     panel.current?.focus()
@@ -1023,43 +1209,76 @@ export function AsistenteFlotante() {
           Asistente
         </h2>
         <div className={estilos.accionesVentana}>
+          {!achicado && (
+            <Boton
+              aiId="asistente-ventana.opciones"
+              variante="discreto"
+              presionado={opcionesAbiertas}
+              aria-expanded={opcionesAbiertas}
+              onClick={() => setOpcionesAbiertas((antes) => !antes)}
+            >
+              Opciones
+            </Boton>
+          )}
           {/* Solo en la hoja de abajo: en la columna de la derecha no tapa nada */}
           <span className={estilos.soloHoja}>
             <Boton aiId="asistente-ventana.achicar" variante="discreto" onClick={alternarAchicado}>
               {achicado ? 'Agrandar' : 'Achicar'}
             </Boton>
           </span>
-          {/* En el teléfono la hoja ya ocupa casi todo: el apartado completo sigue en el menú */}
-          <span className={estilos.noEnTelefono}>
-            <Boton aiId="asistente-ventana.ampliar" variante="discreto" onClick={() => irA('asistente')}>
-              Pantalla completa
-            </Boton>
-          </span>
-          {mensajes.length > 1 && (
-            <Boton
-              aiId="asistente-ventana.limpiar"
-              variante="discreto"
-              deshabilitado={enviando}
-              onClick={empezarDeNuevo}
-            >
-              Limpiar
-            </Boton>
-          )}
           <Boton aiId="asistente-ventana.cerrar" variante="discreto" onClick={cerrar}>
             Cerrar
           </Boton>
         </div>
       </header>
-      {achicado ? null : sinLlave ? (
-        <div className={estilos.cuerpoVentana}>
-          <Nota>Falta configurar la llave del Asistente.</Nota>
-          <Boton aiId="asistente-ventana.configurar" variante="ia" onClick={() => irA('asistente')}>
-            Configurar el Asistente
+      {opcionesAbiertas && !achicado && (
+        <div className={estilos.barraOpciones} data-ai-id="asistente-ventana.barra-opciones">
+          {vozSoportada && (
+            <Boton
+              aiId="asistente-ventana.voz"
+              variante="discreto"
+              presionado={vozActiva}
+              onClick={() => cambiarVoz(!vozActiva)}
+            >
+              {vozActiva ? 'Voz: sí' : 'Voz: no'}
+            </Boton>
+          )}
+          {mensajes.length > 1 && (
+            <Boton
+              aiId="asistente-ventana.limpiar"
+              variante="discreto"
+              deshabilitado={enviando}
+              onClick={() => {
+                empezarDeNuevo()
+                setOpcionesAbiertas(false)
+              }}
+            >
+              Limpiar
+            </Boton>
+          )}
+          <Boton aiId="asistente-ventana.ampliar" variante="discreto" onClick={() => irA('asistente')}>
+            Pantalla completa
           </Boton>
         </div>
+      )}
+      {sinLlave ? (
+        achicado ? null : (
+          <div className={estilos.cuerpoVentana}>
+            <Nota>Falta configurar la llave del Asistente.</Nota>
+            <Boton aiId="asistente-ventana.configurar" variante="ia" onClick={() => irA('asistente')}>
+              Configurar el Asistente
+            </Boton>
+          </div>
+        )
       ) : (
-        <div className={estilos.cuerpoVentana}>
-          <Conversacion prefijo="asistente-ventana" vozLocal={estado?.voz_local ?? false} />
+        <div className={achicado ? estilos.cuerpoAchicado : estilos.cuerpoVentana}>
+          <Conversacion
+            prefijo="asistente-ventana"
+            vozLocal={estado?.voz_local ?? false}
+            achicado={achicado}
+            vozActivaControl={vozActiva}
+            alCambiarVoz={cambiarVoz}
+          />
         </div>
       )}
     </section>

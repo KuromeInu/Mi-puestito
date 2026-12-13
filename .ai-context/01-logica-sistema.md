@@ -232,8 +232,7 @@ Asistente lee el texto en voz alta (Piper local vía `POST /api/asistente/hablar
 `speechSynthesis` en `es-PE`; se controla con **«Voz: sí/no»**, **«Escuchar»**, **«Hablar ahora»**, **«Callar»** y
 **«Terminar conversación»**) y reabre el micrófono en modo fluido hasta que se detenga, haya silencio (`no-speech`),
 se escriba/corrija o se abra «¿Guardo la venta…?». En el teléfono la
-hoja del Asistente se achica al tocar la pantalla de atrás; ese toque solo achica y no ejecuta el botón de atrás (y también al tocar **«Revisar la orden por guardar»**,
-anunciando en el chat al volver a abrirla si la orden se guardó mientras estaba achicada); las preguntas sugeridas van
+hoja del Asistente se achica al tocar la pantalla de atrás (ese toque solo achica y no ejecuta el botón de atrás) y también al guiar, resaltar o llenar una orden/formulario en hoja móvil, dejando ver la navegación y el scroll; al achicarse mantiene montada la conversación con barra viva (`asistente-ventana.barra-min`: estado/subtítulo + **«Hablar»** / **«Callar»** / **«Terminar»**). En la hoja expandida, las acciones secundarias (**«Voz: sí/no»**, **«Limpiar»**, **«Pantalla completa»**) pasan a **«Opciones»** y abajo queda un solo botón contextual (**«Hablar»** cuando la caja está vacía o **«Enviar»** al escribir) para dar prioridad a los mensajes. Las preguntas sugeridas van
 en una fila que se desliza y
 «Lo que recuerda de tu negocio» está arriba, junto a «Usar en ventana» y «Limpiar conversación».
   Si el modelo da un monto sin respaldo y el operador NO preguntó por dinero («¿cómo creo un producto?»), se

@@ -25,8 +25,8 @@ Si el operador pide ir o hacer algo, abre la pantalla solo; si pregunta dónde e
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Preguntar                                         | Campo "Escribe tu pregunta" + **Enviar pregunta**, o tocar una pregunta sugerida                                                                                                                                                                       |
 | Empezar de cero (en la pantalla y en la ventana)  | **Limpiar conversación**                                                                                                                                                                                                                               |
-| Pasar a ventana o a pantalla completa             | **Usar en ventana mientras trabajo** / **Pantalla completa**; **Cerrar**                                                                                                                                                                               |
-| Ver la pantalla de atrás (teléfono/tablet)        | **Achicar** / **Agrandar**                                                                                                                                                                                                                             |
+| Pasar a ventana o a pantalla completa             | **Usar en ventana mientras trabajo**; en ventana: **Opciones** → **Pantalla completa**, **Limpiar**, **Voz: sí/no**; **Cerrar**                                                                                                                        |
+| Ver la pantalla de atrás e interactuar achicado   | **Achicar** / **Agrandar** (achicada conserva el micrófono, la voz y la guía con barra viva abajo)                                                                                                                                                     |
 | Ir a la pantalla que el Asistente sugiere         | Botón con texto completo ("Ir a Ventas"), solo de la lista blanca                                                                                                                                                                                      |
 | Ver la parte que el Asistente señala              | Botón "Muéstrame el botón Nuevo pedido": lleva y marca esa parte 4 s                                                                                                                                                                                   |
 | Hablar y conversar por voz                        | **Hablar** / **Listo, enviar**: envía solo al terminar, responde en voz alta y sigue escuchando (**Hablar ahora**, **Callar**, **Terminar conversación**, **Voz: sí / Voz: no**, **Escuchar** por respuesta); **Corregir** retira y devuelve a la caja |
@@ -53,8 +53,9 @@ marca el `data-ai-id` indicado con `senalar.ts` (atributo `data-resaltado`, esti
 respuesta dice qué hizo: "Abrí Compras. Sigo aquí…" o "Te lo marqué en la pantalla."
 
 En la ventana los `data-ai-id` llevan el prefijo `asistente-ventana` (`asistente-ventana.pregunta`,
-`asistente-ventana.accion-<n>-<pantalla>`, `asistente-ventana.achicar`, `asistente-ventana.ampliar`,
-`asistente-ventana.cerrar`…). Además `<prefijo>.hablar`, `<prefijo>.voz`, `<prefijo>.hablando`,
+`asistente-ventana.accion-<n>-<pantalla>`, `asistente-ventana.opciones`, `asistente-ventana.barra-opciones`,
+`asistente-ventana.barra-min`, `asistente-ventana.achicar`, `asistente-ventana.ampliar`,
+`asistente-ventana.cerrar`…). Además `<prefijo>.hablar`, `<prefijo>.enviar` (en la ventana alterna en un solo botón contextual), `<prefijo>.voz`, `<prefijo>.hablando`,
 `<prefijo>.interrumpir`, `<prefijo>.callar`, `<prefijo>.modo-voz`, `<prefijo>.terminar-voz`,
 `<prefijo>.aviso-fluido`, `<prefijo>.escuchar-<n>`, `<prefijo>.producto-<n>-<m>` (enlace a un producto) y
 `<prefijo>.ver-borrador-<n>`.

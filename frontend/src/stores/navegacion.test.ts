@@ -72,6 +72,16 @@ describe('navegación entre pantallas', () => {
     expect(estado.asistenteAchicado).toBe(false)
   })
 
+  it('si la ventana ya estaba achicada, llevarConAsistente navega sin volver a tapar la pantalla', () => {
+    useNavegacion.getState().irA('caja')
+    useNavegacion.setState({ asistenteFlotante: true, asistenteAchicado: true })
+    useNavegacion.getState().llevarConAsistente('ventas')
+    const estado = useNavegacion.getState()
+    expect(estado.pantalla).toBe('ventas')
+    expect(estado.asistenteFlotante).toBe(true)
+    expect(estado.asistenteAchicado).toBe(true)
+  })
+
   it('la ventana se achica a su barra y se vuelve a agrandar', () => {
     useNavegacion.setState({ asistenteFlotante: true, asistenteAchicado: false })
     useNavegacion.getState().alternarAchicado()
