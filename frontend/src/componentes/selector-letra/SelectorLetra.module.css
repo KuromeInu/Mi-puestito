@@ -102,6 +102,9 @@
 .opcion[data-tam='muygrande'] {
   font-size: 1.3rem;
 }
+.opcion[data-tam='extragrande'] {
+  font-size: 1.55rem;
+}
 
 .activo {
   background: var(--color-accion);

@@ -10,10 +10,10 @@ describe('SelectorLetra (Orden 13, A6/A7)', () => {
   })
   afterEach(cleanup)
 
-  it('con letra Normal en ventana ancha muestra los tres «Aa» a la vista', () => {
+  it('con «Mi letra» en ventana ancha muestra los cuatro «Aa» a la vista', () => {
     render(<SelectorLetra aiId="barra" />)
     expect(screen.getByRole('group', { name: 'Tamaño de letra' })).toBeDefined()
-    expect(screen.getAllByRole('button')).toHaveLength(3)
+    expect(screen.getAllByRole('button')).toHaveLength(4)
   })
 
   it('con letra grande es UN botón «Aa Letra» (se anuncia «Letra: Grande») que abre las tres opciones y se cierra al elegir', () => {
@@ -24,7 +24,7 @@ describe('SelectorLetra (Orden 13, A6/A7)', () => {
 
     fireEvent.click(elegir)
     expect(elegir.getAttribute('aria-expanded')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: /Muy grande/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Aa\s*Muy grande/ }))
     expect(usePreferencias.getState().tamanoLetra).toBe('muygrande')
     expect(screen.queryByRole('group', { name: 'Tamaño de letra' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Letra: Muy grande' })).toBeDefined()

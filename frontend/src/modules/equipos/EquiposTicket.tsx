@@ -6,6 +6,7 @@ import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { Pantalla } from '../../ui/Pantalla'
 import estilos from './EquiposTicket.module.css'
+import { ProbarPermisos } from './ProbarPermisos'
 
 /**
  * Equipos y ticket (pedido del owner, 2026-12-12), solo para el dueño. Muestra qué equipos
@@ -172,6 +173,8 @@ export function EquiposTicket() {
           </Aviso>
         )}
       </Tarjeta>
+
+      <ProbarPermisos />
 
       <Tarjeta aiId="equipos.ticket">
         <TituloSeccion>Lo que dice el ticket</TituloSeccion>

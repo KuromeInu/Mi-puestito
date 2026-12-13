@@ -312,7 +312,8 @@
   }
 
   /* Con letra muy grande todo ocupa más: la hoja sube para que la conversación siga legible */
-  :global(html[data-letra='muygrande']) .ventana:not(.achicada) {
+  :global(html[data-letra='muygrande']) .ventana:not(.achicada),
+  :global(html[data-letra='extragrande']) .ventana:not(.achicada) {
     height: var(--alto-hoja-muygrande);
   }
 }

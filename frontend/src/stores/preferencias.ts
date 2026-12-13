@@ -18,12 +18,15 @@ import { create } from 'zustand'
  * preferencias duran mientras la app esté abierta, sin romper nada.
  */
 
-export type TamanoLetra = 'normal' | 'grande' | 'muygrande'
+// 'normal' es «Mi letra»: la misma que la persona ya usa en su teléfono o computadora (owner,
+// 2026-12-12). Se conserva el valor 'normal' para no perder lo guardado en los dispositivos
+export type TamanoLetra = 'normal' | 'grande' | 'muygrande' | 'extragrande'
 
 export const TAMANOS_LETRA: { valor: TamanoLetra; etiqueta: string }[] = [
-  { valor: 'normal', etiqueta: 'Normal' },
+  { valor: 'normal', etiqueta: 'Mi letra' },
   { valor: 'grande', etiqueta: 'Grande' },
   { valor: 'muygrande', etiqueta: 'Muy grande' },
+  { valor: 'extragrande', etiqueta: 'Extra grande' },
 ]
 
 interface Guardadas {
@@ -67,7 +70,7 @@ function escribir(clave: string, datos: Guardadas) {
 }
 
 function aplicarTamanoLetra(tamano: TamanoLetra) {
-  // tokens-producto.css define html[data-letra="…"]; sin atributo aplica Normal (16 px en teléfono, 20 px en laptop)
+  // tokens-producto.css define html[data-letra="…"]; sin atributo aplica «Mi letra» (la del teléfono o computadora)
   if (tamano === 'normal') {
     delete document.documentElement.dataset.letra
   } else {

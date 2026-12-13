@@ -240,6 +240,9 @@ en una fila que se desliza y
   quitan solo esas frases y llega el resto; si no queda nada útil, «No te entendí bien…» sin llevar a la Caja.
   «No tengo esa cifra» y el botón a la Caja quedan para cuando sí preguntó una cifra. La guía del modelo
   describe Productos (cómo crear uno), Ingresos, Salidas sin venta, Traslados y Puestos y estantes.
+- **Probar micrófono y cámara** (Equipos y ticket): pide cada uno al navegador de ese equipo y dice en palabras qué
+  respondió (permitido, negado con qué tocar, sin conexión segura, ocupado o sin el aparato). Sirve para saber por qué
+  un teléfono no muestra la pregunta de permiso.
 (y la orden que haya llenado) y lo devuelve a la caja. «Limpiar» se puede deshacer durante 10 s.
 
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",

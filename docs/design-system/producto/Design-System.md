@@ -30,12 +30,11 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 ## 2. Tipografía
 
 - **Familia única: Lexend** — diseñada para mejorar la lectura en personas con baja fluidez lectora (nuestro [[Publico-Objetivo]]).
-- **Todo en `rem`**, nunca en px (salvo bordes y sombras). La raíz **se adapta a la pantalla**: en Normal mide ~16px en un
-  teléfono de 375px y 20px desde una laptop (≥ 1024px), y parte de la letra que la persona eligió en su teléfono o navegador.
-  Toda la UI escala desde la raíz — ver selector de tamaño (sección 5). Las medidas de la tabla son en laptop.
+- **Todo en `rem`**, nunca en px (salvo bordes y sombras). La raíz por defecto es **«Mi letra»: la misma letra que la
+  persona ya usa en su teléfono o computadora** (100 %). Toda la UI escala desde la raíz — ver selector (sección 5).
 - **Números tabulares** (`font-variant-numeric: tabular-nums`) en todos los montos.
 
-| Elemento                           | Tamaño (en Normal) | Peso    |
+| Elemento                           | Tamaño (raíz de 20px) | Peso    |
 | ---------------------------------- | ------------------ | ------- |
 | Monto principal (caja)             | 2.5rem (50px)      | 700     |
 | Título de página                   | 1.8rem (36px)      | 700     |
@@ -65,13 +64,14 @@ Documento de diseño centralizado y **fuente de verdad visual** del proyecto: si
 ## 5. Selector de tamaño de letra (decisión de UX)
 
 - **Presente en toda la experiencia**, en la barra superior fija — nunca enterrado en configuración.
-- Tres niveles: Normal, Grande (×1.15) y Muy grande (×1.35): 16 / 18 / 22px en teléfono y 20 / 23 / 27px en laptop.
-  Cada botón muestra "Aa" al tamaño real. Con letra Normal
-  en ventana ancha los tres van a la vista; con letra grande o en ventana angosta pasan a **un botón «Letra: Grande»**
-  que abre los tres debajo, para que la barra quede en una fila (ADR-072). En la pantalla de ingreso, los tres a la vista.
+- Cuatro niveles: **Mi letra** (la del equipo, por defecto), Grande, Muy grande y Extra grande (desde ×1.15, ×1.35 y
+  ×1.6 de la letra del equipo, que crecen un poco con pantallas anchas: en teléfono ~18/22/26px, en laptop 23/27/32px).
+  Cada botón muestra "Aa" al tamaño real. Con «Mi letra»
+  en ventana ancha los cuatro van a la vista; con letra grande o en ventana angosta pasan a **un botón «Letra: Grande»**
+  que abre los cuatro debajo, para que la barra quede en una fila (ADR-072). En la pantalla de ingreso, los cuatro a la vista.
 - Cambia el `font-size` de la raíz → **toda la interfaz re-escala** proporcionalmente.
 - **Persistencia (ADR-072):** se guarda en el dispositivo por negocio y persona: cada quien la encuentra igual al volver a
-  entrar. La pantalla de ingreso usa la última letra elegida en ese dispositivo. Por defecto, Normal.
+  entrar. La pantalla de ingreso usa la última letra elegida en ese dispositivo. Por defecto, «Mi letra».
 
 ## 6. Menú lateral y barra superior
 
@@ -101,7 +101,7 @@ adultos mayores) y de las pautas WCAG 2.2:
   nombre y explicación. El más usado (Registrar venta) va relleno; en teléfono ocupa la fila entera.
 - **Nada escondido:** sin gestos, sin menús de tres puntos, sin íconos sin texto. Lo destructivo pide confirmar en dos
   pasos con palabras ("Sí, reiniciar" / "No, dejarlo así").
-- **Controles grandes y separados:** mínimo `--tactil-min` (56 px en Normal); las opciones del menú y los accesos, más.
+- **Controles grandes y separados:** mínimo `--tactil-min` (56 px con letra de 16 px); las opciones del menú y los accesos, más.
 - **Lenguaje de la persona, no del sistema:** "Anotar un pago", "Llegó un pedido", "Cuánto te queda".
 - **Volver al inicio siempre a mano:** el menú lateral está a la vista en pantalla ancha y a un toque en la angosta.
 

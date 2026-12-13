@@ -26,7 +26,8 @@
   }
 
   /* La hoja sube con letra muy grande (componentes/asistente): el espacio también */
-  :global(html[data-letra='muygrande']) .conHoja .contenido {
+  :global(html[data-letra='muygrande']) .conHoja .contenido,
+  :global(html[data-letra='extragrande']) .conHoja .contenido {
     --hueco-inferior: var(--alto-hoja-muygrande);
   }
 }

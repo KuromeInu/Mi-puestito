@@ -16,8 +16,12 @@ const raiz = (selector: string) =>
   )?.[1]
 
 describe('letra de la raíz', () => {
-  it.each(['html', 'html[data-letra="grande"]', 'html[data-letra="muygrande"]'])(
-    '%s se adapta a la pantalla y nunca está fija en px',
+  it('«Mi letra» es la del teléfono o computadora: 100 %, nunca un px fijo (owner, 2026-12-12)', () => {
+    expect(raiz('html')).toBe('100%')
+  })
+
+  it.each(['html[data-letra="grande"]', 'html[data-letra="muygrande"]', 'html[data-letra="extragrande"]'])(
+    '%s parte de la letra del equipo, crece con la pantalla y nunca está fija en px',
     (selector) => {
       const valor = raiz(selector)
       expect(valor, `falta font-size en ${selector}`).toBeTruthy()
@@ -27,11 +31,19 @@ describe('letra de la raíz', () => {
     },
   )
 
-  it('en un teléfono Normal ronda 16 px y en laptop llega a 20 px', () => {
+  it('cada nivel es más grande que el anterior, en el teléfono y en la laptop', () => {
     // clamp(min, base + k·vw, max) con 1rem = 16 px
-    const [min, base, k, max] = ((raiz('html') ?? '').match(/[\d.]+/g) ?? []).map(Number)
-    const enPx = (ancho: number) => Math.min(max * 16, Math.max(min * 16, base * 16 + (k * ancho) / 100))
-    expect(enPx(375)).toBeLessThanOrEqual(17)
-    expect(enPx(1366)).toBe(20)
+    const enPx = (selector: string, ancho: number) => {
+      const [min, base, k, max] = ((raiz(selector) ?? '').match(/[\d.]+/g) ?? []).map(Number)
+      return Math.min(max * 16, Math.max(min * 16, base * 16 + (k * ancho) / 100))
+    }
+    for (const ancho of [375, 1366]) {
+      const tamanos = ['grande', 'muygrande', 'extragrande'].map((t) =>
+        enPx(`html[data-letra="${t}"]`, ancho),
+      )
+      expect(tamanos[0]).toBeGreaterThan(16)
+      expect(tamanos[1]).toBeGreaterThan(tamanos[0])
+      expect(tamanos[2]).toBeGreaterThan(tamanos[1])
+    }
   })
 })

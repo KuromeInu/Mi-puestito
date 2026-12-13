@@ -82,14 +82,14 @@
 }
 
 /* El tamaño de letra vive en la raíz: toda la UI está en rem y se re-escala desde aquí.
-   La raíz se adapta al ancho de la pantalla (pedido del owner, 2026-12-12): en un teléfono de
-   375 px Normal mide ~16 px y en una laptop (≥ 1024 px) llega a 20 px, como antes. Parte de
-   1rem = la letra que la persona eligió en su navegador o su teléfono, así que también respeta
-   esa preferencia. Grande y Muy grande son la misma curva x1.15 y x1.35.
+   «Mi letra» (data-letra ausente o 'normal') es la letra que la persona ya eligió en su teléfono o
+   computadora: 100 % (pedido del owner, 2026-12-12). Grande, Muy grande y Extra grande parten de
+   ella y crecen un poco con el ancho de la pantalla (clamp), sin verse gigantes en el teléfono.
    El selector de tamaño de letra cambia data-letra (ADR-072). */
-html { font-size: clamp(1rem, 0.875rem + 0.6vw, 1.25rem); }                       /* Normal: 16 → 20 px */
+html { font-size: 100%; }                                                          /* «Mi letra»: la del teléfono o computadora */
 html[data-letra="grande"]    { font-size: clamp(1.15rem, 1rem + 0.7vw, 1.4375rem); }   /* 18 → 23 px */
 html[data-letra="muygrande"] { font-size: clamp(1.35rem, 1.2rem + 0.8vw, 1.6875rem); } /* 22 → 27 px */
+html[data-letra="extragrande"] { font-size: clamp(1.6rem, 1.45rem + 0.9vw, 2rem); }   /* 26 → 32 px */
 
 body { font-family: var(--tipo-cuerpo); background: var(--color-fondo); color: var(--color-tinta); }
 
