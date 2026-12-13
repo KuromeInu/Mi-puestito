@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Boton } from '../../ui/componentes'
 import { Icono } from '../../ui/iconos'
+import { activarFlashPorDefecto, type ControlFlash } from './linterna'
 import estilos from './EscanearCodigo.module.css'
 
 /**
@@ -133,6 +134,8 @@ function VisorFoto({
 }) {
   const video = useRef<HTMLVideoElement>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [controlFlash, setControlFlash] = useState<ControlFlash | null>(null)
+  const [flashActivo, setFlashActivo] = useState(false)
 
   useEffect(() => {
     let flujo: MediaStream | null = null
@@ -147,6 +150,11 @@ function VisorFoto({
         }
         video.current.srcObject = abierto
         await video.current.play().catch(() => {})
+        const control = await activarFlashPorDefecto(abierto)
+        if (activo) {
+          setControlFlash(control)
+          setFlashActivo(control.flashActivo)
+        }
       })
       .catch(() => {
         if (activo) setAviso('No pude abrir la cámara. Puedes elegir una foto guardada.')
@@ -156,6 +164,13 @@ function VisorFoto({
       flujo?.getTracks().forEach((pista) => pista.stop())
     }
   }, [])
+
+  const alternarFlash = async () => {
+    if (!controlFlash) return
+    const siguiente = !flashActivo
+    const aplicado = await controlFlash.cambiarFlash(siguiente)
+    setFlashActivo(siguiente ? aplicado : false)
+  }
 
   const capturar = () => {
     const nodo = video.current
@@ -193,6 +208,11 @@ function VisorFoto({
           {!aviso && (
             <Boton aiId={`${aiId}-capturar`} onClick={capturar}>
               Tomar foto
+            </Boton>
+          )}
+          {controlFlash?.soportaFlash && !aviso && (
+            <Boton aiId={`${aiId}-flash`} variante="secundario" onClick={() => void alternarFlash()}>
+              {flashActivo ? 'Apagar flash' : 'Encender flash'}
             </Boton>
           )}
           <Boton aiId={`${aiId}-archivo`} variante="secundario" onClick={alElegirArchivo}>

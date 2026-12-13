@@ -19,14 +19,16 @@ stock al vender, pero no entra aquí.
 
 ## Qué acciones permite
 
-| Acción                         | Botón                                                                                                                                                |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Registrar un producto          | **Nuevo producto** (escanea o escribe código de barras primero, valida sugerencia web o completa manual y toma foto opcional) → **Guardar producto** |
-| Corregir el stock con la vista | **Contar lo que hay** → **Guardar conteo**                                                                                                           |
-| Algo salió sin venderse        | **Salida sin venta** → causa → **Guardar salida**                                                                                                    |
-| Precio de venta y aviso        | **Cambiar precio o mínimo** → **Guardar cambios**                                                                                                    |
-| Por qué cambió el stock        | **Ver historial**                                                                                                                                    |
-| Ver lo que se acaba            | **Solo lo que queda poco**                                                                                                                           |
+| Acción                         | Botón                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registrar un producto          | **Nuevo producto** (escanea o escribe código de barras primero, valida sugerencia web o completa manual y toma foto opcional) → **Guardar producto** → opcional **Inventariar en un stand** |
+| Inventariar en stand           | **Inventariar en stand** (`InventariarEnStand`) → escanear QR del stand → escanear unidades o ingresar cantidad + caducidad → **Guardar inventariado**                                      |
+| Ver movimientos del día        | **Kardex diario** (`KardexDiario`): filtro por fecha, stand, producto u operario                                                                                                            |
+| Corregir el stock con la vista | **Contar lo que hay** → **Guardar conteo**                                                                                                                                                  |
+| Algo salió sin venderse        | **Salida sin venta** → causa → **Guardar salida**                                                                                                                                           |
+| Precio de venta y aviso        | **Cambiar precio o mínimo** → **Guardar cambios**                                                                                                                                           |
+| Por qué cambió el stock        | **Ver historial**                                                                                                                                                                           |
+| Ver lo que se acaba            | **Solo lo que queda poco**                                                                                                                                                                  |
 
 Todo se guarda sin red y se envía por la cola (`sincronizacion/cola.ts`); el stock se refleja al instante y el servidor
 lo confirma.
@@ -53,7 +55,7 @@ también ofrece `ingreso(...)` y `stockEnPuesto(...)`, que usan las pantallas de
 
 ## Costo, vencimiento, código de barras y foto (D-22)
 
-- La tarjeta dice cuánto costó en la última compra y cuánto se gana por unidad, y avisa "Vence el …: véndelo primero"
+- La tarjeta muestra los lotes activos por stand y fecha de vencimiento (`inventario.lotes-<uuid>`), dice cuánto costó en la última compra y cuánto se gana por unidad, y avisa "Vence el …: véndelo primero"
   o "Venció el …" con palabras (`inventario.vence-pronto-<uuid>`, `inventario.vencido-<uuid>`).
 - **Cambiar precio, mínimo o vencimiento** (`inventario.precio-vence`) corrige la fecha; vaciarla la borra.
 - **Solo lo que vence pronto** (`inventario.por-vencer`) filtra; el buscador acepta el código de barras y **Nuevo

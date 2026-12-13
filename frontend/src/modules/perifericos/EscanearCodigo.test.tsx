@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EscanearCodigo, FORMATOS } from './EscanearCodigo'
 
 const parar = vi.fn()
+const applyConstraints = vi.fn(async () => {})
+let soportaTorch = false
 let detectados: { rawValue: string }[] = []
 let formatosPedidos: string[] | undefined
 
@@ -13,14 +15,24 @@ class DetectorFalso {
   detect = vi.fn(async () => detectados)
 }
 
-function conCamara(error?: Error) {
+function conCamara(error?: Error, conTorch = false) {
+  soportaTorch = conTorch
   ;(window as unknown as Record<string, unknown>).BarcodeDetector = DetectorFalso
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: {
       getUserMedia: vi.fn(async () => {
         if (error) throw error
-        return { getTracks: () => [{ stop: parar }] }
+        return {
+          getTracks: () => [{ stop: parar }],
+          getVideoTracks: () => [
+            {
+              stop: parar,
+              getCapabilities: () => (soportaTorch ? { torch: true } : {}),
+              applyConstraints,
+            },
+          ],
+        }
       }),
     },
   })
@@ -73,6 +85,44 @@ describe('escanear un código con la cámara (D-30)', () => {
     })
     expect(screen.getByRole('alert').textContent).toContain('no dejó usar la cámara')
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('enciende el flash por defecto cuando la cámara soporta linterna y permite apagarlo', async () => {
+    conCamara(undefined, true)
+    render(<EscanearCodigo aiId="prueba.escanear" alEncontrar={vi.fn()} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Escanear con la cámara' }))
+    })
+    expect(applyConstraints).toHaveBeenCalledWith({ advanced: [{ torch: true }] })
+    const btnFlash = screen.getByRole('button', { name: 'Apagar flash' })
+    await act(async () => {
+      fireEvent.click(btnFlash)
+    })
+    expect(applyConstraints).toHaveBeenCalledWith({ advanced: [{ torch: false }] })
+    expect(screen.getByRole('button', { name: 'Encender flash' })).toBeDefined()
+  })
+
+  it('en modo mantenerAbierto sigue escaneando sin cerrar hasta tocar Listo', async () => {
+    conCamara()
+    const alEncontrar = vi.fn()
+    render(
+      <EscanearCodigo
+        aiId="prueba.continuo"
+        mantenerAbierto
+        resumenContinuo="Escaneados: 1"
+        alEncontrar={alEncontrar}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Escanear con la cámara' }))
+    detectados = [{ rawValue: '7750000111222' }]
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(alEncontrar).toHaveBeenCalledWith('7750000111222')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByText('Escaneados: 1')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

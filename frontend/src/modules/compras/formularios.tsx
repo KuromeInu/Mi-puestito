@@ -14,6 +14,7 @@ import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion 
 import { usePuesto } from '../../stores/puesto'
 import { useSesion } from '../../stores/sesion'
 import { useInventario } from '../inventario/almacen'
+import { EscanearCodigo } from '../perifericos/EscanearCodigo'
 import { EscanearProducto } from '../perifericos/EscanearProducto'
 import { diaPeruano, useCompras, type EntradaRecepcion, type ItemNuevo } from './almacen'
 import estilos from './Compras.module.css'
@@ -411,9 +412,16 @@ interface Marca {
   sustituto: string
   montoSustituto: string
   cantidadStock: string
+  venceEl: string
 }
 
-const MARCA_VACIA: Marca = { estado: 'pendiente', sustituto: '', montoSustituto: '', cantidadStock: '' }
+const MARCA_VACIA: Marca = {
+  estado: 'pendiente',
+  sustituto: '',
+  montoSustituto: '',
+  cantidadStock: '',
+  venceEl: '',
+}
 
 const UNIDADES: Record<string, string> = { unidad: 'unidades', kg: 'kg', litro: 'litros' }
 
@@ -487,6 +495,9 @@ export function ChecklistRecepcion({
           }
           entrada.cantidadStock = marca.cantidadStock.trim().replace(',', '.')
         }
+        if (marca.venceEl.trim()) {
+          entrada.venceEl = marca.venceEl.trim()
+        }
       }
       entradas.push(entrada)
     }
@@ -503,15 +514,33 @@ export function ChecklistRecepcion({
       <Nota>Revisa cada producto. Lo que marques como pendiente queda para cuando llegue.</Nota>
       {error && <Aviso tipo="error">{error}</Aviso>}
 
-      {lugares.length > 1 && (
+      {lugares.length > 0 && (
         <fieldset className={estilos.bloque} data-ai-id="compras.recepcion-destino">
-          <legend className={estilos.nombre}>¿Dónde se descarga?</legend>
+          <div className={estilos.fila}>
+            <legend className={estilos.nombre}>¿En qué stand o puesto se descarga?</legend>
+            <EscanearCodigo
+              aiId="compras.recepcion-escanear-destino"
+              etiqueta="Escanear QR del stand destino"
+              alEncontrar={(codigo) => {
+                const limpio = codigo.trim().toUpperCase()
+                const hallado = lugares.find(
+                  (u) => u.codigo.toUpperCase() === limpio || u.corto.toUpperCase() === limpio,
+                )
+                if (hallado) {
+                  setError(null)
+                  setDestino(hallado.uuid)
+                } else {
+                  setError(`El código «${codigo}» no corresponde a ningún stand o puesto.`)
+                }
+              }}
+            />
+          </div>
           <div className={estilos.opciones}>
             {lugares.map((lugar) => {
               const puesto = lugares.find((u) => u.uuid === lugar.puesto_uuid)
               const texto =
                 lugar.nivel === 'puesto'
-                  ? lugar.nombre
+                  ? `${lugar.corto} · ${lugar.nombre}`
                   : `${lugar.corto} · ${lugar.nombre} (${puesto?.nombre ?? ''})`
               return (
                 <Boton
@@ -538,7 +567,15 @@ export function ChecklistRecepcion({
             const item = porConfirmar.find(
               (i) => i.nombre_producto.trim().toLowerCase() === producto.nombre.trim().toLowerCase(),
             )
-            if (item) cambiar(item.uuid, { estado: 'recibido' })
+            if (item) {
+              const marcaActual = marcaDe(item.uuid)
+              const actualNum = Number((marcaActual.cantidadStock || '0').replace(',', '.'))
+              const nuevoStock =
+                producto.unidad === 'unidad' && !Number.isNaN(actualNum)
+                  ? String(actualNum + 1)
+                  : marcaActual.cantidadStock
+              cambiar(item.uuid, { estado: 'recibido', cantidadStock: nuevoStock })
+            }
             setEscaneado(
               item
                 ? `${producto.nombre}: marcado como «Llegó».`
@@ -632,15 +669,26 @@ export function ChecklistRecepcion({
             )}
 
             {(marca.estado === 'recibido' || marca.estado === 'cambiado') && enStock && (
-              <Campo
-                id={`stock-${item.uuid}`}
-                aiId={`compras.stock-${item.uuid}`}
-                etiqueta={`¿Cuántos ${UNIDADES[enStock.unidad] ?? ''} entran al stock de ${enStock.nombre}?`}
-                ayuda="Si lo dejas vacío, el stock no cambia."
-                valor={marca.cantidadStock}
-                alCambiar={(valor) => cambiar(item.uuid, { cantidadStock: valor })}
-                inputMode="decimal"
-              />
+              <div className={estilos.filaCampos}>
+                <Campo
+                  id={`stock-${item.uuid}`}
+                  aiId={`compras.stock-${item.uuid}`}
+                  etiqueta={`¿Cuántos ${UNIDADES[enStock.unidad] ?? ''} entran al stock de ${enStock.nombre}?`}
+                  ayuda="Si lo dejas vacío, el stock no cambia."
+                  valor={marca.cantidadStock}
+                  alCambiar={(valor) => cambiar(item.uuid, { cantidadStock: valor })}
+                  inputMode="decimal"
+                />
+                <Campo
+                  id={`vence-${item.uuid}`}
+                  aiId={`compras.vence-${item.uuid}`}
+                  etiqueta="Fecha de caducidad de este lote"
+                  ayuda="Opcional: si este lote vence en otra fecha"
+                  type="date"
+                  valor={marca.venceEl}
+                  alCambiar={(valor) => cambiar(item.uuid, { venceEl: valor })}
+                />
+              </div>
             )}
           </Tarjeta>
         )

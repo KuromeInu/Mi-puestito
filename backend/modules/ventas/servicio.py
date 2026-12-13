@@ -322,7 +322,9 @@ def _recalcular_total(venta: Venta) -> None:
         venta.monto_total = sum((item.monto for item in venta.items), CERO)
 
 
-def agregar_item(sesion: Session, venta_uuid: str, datos: ItemEntrada) -> tuple[Venta, list[str]]:
+def agregar_item(
+    sesion: Session, venta_uuid: str, datos: ItemEntrada, registrado_por: str | None = None
+) -> tuple[Venta, list[str]]:
     venta = buscar_venta(sesion, venta_uuid)
     existente = sesion.scalar(select(ItemVenta).where(ItemVenta.uuid == datos.uuid))
     if existente is not None:
@@ -355,12 +357,15 @@ def agregar_item(sesion: Session, venta_uuid: str, datos: ItemEntrada) -> tuple[
         cantidad=item.cantidad_num,
         nombre_producto=item.nombre_producto,
         puesto_uuid=venta.puesto_uuid,
+        registrado_por=registrado_por,
     )
     sesion.commit()
     return venta, avisos
 
 
-def quitar_item(sesion: Session, venta_uuid: str, item_uuid: str) -> tuple[Venta, list[str]]:
+def quitar_item(
+    sesion: Session, venta_uuid: str, item_uuid: str, registrado_por: str | None = None
+) -> tuple[Venta, list[str]]:
     """Corregir una orden abierta. Idempotente: quitar dos veces no falla."""
     venta = buscar_venta(sesion, venta_uuid)
     item = next((i for i in venta.items if i.uuid == item_uuid), None)
@@ -377,6 +382,7 @@ def quitar_item(sesion: Session, venta_uuid: str, item_uuid: str) -> tuple[Venta
         cantidad=item.cantidad_num,
         nombre_producto=item.nombre_producto,
         puesto_uuid=venta.puesto_uuid,
+        registrado_por=registrado_por,
     )
     venta.items.remove(item)
     _recalcular_total(venta)
@@ -548,6 +554,7 @@ def anular_cobro(
                 cantidad=item.cantidad_num,
                 nombre_producto=item.nombre_producto,
                 puesto_uuid=venta.puesto_uuid,
+                registrado_por=autor,
             )
 
     sesion.commit()

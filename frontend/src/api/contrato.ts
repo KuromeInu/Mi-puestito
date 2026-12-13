@@ -604,6 +604,16 @@ export interface ProductoCable {
   vencido: boolean
   /** Cuánto hay en cada puesto, solo los que tienen algo (ADR-060) */
   stock_por_puesto: StockEnPuestoCable[]
+  /** Lotes activos por stand y fecha de caducidad (FEFO) */
+  lotes: LoteStockCable[]
+}
+
+export interface LoteStockCable {
+  ubicacion_uuid: string
+  ubicacion_corto: string
+  ubicacion_nombre: string
+  vence_el: string | null
+  cantidad: string
 }
 
 export interface ProductoWebCable {
@@ -636,10 +646,34 @@ export interface MovimientoCable {
   origen_tipo: string
   nota: string | null
   causa: string | null
+  vence_el: string | null
   /** "P1", "P1-E03" */
   ubicacion: string | null
   registrado_por: string | null
   creado_en: string
+}
+
+export interface KardexFilaCable {
+  id: number
+  fecha: string
+  hora: string
+  creado_en: string
+  tipo: 'entrada' | 'salida'
+  motivo: MotivoMovimiento
+  causa: string | null
+  delta: string
+  vence_el: string | null
+  nota: string | null
+  usuario: string | null
+  producto_uuid: string
+  producto_nombre: string
+  producto_codigo_barras: string | null
+  unidad: Unidad
+  ubicacion_uuid: string | null
+  ubicacion_codigo: string | null
+  ubicacion_corto: string | null
+  ubicacion_nombre: string | null
+  puesto_nombre: string | null
 }
 
 // ------------------------------------------------------------------ puestos y estantes
@@ -1039,6 +1073,14 @@ export const CAMPOS_DEL_CONTRATO = {
     'vence_pronto',
     'vencido',
     'stock_por_puesto',
+    'lotes',
+  ]),
+  LoteStock: camposDe<LoteStockCable>()([
+    'ubicacion_uuid',
+    'ubicacion_corto',
+    'ubicacion_nombre',
+    'vence_el',
+    'cantidad',
   ]),
   ProductoWebSalida: camposDe<ProductoWebCable>()([
     'encontrado',
@@ -1054,9 +1096,32 @@ export const CAMPOS_DEL_CONTRATO = {
     'origen_tipo',
     'nota',
     'causa',
+    'vence_el',
     'ubicacion',
     'registrado_por',
     'creado_en',
+  ]),
+  KardexFilaSalida: camposDe<KardexFilaCable>()([
+    'id',
+    'fecha',
+    'hora',
+    'creado_en',
+    'tipo',
+    'motivo',
+    'causa',
+    'delta',
+    'vence_el',
+    'nota',
+    'usuario',
+    'producto_uuid',
+    'producto_nombre',
+    'producto_codigo_barras',
+    'unidad',
+    'ubicacion_uuid',
+    'ubicacion_codigo',
+    'ubicacion_corto',
+    'ubicacion_nombre',
+    'puesto_nombre',
   ]),
   ProductoFrecuente: camposDe<ProductoFrecuenteCable>()(['nombre_producto', 'cantidad', 'monto', 'veces']),
   ClienteSalida: camposDe<ClienteCable>()(['uuid', 'nombre', 'telefono', 'limite_credito', 'creado_en']),

@@ -37,6 +37,7 @@ describe('BuscadorGlobal en BarraSuperior', () => {
           vence_pronto: false,
           vencido: false,
           stock_por_puesto: [],
+          lotes: [],
         },
       ],
       desdeDispositivo: true,

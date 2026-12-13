@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -35,6 +35,7 @@ class ProductoEntrada(BaseModel):
     codigo_barras: Annotated[str, StringConstraints(max_length=32)] | None = None
     tiene_vencimiento: bool = False
     foto: FotoTexto | None = None
+    vence_el: date | None = None
     # Dónde está el stock inicial; sin esto, en el puesto principal
     ubicacion_uuid: Uuid | None = None
     ocurrido_en: datetime | None = None
@@ -85,6 +86,14 @@ class StockEnPuesto(BaseModel):
     stock: Decimal
 
 
+class LoteStock(BaseModel):
+    ubicacion_uuid: str
+    ubicacion_corto: str
+    ubicacion_nombre: str
+    vence_el: date | None
+    cantidad: Decimal
+
+
 class ProductoConEstado(ProductoSalida):
     # Se dice con palabras, no solo con color (Design-System §1)
     bajo_minimo: bool
@@ -94,6 +103,8 @@ class ProductoConEstado(ProductoSalida):
     vencido: bool
     # Cuánto hay en cada puesto (solo los que tienen algo distinto de cero)
     stock_por_puesto: list[StockEnPuesto] = []
+    # Lotes activos por stand y fecha de vencimiento (FEFO)
+    lotes: list[LoteStock] = []
 
 
 class AjusteEntrada(BaseModel):
@@ -116,6 +127,7 @@ class MermaEntrada(BaseModel):
     cantidad: CantidadPositiva
     causa: CausaSalida = CausaSalida.OTRO
     ubicacion_uuid: Uuid | None = None
+    vence_el: date | None = None
     nota: Annotated[str, StringConstraints(max_length=200)] | None = None
     ocurrido_en: datetime | None = None
 
@@ -128,6 +140,7 @@ class IngresoEntrada(BaseModel):
     cantidad: CantidadPositiva
     causa: CausaIngreso
     ubicacion_uuid: Uuid | None = None
+    vence_el: date | None = None
     nota: Annotated[str, StringConstraints(max_length=200)] | None = None
     ocurrido_en: datetime | None = None
 
@@ -136,6 +149,7 @@ class ItemTrasladoEntrada(BaseModel):
     uuid: Uuid
     producto_uuid: Uuid
     cantidad: CantidadPositiva
+    vence_el: date | None = None
 
 
 class TrasladoEntrada(BaseModel):
@@ -231,9 +245,33 @@ class MovimientoSalida(BaseModel):
     origen_tipo: str
     nota: str | None
     causa: str | None = None
+    vence_el: date | None = None
     ubicacion: str | None = None
     registrado_por: str | None = None
     creado_en: datetime
+
+
+class KardexFilaSalida(BaseModel):
+    id: int
+    fecha: date
+    hora: str
+    creado_en: datetime
+    tipo: Literal["entrada", "salida"]
+    motivo: MotivoMovimiento
+    causa: str | None = None
+    delta: Decimal
+    vence_el: date | None = None
+    nota: str | None = None
+    usuario: str | None = None
+    producto_uuid: str
+    producto_nombre: str
+    producto_codigo_barras: str | None = None
+    unidad: Unidad
+    ubicacion_uuid: str | None = None
+    ubicacion_codigo: str | None = None
+    ubicacion_corto: str | None = None
+    ubicacion_nombre: str | None = None
+    puesto_nombre: str | None = None
 
 
 class Descuadre(BaseModel):

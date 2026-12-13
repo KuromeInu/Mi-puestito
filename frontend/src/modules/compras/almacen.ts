@@ -24,6 +24,8 @@ export interface EntradaRecepcion {
   montoSustitutoCentimos?: number
   /** Cuánto entra al stock, si el producto se lleva en Inventario */
   cantidadStock?: string
+  /** Fecha de caducidad de este lote (opcional) */
+  venceEl?: string
 }
 
 export interface ItemNuevo {
@@ -288,6 +290,7 @@ export const useCompras = create<EstadoCompras>()((set, get) => {
           monto_sustituto:
             entrada.montoSustitutoCentimos === undefined ? null : aSoles(entrada.montoSustitutoCentimos),
           cantidad_stock: entrada.cantidadStock || null,
+          vence_el: entrada.venceEl || null,
         })),
       })
     },

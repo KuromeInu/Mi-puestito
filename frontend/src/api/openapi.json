@@ -639,7 +639,8 @@
     "properties": [
       "cantidad",
       "producto_uuid",
-      "uuid"
+      "uuid",
+      "vence_el"
     ]
   },
   "ItemTrasladoSalida": {
@@ -674,12 +675,64 @@
       "uuid"
     ]
   },
+  "KardexFilaSalida": {
+    "required": [
+      "creado_en",
+      "delta",
+      "fecha",
+      "hora",
+      "id",
+      "motivo",
+      "producto_nombre",
+      "producto_uuid",
+      "tipo",
+      "unidad"
+    ],
+    "properties": [
+      "causa",
+      "creado_en",
+      "delta",
+      "fecha",
+      "hora",
+      "id",
+      "motivo",
+      "nota",
+      "producto_codigo_barras",
+      "producto_nombre",
+      "producto_uuid",
+      "puesto_nombre",
+      "tipo",
+      "ubicacion_codigo",
+      "ubicacion_corto",
+      "ubicacion_nombre",
+      "ubicacion_uuid",
+      "unidad",
+      "usuario",
+      "vence_el"
+    ]
+  },
   "LlaveEntrada": {
     "required": [
       "llave"
     ],
     "properties": [
       "llave"
+    ]
+  },
+  "LoteStock": {
+    "required": [
+      "cantidad",
+      "ubicacion_corto",
+      "ubicacion_nombre",
+      "ubicacion_uuid",
+      "vence_el"
+    ],
+    "properties": [
+      "cantidad",
+      "ubicacion_corto",
+      "ubicacion_nombre",
+      "ubicacion_uuid",
+      "vence_el"
     ]
   },
   "MermaEntrada": {
@@ -695,7 +748,8 @@
       "ocurrido_en",
       "producto_uuid",
       "ubicacion_uuid",
-      "uuid"
+      "uuid",
+      "vence_el"
     ]
   },
   "MovimientoCuentaSalida": {
@@ -729,7 +783,8 @@
       "nota",
       "origen_tipo",
       "registrado_por",
-      "ubicacion"
+      "ubicacion",
+      "vence_el"
     ]
   },
   "OrdenActivaResumen": {
@@ -868,6 +923,7 @@
       "costo_ultimo",
       "descuadre",
       "foto",
+      "lotes",
       "nombre",
       "precio_venta",
       "stock_actual",
@@ -897,7 +953,8 @@
       "tiene_vencimiento",
       "ubicacion_uuid",
       "unidad",
-      "uuid"
+      "uuid",
+      "vence_el"
     ]
   },
   "ProductoFrecuente": {
@@ -1408,7 +1465,8 @@
       "ocurrido_en",
       "producto_uuid",
       "ubicacion_uuid",
-      "uuid"
+      "uuid",
+      "vence_el"
     ]
   }
 }

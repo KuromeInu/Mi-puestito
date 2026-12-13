@@ -25,6 +25,7 @@ function producto(nombre: string, uuid: string, precio = '4.00', stock = '10.000
     vence_pronto: false,
     vencido: false,
     stock_por_puesto: [],
+    lotes: [],
   }
 }
 

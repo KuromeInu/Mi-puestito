@@ -11,13 +11,14 @@ nunca leyendo el valor en Python para escribirlo después: así dos ventas
 simultáneas no se pisan aunque la base no fuera SQLite con BEGIN IMMEDIATE.
 """
 
+from datetime import date, timezone
 from decimal import Decimal
 
 from sqlalchemy import case, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 import eventos
-from fechas import dia_peruano, momento_de_operacion
+from fechas import ZONA_PERU, dia_peruano, momento_de_operacion, rango_utc_del_dia
 
 from .models import (
     CausaSalida,
@@ -33,6 +34,7 @@ from .models import (
 from .schemas import (
     AjusteEntrada,
     IngresoEntrada,
+    KardexFilaSalida,
     MermaEntrada,
     ProductoCambios,
     ProductoEntrada,
@@ -75,6 +77,7 @@ def registrar_movimiento(
     ubicacion: Ubicacion | None = None,
     causa: str | None = None,
     registrado_por: str | None = None,
+    vence_el: date | None = None,
 ) -> tuple[MovimientoInventario, bool]:
     """Inserta el movimiento y ajusta la caché de stock en la misma transacción.
 
@@ -101,6 +104,7 @@ def registrar_movimiento(
         nota=nota,
         ubicacion_id=ubicacion.id,
         causa=causa,
+        vence_el=vence_el,
         registrado_por=registrado_por,
         creado_en=momento_de_operacion(ocurrido_en),
     )
@@ -334,9 +338,165 @@ def stock_en(sesion: Session, producto: Producto, puesto: Ubicacion) -> Decimal:
     return stock_por_puesto(sesion, [producto.id]).get(producto.id, {}).get(puesto.id, Decimal("0"))
 
 
+def lotes_por_producto(sesion: Session, producto_ids: list[int] | None = None) -> dict[int, list[dict]]:
+    """Lotes activos por (ubicación, fecha de caducidad) usando salida FEFO (vence antes primero)."""
+    ubicaciones = {u.id: u for u in sesion.scalars(select(Ubicacion)).all()}
+    puesto_id_de = {
+        uid: (u.padre_id if u.nivel == NivelUbicacion.ESTANTE and u.padre_id else uid)
+        for uid, u in ubicaciones.items()
+    }
+    consulta = select(MovimientoInventario).order_by(
+        MovimientoInventario.creado_en.asc(), MovimientoInventario.id.asc()
+    )
+    if producto_ids is not None:
+        if not producto_ids:
+            return {}
+        consulta = consulta.where(MovimientoInventario.producto_id.in_(producto_ids))
+    movimientos = sesion.scalars(consulta).all()
+    cubetas: dict[int, dict[tuple[int | None, date | None], Decimal]] = {}
+    for m in movimientos:
+        por_lote = cubetas.setdefault(m.producto_id, {})
+        if m.delta > 0:
+            clave = (m.ubicacion_id, m.vence_el)
+            por_lote[clave] = por_lote.get(clave, Decimal("0")) + m.delta
+            continue
+        por_sacar = -m.delta
+        puesto_mov = puesto_id_de.get(m.ubicacion_id) if m.ubicacion_id is not None else None
+        candidatos = sorted(
+            (k for k, v in por_lote.items() if v > 0),
+            key=lambda k: (
+                0 if k[0] == m.ubicacion_id else (1 if puesto_id_de.get(k[0]) == puesto_mov else 2),
+                0 if (m.vence_el is not None and k[1] == m.vence_el) else 1,
+                k[1] is None,
+                k[1] or date.max,
+            ),
+        )
+        for clave in candidatos:
+            disponible = por_lote[clave]
+            tomado = min(por_sacar, disponible)
+            por_lote[clave] = disponible - tomado
+            por_sacar -= tomado
+            if por_sacar <= 0:
+                break
+    resultado: dict[int, list[dict]] = {}
+    for pid, por_lote in cubetas.items():
+        lista = []
+        for (uid, vence_el), cantidad in por_lote.items():
+            if cantidad <= 0 or uid not in ubicaciones:
+                continue
+            u = ubicaciones[uid]
+            lista.append({
+                "ubicacion_uuid": u.uuid,
+                "ubicacion_corto": u.corto,
+                "ubicacion_nombre": u.nombre,
+                "vence_el": vence_el,
+                "cantidad": cantidad,
+            })
+        lista.sort(
+            key=lambda item: (
+                item["vence_el"] is None,
+                item["vence_el"] or date.max,
+                item["ubicacion_corto"],
+            )
+        )
+        if lista:
+            resultado[pid] = lista
+    return resultado
+
+
+def _sincronizar_vencimiento(sesion: Session, producto: Producto) -> None:
+    """Actualiza `producto.vence_el` con el lote activo más próximo (FEFO) si hay lotes con fecha."""
+    hubo_fechas = sesion.scalar(
+        select(MovimientoInventario.id)
+        .where(
+            MovimientoInventario.producto_id == producto.id,
+            MovimientoInventario.vence_el.is_not(None),
+        )
+        .limit(1)
+    )
+    if not hubo_fechas:
+        return
+    lotes = lotes_por_producto(sesion, [producto.id]).get(producto.id, [])
+    fechas = [lote["vence_el"] for lote in lotes if lote["vence_el"] is not None]
+    producto.vence_el = min(fechas) if fechas else None
+
+
+def kardex_diario(
+    sesion: Session,
+    dia: date,
+    ubicacion_uuid: str | None = None,
+    producto_uuid: str | None = None,
+    limite: int = 200,
+) -> list[KardexFilaSalida]:
+    """Kardex diario cruzando movimientos con las tablas de dimensión productos y ubicaciones."""
+    inicio, fin = rango_utc_del_dia(dia)
+    consulta = (
+        select(MovimientoInventario)
+        .options(
+            selectinload(MovimientoInventario.producto),
+            selectinload(MovimientoInventario.ubicacion).selectinload(Ubicacion.padre),
+        )
+        .where(MovimientoInventario.creado_en >= inicio, MovimientoInventario.creado_en < fin)
+        .order_by(MovimientoInventario.creado_en.desc(), MovimientoInventario.id.desc())
+        .limit(limite)
+    )
+    if ubicacion_uuid:
+        ubicacion = buscar_ubicacion(sesion, ubicacion_uuid)
+        ids = [ubicacion.id]
+        if ubicacion.nivel == NivelUbicacion.PUESTO:
+            estantes = sesion.scalars(
+                select(Ubicacion.id).where(Ubicacion.padre_id == ubicacion.id)
+            ).all()
+            ids.extend(estantes)
+        consulta = consulta.where(MovimientoInventario.ubicacion_id.in_(ids))
+    if producto_uuid:
+        producto = buscar_producto(sesion, producto_uuid)
+        consulta = consulta.where(MovimientoInventario.producto_id == producto.id)
+
+    filas: list[KardexFilaSalida] = []
+    for m in sesion.scalars(consulta).all():
+        momento = m.creado_en
+        if momento.tzinfo is None:
+            momento = momento.replace(tzinfo=timezone.utc)
+        local = momento.astimezone(ZONA_PERU)
+        u = m.ubicacion
+        puesto_nombre = (
+            u.padre.nombre
+            if u and u.nivel == NivelUbicacion.ESTANTE and u.padre
+            else (u.nombre if u else None)
+        )
+        filas.append(
+            KardexFilaSalida(
+                id=m.id,
+                fecha=local.date(),
+                hora=local.strftime("%H:%M:%S"),
+                creado_en=m.creado_en,
+                tipo="entrada" if m.delta > 0 else "salida",
+                motivo=m.motivo,
+                causa=m.causa,
+                delta=m.delta,
+                vence_el=m.vence_el,
+                nota=m.nota,
+                usuario=m.registrado_por,
+                producto_uuid=m.producto.uuid,
+                producto_nombre=m.producto.nombre,
+                producto_codigo_barras=m.producto.codigo_barras,
+                unidad=m.producto.unidad,
+                ubicacion_uuid=u.uuid if u else None,
+                ubicacion_codigo=u.codigo if u else None,
+                ubicacion_corto=u.corto if u else None,
+                ubicacion_nombre=u.nombre if u else None,
+                puesto_nombre=puesto_nombre,
+            )
+        )
+    return filas
+
+
 # ---------------------------------------------------------------- productos
 
-def crear_producto(sesion: Session, datos: ProductoEntrada) -> tuple[Producto, bool]:
+def crear_producto(
+    sesion: Session, datos: ProductoEntrada, registrado_por: str | None = None
+) -> tuple[Producto, bool]:
     existente = sesion.scalar(select(Producto).where(Producto.uuid == datos.uuid))
     if existente is not None:
         return existente, False
@@ -354,8 +514,9 @@ def crear_producto(sesion: Session, datos: ProductoEntrada) -> tuple[Producto, b
         unidad=datos.unidad,
         precio_venta=datos.precio_venta,
         stock_minimo=datos.stock_minimo,
-        tiene_vencimiento=datos.tiene_vencimiento,
+        tiene_vencimiento=datos.tiene_vencimiento or datos.vence_el is not None,
         foto=datos.foto,
+        vence_el=datos.vence_el,
         creado_en=momento_de_operacion(datos.ocurrido_en),
     )
     ubicacion = ubicacion_o_principal(sesion, datos.ubicacion_uuid) if datos.stock_inicial else None
@@ -365,7 +526,7 @@ def crear_producto(sesion: Session, datos: ProductoEntrada) -> tuple[Producto, b
         registrar_movimiento(
             sesion, producto, datos.stock_inicial, MotivoMovimiento.AJUSTE,
             "stock_inicial", producto.uuid, "Stock al registrar el producto", datos.ocurrido_en,
-            ubicacion=ubicacion,
+            ubicacion=ubicacion, registrado_por=registrado_por, vence_el=datos.vence_el,
         )
     sesion.commit()
     return producto, True
@@ -435,8 +596,10 @@ def registrar_merma(sesion: Session, datos: MermaEntrada, registrado_por: str | 
     _, es_nuevo = registrar_movimiento(
         sesion, producto, -datos.cantidad, MotivoMovimiento.MERMA, "merma", datos.uuid,
         datos.nota, datos.ocurrido_en, ubicacion=ubicacion, causa=datos.causa.value,
-        registrado_por=registrado_por,
+        registrado_por=registrado_por, vence_el=datos.vence_el,
     )
+    if es_nuevo:
+        _sincronizar_vencimiento(sesion, producto)
     if es_nuevo and datos.causa == CausaSalida.PERDIDA:
         eventos.publicar(
             sesion, "aviso.nuevo", tipo="perdida", para_rol="dueno", autor=registrado_por,
@@ -456,11 +619,15 @@ def registrar_ingreso(sesion: Session, datos: IngresoEntrada, registrado_por: st
     """Entrada sin compra (D-63). Las compras a proveedores entran por Compras."""
     producto = buscar_producto(sesion, datos.producto_uuid)
     ubicacion = ubicacion_o_principal(sesion, datos.ubicacion_uuid)
-    registrar_movimiento(
+    _, es_nuevo = registrar_movimiento(
         sesion, producto, datos.cantidad, MotivoMovimiento.INGRESO, "ingreso", datos.uuid,
         datos.nota, datos.ocurrido_en, ubicacion=ubicacion, causa=datos.causa.value,
-        registrado_por=registrado_por,
+        registrado_por=registrado_por, vence_el=datos.vence_el,
     )
+    if es_nuevo and datos.vence_el is not None:
+        producto.tiene_vencimiento = True
+    if es_nuevo:
+        _sincronizar_vencimiento(sesion, producto)
     sesion.commit()
     return producto
 
@@ -495,6 +662,15 @@ def registrar_traslado(
     puesto_origen = puesto_de(sesion, origen)
     for entrada in datos.items:
         producto = productos[entrada.producto_uuid]
+        vence_lote = entrada.vence_el
+        if vence_lote is None:
+            lotes_origen = [
+                lote
+                for lote in lotes_por_producto(sesion, [producto.id]).get(producto.id, [])
+                if lote["ubicacion_uuid"] == origen.uuid and lote["vence_el"] is not None
+            ]
+            if lotes_origen:
+                vence_lote = lotes_origen[0]["vence_el"]
         sesion.add(ItemTraslado(
             uuid=entrada.uuid, traslado_id=traslado.id, producto_id=producto.id, cantidad=entrada.cantidad,
         ))
@@ -504,7 +680,7 @@ def registrar_traslado(
             registrar_movimiento(
                 sesion, producto, delta, MotivoMovimiento.TRASLADO, tipo, entrada.uuid,
                 f"{origen.corto} → {destino.corto}", datos.ocurrido_en, ubicacion=ubicacion,
-                registrado_por=registrado_por,
+                registrado_por=registrado_por, vence_el=vence_lote,
             )
         queda = stock_en(sesion, producto, puesto_origen)
         if queda < 0:
@@ -561,9 +737,11 @@ def al_vender_item(sesion: Session, datos: dict) -> list[str]:
     _, es_nuevo = registrar_movimiento(
         sesion, producto, -datos["cantidad"], MotivoMovimiento.VENTA,
         "item_venta", datos["item_uuid"], ubicacion=puesto,
+        registrado_por=datos.get("registrado_por"),
     )
     if not es_nuevo:
         return []
+    _sincronizar_vencimiento(sesion, producto)
     return _aviso_falta_en_puesto(sesion, producto, puesto, datos["item_uuid"])
 
 
@@ -631,9 +809,11 @@ def al_recibir_compra(sesion: Session, datos: dict) -> list[str]:
         sesion, producto, datos["cantidad"], MotivoMovimiento.COMPRA,
         "item_compra", datos["item_uuid"], ocurrido_en=datos.get("ocurrido_en"),
         ubicacion=destino if destino is not None and destino.activa else puesto_de_recepcion(sesion),
+        registrado_por=datos.get("registrado_por"), vence_el=datos.get("vence_el"),
     )
     if es_nuevo:
         actualizar_costo_y_vencimiento(producto, datos)
+        _sincronizar_vencimiento(sesion, producto)
     return []
 
 
@@ -665,8 +845,11 @@ def al_anular_item(sesion: Session, datos: dict) -> list[str]:
     if producto is None or vendido is None:
         return []  # nunca se descontó: nada que devolver
     # Vuelve al mismo lugar de donde salió
-    registrar_movimiento(
+    _, es_nuevo = registrar_movimiento(
         sesion, producto, -vendido.delta, MotivoMovimiento.ANULACION_VENTA,
         "item_venta_anulado", datos["item_uuid"], ubicacion=vendido.ubicacion,
+        registrado_por=datos.get("registrado_por"), vence_el=vendido.vence_el,
     )
+    if es_nuevo:
+        _sincronizar_vencimiento(sesion, producto)
     return []

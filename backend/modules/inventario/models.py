@@ -152,7 +152,9 @@ class MovimientoInventario(Base):
     ubicacion_id: Mapped[int | None] = mapped_column(ForeignKey("ubicaciones.id"), index=True)
     # Solo mermas e ingresos: por qué (CausaSalida / CausaIngreso)
     causa: Mapped[str | None] = mapped_column(String(20))
-    # Quién lo registró (nombre de usuario), si vino de una pantalla de gestión
+    # Caducidad del lote movido: permite varios lotes del mismo producto con fechas distintas
+    vence_el: Mapped[date | None] = mapped_column(Date, default=None)
+    # Quién lo registró (nombre de usuario), si vino de una pantalla de gestión o venta/compra
     registrado_por: Mapped[str | None] = mapped_column(String(30))
     creado_en: Mapped[datetime] = mapped_column(FechaHoraUTC, default=ahora_utc, index=True)
 

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from database import obtener_sesion, obtener_sesion_escritura
-from seguridad import solo_gestor
+from seguridad import Cuenta, solo_gestor
 
 from . import servicio
 from .models import EstadoOrdenCompra, OrdenCompra
@@ -130,11 +130,16 @@ def cambiar_estado(
 
 @router.post("/ordenes/{uuid}/recepcion", response_model=ResultadoOrden)
 def registrar_recepcion(
-    uuid: str, datos: RecepcionEntrada, sesion: Session = Depends(obtener_sesion_escritura)
+    uuid: str,
+    datos: RecepcionEntrada,
+    sesion: Session = Depends(obtener_sesion_escritura),
+    cuenta: Cuenta = Depends(solo_gestor),
 ):
     """Checklist de llegada: recalcula el monto real y avisa a Inventario lo recibido."""
     try:
-        orden, avisos = servicio.registrar_recepcion(sesion, uuid, datos)
+        orden, avisos = servicio.registrar_recepcion(
+            sesion, uuid, datos, registrado_por=cuenta.usuario
+        )
     except servicio.ErrorDeCompra as error:
         raise _http(error) from error
     return ResultadoOrden(orden=servicio.a_salida(orden), avisos=avisos)

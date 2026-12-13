@@ -159,7 +159,8 @@ interface EstadoInventario {
     /** Lo que "escribe" un lector de códigos (D-22) */
     codigoBarras?: string
     foto?: string | null
-  }) => Promise<void>
+    venceEl?: string | null
+  }) => Promise<string>
   /** `venceEl: null` borra la fecha; sin `venceEl` no se toca (D-22) */
   editar: (
     uuid: string,
@@ -174,6 +175,7 @@ interface EstadoInventario {
     nota?: string,
     causa?: CausaSalida,
     ubicacionUuid?: string | null,
+    venceEl?: string | null,
   ) => Promise<void>
   /** Entrada sin compra (D-63) */
   ingreso: (
@@ -182,6 +184,7 @@ interface EstadoInventario {
     causa: CausaIngreso,
     ubicacionUuid?: string | null,
     nota?: string,
+    venceEl?: string | null,
   ) => Promise<void>
   /**
    * Refleja al instante lo que movió OTRO módulo (una venta). No encola nada: el
@@ -286,6 +289,7 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
       tieneVencimiento,
       codigoBarras,
       foto,
+      venceEl,
     }) => {
       const uuid = crypto.randomUUID()
       reemplazar(
@@ -297,15 +301,16 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
           stock_actual: aCantidad(stockInicial ?? 0),
           stock_minimo: stockMinimo === undefined ? null : aCantidad(stockMinimo),
           codigo_barras: codigoBarras ?? null,
-          tiene_vencimiento: tieneVencimiento,
+          tiene_vencimiento: tieneVencimiento || Boolean(venceEl),
           foto: foto ?? null,
           costo_ultimo: null,
-          vence_el: null,
+          vence_el: venceEl ?? null,
           bajo_minimo: false,
           descuadre: false,
           vence_pronto: false,
           vencido: false,
           stock_por_puesto: [],
+          lotes: [],
         }),
       )
       await enviar('POST', '/api/inventario/productos', `Registrar ${nombre}`, {
@@ -315,10 +320,12 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
         precio_venta: precioVenta ?? null,
         stock_inicial: stockInicial === undefined ? null : aCantidad(stockInicial),
         stock_minimo: stockMinimo === undefined ? null : aCantidad(stockMinimo),
-        tiene_vencimiento: tieneVencimiento,
+        tiene_vencimiento: tieneVencimiento || Boolean(venceEl),
         codigo_barras: codigoBarras ?? null,
         foto: foto ?? null,
+        vence_el: venceEl || null,
       })
+      return uuid
     },
 
     editar: async (uuid, { precioVenta, stockMinimo, venceEl, foto }) => {
@@ -359,7 +366,7 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
       })
     },
 
-    merma: async (uuid, cantidad, nota, causa = 'otro', ubicacionUuid) => {
+    merma: async (uuid, cantidad, nota, causa = 'otro', ubicacionUuid, venceEl) => {
       const producto = cambiarLocal(uuid, (p) => ({
         ...p,
         stock_actual: aCantidad(aMilesimas(p.stock_actual) - cantidad),
@@ -372,13 +379,16 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
         causa,
         ubicacion_uuid: ubicacionUuid ?? usePuesto.getState().puestoUuid ?? null,
         nota: nota || null,
+        vence_el: venceEl || null,
       })
     },
 
-    ingreso: async (uuid, cantidad, causa, ubicacionUuid, nota) => {
+    ingreso: async (uuid, cantidad, causa, ubicacionUuid, nota, venceEl) => {
       const producto = cambiarLocal(uuid, (p) => ({
         ...p,
         stock_actual: aCantidad(aMilesimas(p.stock_actual) + cantidad),
+        vence_el: venceEl && (!p.vence_el || venceEl < p.vence_el) ? venceEl : p.vence_el,
+        tiene_vencimiento: p.tiene_vencimiento || Boolean(venceEl),
       }))
       if (!producto) return
       await enviar('POST', '/api/inventario/ingresos', `Ingreso de ${producto.nombre}`, {
@@ -388,6 +398,7 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
         causa,
         ubicacion_uuid: ubicacionUuid ?? usePuesto.getState().puestoUuid ?? null,
         nota: nota || null,
+        vence_el: venceEl || null,
       })
     },
 

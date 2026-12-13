@@ -19,14 +19,14 @@ Compras está en la zona **Gestionar**: la usan gestor y dueño (el servidor res
 
 ## Qué acciones permite
 
-| Acción                  | Botón                                                                               |
-| ----------------------- | ----------------------------------------------------------------------------------- |
-| Armar un pedido         | **Nuevo pedido** → **Agregar al pedido** → **Guardar pedido**                       |
-| Dejarlo sin confirmar   | **Guardar como borrador** → **Confirmar pedido**                                    |
-| Registrar un proveedor  | **Registrar proveedor nuevo** (se le puede pasar la tablet)                         |
-| Marcar que ya salió     | **Ya viene en camino**                                                              |
-| Revisar lo que llegó    | **Llegó este pedido** → **¿Dónde se descarga?** → **Llegó / No llegó / Cambió**     |
-| Saldar con el proveedor | **Ya le pagué en efectivo** / **Ya le pagué con Yape** (la caja lo descuenta, D-24) |
+| Acción                  | Botón                                                                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Armar un pedido         | **Nuevo pedido** → **Agregar al pedido** → **Guardar pedido**                                                                                       |
+| Dejarlo sin confirmar   | **Guardar como borrador** → **Confirmar pedido**                                                                                                    |
+| Registrar un proveedor  | **Registrar proveedor nuevo** (se le puede pasar la tablet)                                                                                         |
+| Marcar que ya salió     | **Ya viene en camino**                                                                                                                              |
+| Revisar lo que llegó    | **Llegó este pedido** → escanear QR o elegir stand destino → escanear unidades o marcar **Llegó / No llegó / Cambió** + fecha de caducidad por lote |
+| Saldar con el proveedor | **Ya le pagué en efectivo** / **Ya le pagué con Yape** (la caja lo descuenta, D-24)                                                                 |
 
 ## Cómo debe interactuar la IA
 

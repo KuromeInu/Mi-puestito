@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Boton, Nota } from '../../ui/componentes'
 import { Icono } from '../../ui/iconos'
+import { activarFlashPorDefecto, type ControlFlash } from './linterna'
 import estilos from './EscanearCodigo.module.css'
 
 /**
@@ -38,11 +40,17 @@ export function EscanearCodigo({
   aiId,
   alEncontrar,
   etiqueta = 'Escanear con la cámara',
+  mantenerAbierto = false,
+  resumenContinuo,
 }: {
   aiId: string
   /** El código leído, sin espacios a los lados */
   alEncontrar: (codigo: string) => void
   etiqueta?: string
+  /** True al inventariar unidad por unidad en un stand sin cerrar el visor */
+  mantenerAbierto?: boolean
+  /** Conteo o mensaje en vivo visible mientras `mantenerAbierto` está activo */
+  resumenContinuo?: string
 }) {
   const [abierto, setAbierto] = useState(false)
   if (!escanerSoportado()) return null
@@ -61,8 +69,10 @@ export function EscanearCodigo({
       {abierto && (
         <VisorCamara
           aiId={`${aiId}-visor`}
+          mantenerAbierto={mantenerAbierto}
+          resumenContinuo={resumenContinuo}
           alEncontrar={(codigo) => {
-            setAbierto(false)
+            if (!mantenerAbierto) setAbierto(false)
             alEncontrar(codigo)
           }}
           alCerrar={() => setAbierto(false)}
@@ -72,19 +82,28 @@ export function EscanearCodigo({
   )
 }
 
+const PAUSA_MISMO_CODIGO_MS = 1200
+
 function VisorCamara({
   aiId,
+  mantenerAbierto = false,
+  resumenContinuo,
   alEncontrar,
   alCerrar,
 }: {
   aiId: string
+  mantenerAbierto?: boolean
+  resumenContinuo?: string
   alEncontrar: (codigo: string) => void
   alCerrar: () => void
 }) {
   const video = useRef<HTMLVideoElement>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [controlFlash, setControlFlash] = useState<ControlFlash | null>(null)
+  const [flashActivo, setFlashActivo] = useState(false)
   const llamadas = useRef({ alEncontrar })
   llamadas.current = { alEncontrar }
+  const ultimoCodigo = useRef<{ codigo: string; instante: number }>({ codigo: '', instante: 0 })
 
   useEffect(() => {
     let flujo: MediaStream | null = null
@@ -97,6 +116,18 @@ function VisorCamara({
     const entregar = (codigo: string) => {
       const limpio = codigo.trim()
       if (!activo || !limpio) return
+      if (mantenerAbierto) {
+        const ahora = Date.now()
+        if (
+          ultimoCodigo.current.codigo === limpio &&
+          ahora - ultimoCodigo.current.instante < PAUSA_MISMO_CODIGO_MS
+        ) {
+          return
+        }
+        ultimoCodigo.current = { codigo: limpio, instante: ahora }
+        llamadas.current.alEncontrar(limpio)
+        return
+      }
       activo = false
       llamadas.current.alEncontrar(limpio)
     }
@@ -112,6 +143,11 @@ function VisorCamara({
         const elementoVideo = video.current
         elementoVideo.srcObject = abierto
         await elementoVideo.play().catch(() => {})
+        const control = await activarFlashPorDefecto(abierto)
+        if (activo) {
+          setControlFlash(control)
+          setFlashActivo(control.flashActivo)
+        }
 
         if (detector) {
           const buscar = async () => {
@@ -120,7 +156,7 @@ function VisorCamara({
               const [hallado] = await detector.detect(video.current)
               if (hallado?.rawValue.trim()) {
                 entregar(hallado.rawValue)
-                return
+                if (!mantenerAbierto) return
               }
             } catch {
               // Un cuadro sin imagen todavía: se intenta con el siguiente
@@ -152,7 +188,14 @@ function VisorCamara({
       detenerZxing?.()
       flujo?.getTracks().forEach((pista) => pista.stop())
     }
-  }, [])
+  }, [mantenerAbierto])
+
+  const alternarFlash = async () => {
+    if (!controlFlash) return
+    const siguiente = !flashActivo
+    const aplicado = await controlFlash.cambiarFlash(siguiente)
+    setFlashActivo(siguiente ? aplicado : false)
+  }
 
   return (
     <div className={estilos.fondo}>
@@ -173,14 +216,22 @@ function VisorCamara({
         ) : (
           <video ref={video} className={estilos.video} muted playsInline aria-label="Lo que ve la cámara" />
         )}
-        <button
-          type="button"
-          className={estilos.botonCerrar}
-          data-ai-id={`${aiId}-cancelar`}
-          onClick={alCerrar}
-        >
-          {aviso ? 'Cerrar' : 'Cancelar'}
-        </button>
+        {resumenContinuo && <Nota>{resumenContinuo}</Nota>}
+        <div className={estilos.accionesVisor}>
+          {controlFlash?.soportaFlash && !aviso && (
+            <Boton aiId={`${aiId}-flash`} variante="secundario" onClick={() => void alternarFlash()}>
+              {flashActivo ? 'Apagar flash' : 'Encender flash'}
+            </Boton>
+          )}
+          <button
+            type="button"
+            className={estilos.botonCerrar}
+            data-ai-id={`${aiId}-cancelar`}
+            onClick={alCerrar}
+          >
+            {aviso ? 'Cerrar' : mantenerAbierto ? 'Listo' : 'Cancelar'}
+          </button>
+        </div>
       </div>
     </div>
   )

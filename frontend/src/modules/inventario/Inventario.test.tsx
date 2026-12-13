@@ -8,8 +8,9 @@ import { useInventario } from './almacen'
 import { Inventario } from './Inventario'
 
 describe('Inventario: cámara junto al nombre y creación asistida', () => {
-  const crear = vi.fn(async () => {})
+  const crear = vi.fn(async () => 'nuevo-uuid')
   const iniciar = vi.fn(async () => {})
+  const ingreso = vi.fn(async () => {})
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -23,6 +24,7 @@ describe('Inventario: cámara junto al nombre y creación asistida', () => {
       crear,
       contar: vi.fn(async () => {}),
       merma: vi.fn(async () => {}),
+      ingreso,
       editar: vi.fn(async () => {}),
     } as never)
     useBorradorAsistente.setState({
@@ -156,5 +158,110 @@ describe('Inventario: cámara junto al nombre y creación asistida', () => {
       codigoBarras: undefined,
       foto: null,
     })
+  })
+
+  it('permite inventariar un producto en un stand con fecha de caducidad propia del lote', async () => {
+    vi.spyOn(cliente, 'pedir').mockResolvedValue([
+      {
+        uuid: 'u-p2-e1',
+        codigo: 'MP-UB-0002',
+        corto: 'P2-E01',
+        nombre: 'Vitrina 1',
+        nivel: 'estante',
+        padre_uuid: 'u-p2',
+        puesto_uuid: 'u-p2',
+        vende: true,
+        almacena: true,
+        activa: true,
+      },
+    ])
+
+    useInventario.setState({
+      productos: [
+        {
+          uuid: 'prod-sin-barcode',
+          nombre: 'Queso fresco',
+          unidad: 'kg',
+          precio_venta: '18.00',
+          stock_actual: '0.000',
+          stock_minimo: null,
+          codigo_barras: null,
+          tiene_vencimiento: true,
+          foto: null,
+          costo_ultimo: null,
+          vence_el: null,
+          bajo_minimo: false,
+          descuadre: false,
+          vence_pronto: false,
+          vencido: false,
+          stock_por_puesto: [],
+          lotes: [],
+        },
+      ],
+    } as never)
+
+    render(<Inventario />)
+    fireEvent.click(screen.getByRole('button', { name: 'Inventariar en stand' }))
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-ai-id="inventario.inv-lugar-P2-E01"]')).not.toBeNull()
+    })
+    fireEvent.click(screen.getByRole('button', { name: /P2-E01/ }))
+    fireEvent.change(screen.getByLabelText(/Cantidad/), { target: { value: '3.5' } })
+    fireEvent.change(screen.getByLabelText('Fecha de caducidad de este lote'), {
+      target: { value: '2026-12-28' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar inventariado' }))
+
+    expect(ingreso).toHaveBeenCalledWith(
+      'prod-sin-barcode',
+      3500,
+      'stock_inicial',
+      'u-p2-e1',
+      'Inventariado en stand',
+      '2026-12-28',
+    )
+  })
+
+  it('muestra el Kardex diario con datos de dimensión de producto, stand y operario', async () => {
+    vi.spyOn(cliente, 'pedir').mockImplementation(async (_metodo, ruta) => {
+      if (ruta.startsWith('/api/inventario/ubicaciones')) return []
+      return [
+        {
+          id: 7,
+          fecha: '2026-12-13',
+          hora: '09:15:30',
+          creado_en: '2026-12-13T14:15:30Z',
+          tipo: 'entrada',
+          motivo: 'compra',
+          causa: null,
+          delta: '6.000',
+          vence_el: '2026-12-30',
+          nota: null,
+          usuario: 'rosa',
+          producto_uuid: 'p-1',
+          producto_nombre: 'Leche Gloria',
+          producto_codigo_barras: '77501234',
+          unidad: 'unidad',
+          ubicacion_uuid: 'u-1',
+          ubicacion_codigo: 'MP-UB-0001',
+          ubicacion_corto: 'P1-E01',
+          ubicacion_nombre: 'Estante A',
+          puesto_nombre: 'Puesto 1',
+        },
+      ]
+    })
+
+    render(<Inventario />)
+    fireEvent.click(screen.getByRole('button', { name: 'Kardex diario' }))
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-ai-id="inventario.kardex-fila-7"]')).not.toBeNull()
+    })
+    const fila = document.querySelector('[data-ai-id="inventario.kardex-fila-7"]')?.textContent ?? ''
+    expect(fila).toContain('Leche Gloria')
+    expect(fila).toContain('09:15:30')
+    expect(fila).toContain('P1-E01')
+    expect(fila).toContain('Operario: rosa')
   })
 })

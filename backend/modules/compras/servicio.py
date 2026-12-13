@@ -230,7 +230,7 @@ def monto_recibido(orden: OrdenCompra) -> Decimal:
 
 
 def registrar_recepcion(
-    sesion: Session, uuid: str, datos: RecepcionEntrada
+    sesion: Session, uuid: str, datos: RecepcionEntrada, registrado_por: str | None = None
 ) -> tuple[OrdenCompra, list[str]]:
     """Checklist de llegada. Los productos dejados en "pendiente" pueden confirmarse después."""
     orden = buscar_orden(sesion, uuid)
@@ -270,6 +270,7 @@ def registrar_recepcion(
             monto=item.monto_sustituto if cambiado else item.monto,
             vence_el=entrada.vence_el,
             destino_uuid=datos.destino_uuid,
+            registrado_por=registrado_por,
             ocurrido_en=datos.ocurrido_en,
         )
 

@@ -12,7 +12,7 @@ transacción que la venta, dentro de un SAVEPOINT (si falla, la venta se guarda 
   (céntimos), `stock_actual` (milésimas; caché de Σ movimientos), stock mínimo, `foto` opcional (`data:image/` o `https://`) y si vence.
 - **`movimientos_inventario`**: `delta` ±, motivo (`venta`, `anulacion_venta`, `compra`, `ajuste`, `merma`, `ingreso`,
   `traslado`), origen (`origen_tipo` + `origen_ref`, único), nota, **`ubicacion_id`** (dónde ocurrió), **`causa`** (solo
-  mermas e ingresos) y **`registrado_por`** (usuario). Solo se insertan, nunca se editan.
+  mermas e ingresos), **`vence_el`** (caducidad del lote movido) y **`registrado_por`** (usuario/operario en ventas, compras, ingresos, salidas y traslados). Solo se insertan, nunca se editan.
 - **`ubicaciones`** (ADR-060): puestos y estantes. `codigo` fijo para el QR (`MP-UB-0003`), `corto` legible (`P1`,
   `P1-E03`), `nivel` (`puesto` / `estante`), `padre_id` (el puesto del estante), interruptores `vende` / `almacena` (los
   estantes heredan `vende` de su puesto) y `activa`.
@@ -46,7 +46,8 @@ Reglas clave:
 
 | Endpoint | Acción |
 |---|---|
-| `GET /api/inventario/productos` | Listar (con `bajo_minimo` y `descuadre`); filtros `buscar`, `solo_bajo_minimo` |
+| `GET /api/inventario/productos` | Listar (con `bajo_minimo`, `descuadre` y lotes FEFO por stand/vencimiento); filtros `buscar`, `solo_bajo_minimo` |
+| `GET /api/inventario/kardex` | Kardex diario cruzado con `productos` y `ubicaciones` (`fecha`, `hora`, stand/puesto, `usuario`, `vence_el`) |
 | `GET /api/inventario/codigo/{codigo}` | Consulta best-effort en Open Food Facts para prellenar un producto nuevo; tolera ausencia de red |
 | `POST /api/inventario/productos`, `PATCH …/{uuid}` | Registrar producto (con stock inicial y foto opcionales), editar datos maestros |
 | `GET /api/inventario/productos/{uuid}/movimientos` | Por qué cambió el stock |
@@ -73,7 +74,7 @@ almacena). Publica `aviso.nuevo` (traslado, traer de otro puesto, pérdida): si 
 
 ## Costo, vencimiento y código (D-22)
 
-- `actualizar_costo_y_vencimiento`: al recibir una compra nueva con cantidad, `costo_ultimo = monto ÷ cantidad`; la fecha
-  del lote (`vence_el` del ítem recibido) reemplaza la guardada si es más temprana o si la guardada ya pasó.
+- `lotes_por_producto` y `_sincronizar_vencimiento`: calculan el stock vivo por `(ubicación, vence_el)` en orden FEFO; al agotarse el lote más antiguo en ventas o salidas, `productos.vence_el` avanza automáticamente al siguiente lote activo.
+- `actualizar_costo_y_vencimiento`: al recibir una compra nueva con cantidad, `costo_ultimo = monto ÷ cantidad` y el lote recibido registra `vence_el` en `movimientos_inventario` recalculando `productos.vence_el`.
 - `_con_estado` calcula `vence_pronto` (≤ `DIAS_AVISO_VENCE` = 7 días, con stock) y `vencido`.
 - `GET /productos?buscar=` también busca por código de barras exacto; `?por_vencer=true` filtra lo que vence pronto.

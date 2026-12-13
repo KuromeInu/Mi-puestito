@@ -10,7 +10,7 @@ momento cada item vendido con `producto_uuid` descuenta stock. Si este
 módulo no carga, Ventas sigue funcionando igual (sin descontar).
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -30,6 +30,8 @@ from .schemas import (
     Descuadre,
     IngresoEntrada,
     ItemTrasladoSalida,
+    KardexFilaSalida,
+    LoteStock,
     MermaEntrada,
     MovimientoSalida,
     ProductoCambios,
@@ -67,9 +69,14 @@ def _puestos(sesion: Session) -> dict[int, Ubicacion]:
 
 
 def _con_estados(sesion: Session, productos: list[Producto]) -> list[ProductoConEstado]:
-    por_producto = servicio.stock_por_puesto(sesion, [p.id for p in productos])
+    ids = [p.id for p in productos]
+    por_producto = servicio.stock_por_puesto(sesion, ids)
+    lotes_mapa = servicio.lotes_por_producto(sesion, ids)
     puestos = _puestos(sesion)
-    return [_con_estado(p, por_producto.get(p.id, {}), puestos) for p in productos]
+    return [
+        _con_estado(p, por_producto.get(p.id, {}), puestos, lotes_mapa.get(p.id, []))
+        for p in productos
+    ]
 
 
 def _uno(sesion: Session, producto: Producto) -> ProductoConEstado:
@@ -80,6 +87,7 @@ def _con_estado(
     producto: Producto,
     por_puesto: dict[int, Decimal] | None = None,
     puestos: dict[int, Ubicacion] | None = None,
+    lotes: list[dict] | None = None,
 ) -> ProductoConEstado:
     hoy = dia_peruano()
     queda = producto.stock_actual > 0
@@ -100,6 +108,7 @@ def _con_estado(
             for pid, cantidad in sorted((por_puesto or {}).items())
             if cantidad and puestos and pid in puestos
         ],
+        lotes=[LoteStock(**lote) for lote in (lotes or [])],
     )
 
 
@@ -147,10 +156,10 @@ def crear_producto(
     datos: ProductoEntrada,
     respuesta: Response,
     sesion: Session = Depends(obtener_sesion_escritura),
-    _cuenta: Cuenta = Depends(solo_gestor),
+    cuenta: Cuenta = Depends(solo_gestor),
 ):
     try:
-        producto, creado = servicio.crear_producto(sesion, datos)
+        producto, creado = servicio.crear_producto(sesion, datos, cuenta.usuario)
     except servicio.ErrorDeInventario as error:
         raise _http(error) from error
     if not creado:
@@ -193,11 +202,33 @@ def movimientos_de(
     return [
         MovimientoSalida(
             delta=m.delta, motivo=m.motivo, origen_tipo=m.origen_tipo, nota=m.nota, causa=m.causa,
-            ubicacion=m.ubicacion.corto if m.ubicacion else None, registrado_por=m.registrado_por,
-            creado_en=m.creado_en,
+            vence_el=m.vence_el, ubicacion=m.ubicacion.corto if m.ubicacion else None,
+            registrado_por=m.registrado_por, creado_en=m.creado_en,
         )
         for m in movimientos
     ]
+
+
+@router.get("/kardex", response_model=list[KardexFilaSalida])
+def kardex_diario(
+    sesion: Session = Depends(obtener_sesion),
+    dia: date | None = None,
+    ubicacion_uuid: str | None = None,
+    producto_uuid: str | None = None,
+    limite: int = Query(200, ge=1, le=500),
+    _cuenta: Cuenta = Depends(cuenta_autenticada),
+):
+    """Kardex diario con fecha, hora, stand, operario y datos desde tablas de dimensión."""
+    try:
+        return servicio.kardex_diario(
+            sesion,
+            dia or dia_peruano(),
+            ubicacion_uuid=ubicacion_uuid,
+            producto_uuid=producto_uuid,
+            limite=limite,
+        )
+    except servicio.ErrorDeInventario as error:
+        raise _http(error) from error
 
 
 @router.post("/ajustes", response_model=AjusteSalida)

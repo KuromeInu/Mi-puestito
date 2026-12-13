@@ -20,6 +20,8 @@ import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { aMilesimas, formatearCantidad, leerCantidadEscrita, useInventario } from './almacen'
 import { CAUSAS_SALIDA, NOMBRE_CAUSA } from './causas'
 import { productoPorNombre } from './nombres'
+import { InventariarEnStand } from './InventariarEnStand'
+import { KardexDiario } from './KardexDiario'
 import estilos from './Inventario.module.css'
 import { Pantalla } from '../../ui/Pantalla'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
@@ -80,7 +82,7 @@ function NuevoProducto({
   alTerminar,
   llenado,
 }: {
-  alTerminar: () => void
+  alTerminar: (nombreCreado?: string) => void
   llenado?: ProductoLlenado | null
 }) {
   const proyecto = useSesion((estado) => estado.proyecto)
@@ -195,7 +197,7 @@ function NuevoProducto({
     })
     if (llenado && proyecto) marcarProductoGuardado(proyecto, limpio)
     else limpiarProductoPendiente()
-    alTerminar()
+    alTerminar(limpio)
   }
 
   const dictadoConfirmacion = useDictado({
@@ -358,7 +360,7 @@ function NuevoProducto({
             id="prod-stock"
             aiId="inventario.stock-inicial"
             etiqueta="¿Cuánto hay ahora?"
-            ayuda="Opcional, si ya tienes"
+            ayuda="Opcional (supuesto); luego puedes inventariarlo en un stand"
             valor={stock}
             alCambiar={setStock}
             inputMode="decimal"
@@ -426,7 +428,7 @@ function NuevoProducto({
           <Boton aiId="inventario.nuevo-guardar" tipo="submit">
             Guardar producto
           </Boton>
-          <Boton aiId="inventario.nuevo-cancelar" variante="discreto" onClick={alTerminar}>
+          <Boton aiId="inventario.nuevo-cancelar" variante="discreto" onClick={() => alTerminar()}>
             Cancelar
           </Boton>
         </div>
@@ -491,6 +493,7 @@ function AccionProducto({
                 {m.causa ? ` · ${NOMBRE_CAUSA[m.causa] ?? m.causa}` : ''}
                 {m.nota && m.origen_tipo !== 'stock_inicial' ? ` · ${m.nota}` : ''}
                 {m.ubicacion ? ` · ${m.ubicacion}` : ''}
+                {m.vence_el ? ` · vence ${fechaCorta(m.vence_el)}` : ''}
                 {m.registrado_por ? ` · lo anotó ${m.registrado_por}` : ''}
               </span>
               <span className={aMilesimas(m.delta) < 0 ? estilos.negativo : estilos.positivo}>
@@ -633,9 +636,11 @@ function AccionProducto({
 function TarjetaProducto({
   producto,
   merma,
+  alInventariar,
 }: {
   producto: ProductoCable
   merma?: { cantidad: string; nota: string; version: number } | null
+  alInventariar: (producto: ProductoCable) => void
 }) {
   const [accion, setAccion] = useState<Accion | null>(merma ? 'merma' : null)
   useEffect(() => {
@@ -697,6 +702,19 @@ function TarjetaProducto({
             .join(' · ')}
         </p>
       )}
+      {producto.lotes?.length > 0 &&
+        (producto.lotes.some((l) => l.vence_el !== null) || producto.lotes.length > 1) && (
+          <p className={estilos.porPuesto} data-ai-id={`inventario.lotes-${producto.uuid}`}>
+            {'Lotes: '}
+            {producto.lotes
+              .map(
+                (l) =>
+                  `${formatearCantidad(aMilesimas(l.cantidad), producto.unidad)} en ${l.ubicacion_corto}` +
+                  (l.vence_el ? ` (vence ${fechaCorta(l.vence_el)})` : ''),
+              )
+              .join(' · ')}
+          </p>
+        )}
       {/* El estado se dice con palabras: el color solo acompaña (Design-System §1) */}
       {producto.descuadre && (
         <Aviso tipo="error">El sistema dice que hay menos de cero. Cuenta cuánto hay de verdad.</Aviso>
@@ -742,6 +760,13 @@ function TarjetaProducto({
             Salida sin venta
           </Boton>
           <Boton
+            aiId={`inventario.inventariar-${producto.uuid}`}
+            variante="secundario"
+            onClick={() => alInventariar(producto)}
+          >
+            Inventariar en stand
+          </Boton>
+          <Boton
             aiId={`inventario.precio-${producto.uuid}`}
             variante="discreto"
             onClick={() => setAccion('precio')}
@@ -770,6 +795,9 @@ export function Inventario() {
   const [soloPoco, setSoloPoco] = useState(false)
   const [porVencer, setPorVencer] = useState(false)
   const [creando, setCreando] = useState(false)
+  const [viendoKardex, setViendoKardex] = useState(false)
+  const [inventariando, setInventariando] = useState<ProductoCable | null>(null)
+  const [recienCreado, setRecienCreado] = useState<ProductoCable | null>(null)
   const [productoLlenado, setProductoLlenado] = useState<ProductoLlenado | null>(null)
   const formularioAsistente = useBorradorAsistente((estado) => estado.formulario)
   const ultimoProductoGuardado = useBorradorAsistente((estado) => estado.ultimoProductoGuardado)
@@ -863,67 +891,123 @@ export function Inventario() {
           </Boton>
         </div>
       )}
-      {creando ? (
-        <NuevoProducto
-          key={productoLlenado ? `asistido-${productoLlenado.version}` : 'manual'}
-          llenado={productoLlenado}
-          alTerminar={() => {
-            setProductoLlenado(null)
-            setCreando(false)
-          }}
-        />
-      ) : (
-        <Boton aiId="inventario.nuevo-producto" onClick={() => setCreando(true)}>
-          Nuevo producto
-        </Boton>
+      {recienCreado && !inventariando && (
+        <div className={estilos.guardado} data-ai-id="inventario.post-crear">
+          <Aviso tipo="info">
+            {`«${recienCreado.nombre}» aún no está ubicado en un stand. ¿Quieres inventariarlo ahora?`}
+          </Aviso>
+          <Boton
+            aiId="inventario.ir-a-inventariar"
+            variante="secundario"
+            onClick={() => {
+              setInventariando(recienCreado)
+              setRecienCreado(null)
+            }}
+          >
+            Inventariar en un stand
+          </Boton>
+          <Boton
+            aiId="inventario.post-crear-omitir"
+            variante="discreto"
+            onClick={() => setRecienCreado(null)}
+          >
+            Más tarde
+          </Boton>
+        </div>
       )}
-
-      {productos.length === 0 ? (
-        <Nota>
-          Aún no hay productos. El inventario es opcional: las ventas y las compras funcionan sin él. Cuando
-          registres un producto, las compras que lleguen pueden sumarse a su stock.
-        </Nota>
+      {inventariando && (
+        <InventariarEnStand producto={inventariando} alTerminar={() => setInventariando(null)} />
+      )}
+      {viendoKardex ? (
+        <>
+          <Boton
+            aiId="inventario.volver-productos"
+            variante="secundario"
+            onClick={() => setViendoKardex(false)}
+          >
+            Volver a productos
+          </Boton>
+          <KardexDiario />
+        </>
       ) : (
         <>
-          <Tarjeta aiId="inventario.filtros" className={estilos.tarjeta}>
-            <div className={estilos.filaBuscar}>
-              <Campo
-                id="buscar-producto"
-                aiId="inventario.buscar"
-                etiqueta="Buscar producto"
-                ayuda="Por nombre o por código de barras"
-                valor={busqueda}
-                alCambiar={setBusqueda}
-              />
-              <EscanearCodigo aiId="inventario.escanear" alEncontrar={setBusqueda} />
-            </div>
-            <div className={estilos.acciones}>
-              <Boton
-                aiId="inventario.solo-poco"
-                variante="secundario"
-                presionado={soloPoco}
-                onClick={() => setSoloPoco(!soloPoco)}
-              >
-                {`Solo lo que queda poco (${conAviso})`}
-              </Boton>
-              <Boton
-                aiId="inventario.por-vencer"
-                variante="secundario"
-                presionado={porVencer}
-                onClick={() => setPorVencer(!porVencer)}
-              >
-                {`Solo lo que vence pronto (${cuantosPorVencer})`}
-              </Boton>
-            </div>
-          </Tarjeta>
-          {visibles.length === 0 && <Nota>Ningún producto coincide.</Nota>}
-          {visibles.map((producto) => (
-            <TarjetaProducto
-              key={producto.uuid}
-              producto={producto}
-              merma={mermaLlenada?.uuid === producto.uuid ? mermaLlenada : null}
+          {creando ? (
+            <NuevoProducto
+              key={productoLlenado ? `asistido-${productoLlenado.version}` : 'manual'}
+              llenado={productoLlenado}
+              alTerminar={(nombreCreado) => {
+                setProductoLlenado(null)
+                setCreando(false)
+                if (nombreCreado) {
+                  const hallado =
+                    useInventario.getState().productos.find((p) => p.nombre === nombreCreado) ?? null
+                  setRecienCreado(hallado)
+                }
+              }}
             />
-          ))}
+          ) : (
+            <div className={estilos.acciones}>
+              <Boton aiId="inventario.nuevo-producto" onClick={() => setCreando(true)}>
+                Nuevo producto
+              </Boton>
+              <Boton aiId="inventario.ver-kardex" variante="secundario" onClick={() => setViendoKardex(true)}>
+                Kardex diario
+              </Boton>
+            </div>
+          )}
+
+          {productos.length === 0 ? (
+            <Nota>
+              Aún no hay productos. El inventario es opcional: las ventas y las compras funcionan sin él.
+              Cuando registres un producto, las compras que lleguen pueden sumarse a su stock.
+            </Nota>
+          ) : (
+            <>
+              <Tarjeta aiId="inventario.filtros" className={estilos.tarjeta}>
+                <div className={estilos.filaBuscar}>
+                  <Campo
+                    id="buscar-producto"
+                    aiId="inventario.buscar"
+                    etiqueta="Buscar producto"
+                    ayuda="Por nombre o por código de barras"
+                    valor={busqueda}
+                    alCambiar={setBusqueda}
+                  />
+                  <EscanearCodigo aiId="inventario.escanear" alEncontrar={setBusqueda} />
+                </div>
+                <div className={estilos.acciones}>
+                  <Boton
+                    aiId="inventario.solo-poco"
+                    variante="secundario"
+                    presionado={soloPoco}
+                    onClick={() => setSoloPoco(!soloPoco)}
+                  >
+                    {`Solo lo que queda poco (${conAviso})`}
+                  </Boton>
+                  <Boton
+                    aiId="inventario.por-vencer"
+                    variante="secundario"
+                    presionado={porVencer}
+                    onClick={() => setPorVencer(!porVencer)}
+                  >
+                    {`Solo lo que vence pronto (${cuantosPorVencer})`}
+                  </Boton>
+                </div>
+              </Tarjeta>
+              {visibles.length === 0 && <Nota>Ningún producto coincide.</Nota>}
+              {visibles.map((producto) => (
+                <TarjetaProducto
+                  key={producto.uuid}
+                  producto={producto}
+                  merma={mermaLlenada?.uuid === producto.uuid ? mermaLlenada : null}
+                  alInventariar={(prod) => {
+                    setInventariando(prod)
+                    setRecienCreado(null)
+                  }}
+                />
+              ))}
+            </>
+          )}
         </>
       )}
     </Pantalla>

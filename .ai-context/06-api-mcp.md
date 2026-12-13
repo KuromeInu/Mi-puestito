@@ -98,7 +98,8 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
-| GET | `/api/inventario/productos` | `buscar?`, `solo_bajo_minimo`, `limite`, `desde` | `ProductoConEstado[]` | Incluye `bajo_minimo`, `descuadre` y `stock_por_puesto [{puesto_uuid, corto, nombre, stock}]` |
+| GET | `/api/inventario/productos` | `buscar?`, `solo_bajo_minimo`, `limite`, `desde` | `ProductoConEstado[]` | Incluye `bajo_minimo`, `descuadre`, `stock_por_puesto` y `lotes [{ubicacion_uuid, ubicacion_corto, ubicacion_nombre, vence_el, cantidad}]` |
+| GET | `/api/inventario/kardex` | `dia?`, `ubicacion_uuid?`, `producto_uuid?`, `limite` | `KardexFilaSalida[]` | Kardex diario cruzado con tablas de dimensión (`productos`, `ubicaciones`): fecha, hora lima, tipo, motivo, causa, delta, `vence_el`, usuario (operario) y datos del stand/puesto |
 | POST | `/api/inventario/productos` | `ProductoEntrada {uuid, nombre, unidad?, precio_venta?, stock_inicial?, stock_minimo?, codigo_barras?, tiene_vencimiento?}` | `ProductoConEstado` | Idempotente |
 | PATCH | `/api/inventario/productos/{uuid}` | `ProductoCambios` | `ProductoConEstado` | |
 | GET | `/api/inventario/productos/{uuid}/movimientos` | `limite`, `desde` | `MovimientoSalida[]` | Por qué cambió el stock: ventas, compras y ajustes |
@@ -193,6 +194,7 @@ esquema de cada herramienta.
 - `GET /api/inventario/productos?buscar=` busca por nombre **o** por código de barras exacto; `por_vencer=true` deja solo
   lo que vence en 7 días o menos (con stock).
 - `PATCH /api/inventario/productos/{uuid}` acepta `vence_el` y `foto`; enviar `null` los borra, omitirlos no los toca.
+- `POST /api/inventario/productos`, `/ingresos`, `/mermas` y `ItemTrasladoEntrada` aceptan `vence_el?` para registrar la fecha de caducidad por lote (`movimientos_inventario.vence_el`), recalculando `productos.vence_el` por FEFO al consumir los lotes más antiguos en ventas, mermas o traslados.
 - `GET /api/inventario/codigo/{codigo}` (autenticado): consulta best-effort en Open Food Facts y devuelve `ProductoWebSalida` (`encontrado`, `codigo_barras`, `nombre`, `marca`, `presentacion`, `unidad_sugerida`, `foto_url`); ante falla de red o código desconocido responde `encontrado=false` sin error.
 - `POST /api/compras/ordenes/{uuid}/recepcion`: cada ítem acepta `vence_el` (fecha del lote), que viaja en
   `compra.item_recibido`.

@@ -96,6 +96,7 @@ describe('estado del producto, igual que el backend', () => {
     vence_pronto: false,
     vencido: false,
     stock_por_puesto: [],
+    lotes: [],
   }
 
   const diaLima = (desdeHoy: number) =>

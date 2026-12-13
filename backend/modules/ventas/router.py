@@ -230,14 +230,17 @@ def anular_orden(uuid: str, sesion: Session = Depends(obtener_sesion_escritura))
 
 @router.post("/{uuid}/items", response_model=ResultadoVenta, status_code=status.HTTP_201_CREATED)
 def agregar_item(
-    uuid: str, datos: ItemEntrada, respuesta: Response,
+    uuid: str,
+    datos: ItemEntrada,
+    respuesta: Response,
     sesion: Session = Depends(obtener_sesion_escritura),
+    cuenta: Cuenta = Depends(cuenta_autenticada),
 ):
     try:
         cantidad_antes = sesion.scalar(
             select(servicio.ItemVenta.id).where(servicio.ItemVenta.uuid == datos.uuid)
         )
-        venta, avisos = servicio.agregar_item(sesion, uuid, datos)
+        venta, avisos = servicio.agregar_item(sesion, uuid, datos, registrado_por=cuenta.usuario)
     except servicio.ErrorDeVenta as error:
         raise _http(error) from error
     if cantidad_antes:
@@ -246,9 +249,14 @@ def agregar_item(
 
 
 @router.delete("/{uuid}/items/{item_uuid}", response_model=ResultadoVenta)
-def quitar_item(uuid: str, item_uuid: str, sesion: Session = Depends(obtener_sesion_escritura)):
+def quitar_item(
+    uuid: str,
+    item_uuid: str,
+    sesion: Session = Depends(obtener_sesion_escritura),
+    cuenta: Cuenta = Depends(cuenta_autenticada),
+):
     try:
-        venta, avisos = servicio.quitar_item(sesion, uuid, item_uuid)
+        venta, avisos = servicio.quitar_item(sesion, uuid, item_uuid, registrado_por=cuenta.usuario)
     except servicio.ErrorDeVenta as error:
         raise _http(error) from error
     return _resultado(sesion, venta, avisos)

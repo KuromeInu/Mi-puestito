@@ -48,6 +48,7 @@ function MovimientoSimple({ tipo }: { tipo: 'ingreso' | 'salida' }) {
   const [cantidad, setCantidad] = useState('')
   const [causa, setCausa] = useState<string>(tipo === 'ingreso' ? 'bonificacion' : 'vencido')
   const [lugar, setLugar] = useState<string | null>(puestoDelEquipo)
+  const [venceEl, setVenceEl] = useState('')
   const [nota, setNota] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
@@ -61,11 +62,15 @@ function MovimientoSimple({ tipo }: { tipo: 'ingreso' | 'salida' }) {
     const milesimas = leerCantidadEscrita(cantidad)
     if (!milesimas) return setError('Escribe la cantidad con números, por ejemplo 2 o 1.5')
     const texto = `${formatearCantidad(milesimas, producto.unidad)} de ${producto.nombre}`
-    if (tipo === 'ingreso') void ingreso(producto.uuid, milesimas, causa as CausaIngreso, lugar, nota.trim())
-    else void merma(producto.uuid, milesimas, nota.trim(), causa as CausaSalida, lugar)
+    if (tipo === 'ingreso') {
+      void ingreso(producto.uuid, milesimas, causa as CausaIngreso, lugar, nota.trim(), venceEl || null)
+    } else {
+      void merma(producto.uuid, milesimas, nota.trim(), causa as CausaSalida, lugar, venceEl || null)
+    }
     setHecho(tipo === 'ingreso' ? `Anotado: entraron ${texto}.` : `Anotado: salieron ${texto}.`)
     setProducto(null)
     setCantidad('')
+    setVenceEl('')
     setNota('')
     setError(null)
   }
@@ -114,6 +119,15 @@ function MovimientoSimple({ tipo }: { tipo: 'ingreso' | 'salida' }) {
           todas={ubicaciones}
           elegido={lugar}
           alElegir={setLugar}
+        />
+        <Campo
+          id={`${id}-vence`}
+          aiId={`${id}.vence`}
+          etiqueta="Fecha de caducidad del lote"
+          ayuda="Opcional: cada lote puede tener una fecha distinta"
+          type="date"
+          valor={venceEl}
+          alCambiar={setVenceEl}
         />
         <Campo
           id={`${id}-nota`}

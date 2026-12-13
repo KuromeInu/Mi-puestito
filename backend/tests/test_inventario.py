@@ -320,3 +320,111 @@ def test_buscar_codigo_web_responde_sugerencia_y_tolera_sin_red(api, monkeypatch
     off = api.get("/api/inventario/codigo/7751271001234")
     assert off.status_code == 200
     assert off.json()["encontrado"] is False
+
+
+def test_lotes_con_caducidad_distinta_y_salida_fefo(api):
+    from datetime import timedelta
+
+    from fechas import dia_peruano
+
+    hoy = dia_peruano()
+    vence_antes = (hoy + timedelta(days=3)).isoformat()
+    vence_despues = (hoy + timedelta(days=20)).isoformat()
+
+    puesto_1 = api.get("/api/inventario/ubicaciones").json()[0]
+    puesto_2 = api.post(
+        "/api/inventario/ubicaciones",
+        json={"uuid": nuevo(), "nivel": "puesto", "nombre": "Puesto 2", "vende": True, "almacena": True},
+    ).json()
+    estante_2 = api.post(
+        "/api/inventario/ubicaciones",
+        json={
+            "uuid": nuevo(),
+            "nivel": "estante",
+            "nombre": "Estante B",
+            "padre_uuid": puesto_2["uuid"],
+        },
+    ).json()
+
+    yogurt = crear_producto(api, nombre="Yogurt Gloria", unidad="unidad", stock=None, tiene_vencimiento=True)
+    # Lote 1 en Puesto 1 (vence antes) y Lote 2 en Puesto 1 (vence después)
+    r1 = api.post(
+        "/api/inventario/ingresos",
+        json={
+            "uuid": nuevo(),
+            "producto_uuid": yogurt,
+            "cantidad": "3",
+            "causa": "stock_inicial",
+            "ubicacion_uuid": puesto_1["uuid"],
+            "vence_el": vence_antes,
+        },
+    )
+    assert r1.status_code == 200
+    r2 = api.post(
+        "/api/inventario/ingresos",
+        json={
+            "uuid": nuevo(),
+            "producto_uuid": yogurt,
+            "cantidad": "4",
+            "causa": "stock_inicial",
+            "ubicacion_uuid": puesto_1["uuid"],
+            "vence_el": vence_despues,
+        },
+    )
+    assert r2.status_code == 200
+
+    p = producto(api, yogurt)
+    assert p["vence_el"] == vence_antes
+    assert len(p["lotes"]) == 2
+
+    # Traslado de 2 unidades de P1 a P2-E01: resta de P1 y suma en P2-E01 conservando caducidad
+    tr = api.post(
+        "/api/inventario/traslados",
+        json={
+            "uuid": nuevo(),
+            "origen_uuid": puesto_1["uuid"],
+            "destino_uuid": estante_2["uuid"],
+            "items": [{"uuid": nuevo(), "producto_uuid": yogurt, "cantidad": "2"}],
+        },
+    )
+    assert tr.status_code == 201
+
+    # Venta de 1 unidad en P1 agota el resto del lote 1 en P1 (3 - 2 trasladadas - 1 vendida = 0)
+    vender(api, yogurt, "1")
+    lotes_actuales = producto(api, yogurt)["lotes"]
+    assert any(
+        lote["ubicacion_uuid"] == estante_2["uuid"] and lote["cantidad"] == "2.000"
+        for lote in lotes_actuales
+    )
+    assert any(
+        lote["ubicacion_uuid"] == puesto_1["uuid"]
+        and lote["vence_el"] == vence_despues
+        and lote["cantidad"] == "4.000"
+        for lote in lotes_actuales
+    )
+
+
+def test_kardex_diario_cruza_fecha_hora_stand_usuario_y_dimension(api):
+    prod_uuid = crear_producto(
+        api,
+        nombre="Atún Primor",
+        unidad="unidad",
+        stock="5",
+        codigo_barras="7750111222333",
+    )
+    ubicacion = api.get("/api/inventario/ubicaciones").json()[0]
+    vender(api, prod_uuid, "2")
+
+    kardex = api.get("/api/inventario/kardex", params={"ubicacion_uuid": ubicacion["uuid"]})
+    assert kardex.status_code == 200
+    filas = kardex.json()
+    assert len(filas) >= 2
+    venta_fila = next(f for f in filas if f["motivo"] == "venta" and f["producto_uuid"] == prod_uuid)
+    assert venta_fila["tipo"] == "salida"
+    assert venta_fila["delta"] == "-2.000"
+    assert venta_fila["producto_nombre"] == "Atún Primor"
+    assert venta_fila["producto_codigo_barras"] == "7750111222333"
+    assert venta_fila["ubicacion_corto"] == ubicacion["corto"]
+    assert venta_fila["ubicacion_nombre"] == ubicacion["nombre"]
+    assert venta_fila["usuario"] is not None
+    assert len(venta_fila["hora"]) == 8  # HH:MM:SS

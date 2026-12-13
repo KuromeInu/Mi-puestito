@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TomarFoto } from './TomarFoto'
 
 describe('TomarFoto del producto', () => {
   afterEach(() => {
     cleanup()
+    vi.clearAllMocks()
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
   })
 
@@ -22,5 +23,32 @@ describe('TomarFoto del producto', () => {
     expect(img.src).toContain('https://ejemplo.com/p.jpg')
     fireEvent.click(screen.getByRole('button', { name: 'Quitar foto' }))
     expect(alCambiar).toHaveBeenCalledWith(null)
+  })
+
+  it('habilita el flash por defecto al abrir la cámara si el dispositivo soporta torch', async () => {
+    const applyConstraints = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn(async () => ({
+          getTracks: () => [{ stop: vi.fn() }],
+          getVideoTracks: () => [
+            {
+              stop: vi.fn(),
+              getCapabilities: () => ({ torch: true }),
+              applyConstraints,
+            },
+          ],
+        })),
+      },
+    })
+    HTMLMediaElement.prototype.play = vi.fn(async () => {})
+
+    render(<TomarFoto aiId="prueba.foto" foto={null} alCambiar={vi.fn()} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tomar foto del producto' }))
+    })
+    expect(applyConstraints).toHaveBeenCalledWith({ advanced: [{ torch: true }] })
+    expect(screen.getByRole('button', { name: 'Apagar flash' })).toBeDefined()
   })
 })
