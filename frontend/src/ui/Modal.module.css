@@ -1,0 +1,93 @@
+/* Ventana modal reutilizable (popups sin desplazar elementos de fondo). Solo tokens. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  background: var(--velo);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--esp-3);
+  overflow-y: auto;
+  animation: aparecer 0.15s ease-out;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dialogo {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(90dvh, 52rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-l);
+  box-shadow: var(--sombra-ventana);
+  padding: var(--esp-4);
+  gap: var(--esp-3);
+  animation: subir 0.18s ease-out;
+}
+
+.dialogo:focus {
+  outline: none;
+}
+
+.corto {
+  max-width: var(--ancho-formulario-corto);
+}
+
+.amplio {
+  max-width: min(46rem, 100%);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  flex-wrap: wrap;
+  padding-bottom: var(--esp-2);
+  border-bottom: 1px solid var(--color-linea);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--tam-seccion);
+  font-weight: 700;
+  color: var(--color-texto);
+}
+
+.cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .dialogo {
+    animation: none;
+  }
+}

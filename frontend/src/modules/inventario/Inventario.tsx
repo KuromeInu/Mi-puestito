@@ -17,6 +17,7 @@ import { useSesion } from '../../stores/sesion'
 import { useNavegacion } from '../../stores/navegacion'
 import { usePuesto } from '../../stores/puesto'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { useDictado } from '../../componentes/asistente/dictado'
 import { senalar } from '../../componentes/asistente/senalar'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
@@ -86,9 +87,11 @@ function clasificarRespuestaSiNo(texto: string): 'si' | 'no' | null {
 function NuevoProducto({
   alTerminar,
   llenado,
+  enModal = false,
 }: {
   alTerminar: (nombreCreado?: string) => void
   llenado?: ProductoLlenado | null
+  enModal?: boolean
 }) {
   const proyecto = useSesion((estado) => estado.proyecto)
   const productos = useInventario((estado) => estado.productos)
@@ -230,226 +233,221 @@ function NuevoProducto({
     ejecutarGuardado()
   }
 
-  return (
-    <Tarjeta aiId="inventario.nuevo-tarjeta" className={estilos.tarjeta}>
-      <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.nuevo">
-        <TituloSeccion>Nuevo producto</TituloSeccion>
-        {llenado && (
-          <Aviso tipo="info" aiId="inventario.nuevo-asistente">
-            El Asistente llenó esta ficha. Revísala, toma foto o ajusta lo que falte, y toca «Guardar
-            producto».
-          </Aviso>
-        )}
-        {error && <Aviso tipo="error">{error}</Aviso>}
-        {/* Primero el código de barras para consultar datos y validar antes de llenar a mano */}
-        <div className={estilos.filaBuscar}>
-          <Campo
-            id="prod-codigo"
-            aiId="inventario.codigo-barras"
-            etiqueta="Código de barras"
-            ayuda="Opcional: cámara, lector o a mano"
-            valor={codigo}
-            alCambiar={(valor) => {
-              setCodigo(valor)
-              setSugerenciaWeb(null)
-            }}
-            maxLength={32}
-            inputMode="numeric"
-          />
-          <EscanearCodigo
-            aiId="inventario.escanear-codigo"
-            etiqueta="Escanear el código"
-            alEncontrar={(leido) => {
-              const limpio = leido.slice(0, 32)
-              setCodigo(limpio)
-              void consultarWeb(limpio)
-            }}
-          />
-          <Boton
-            aiId="inventario.buscar-codigo-web"
-            variante="secundario"
-            deshabilitado={!codigoLimpio || buscandoWeb}
-            onClick={() => void consultarWeb(codigo)}
-          >
-            {buscandoWeb ? 'Buscando…' : 'Buscar datos'}
-          </Boton>
-          <Boton
-            aiId="inventario.generar-codigo"
-            variante="secundario"
-            onClick={() => {
-              setCodigo(siguienteCodigoInterno(productos.map((p) => p.codigo_barras)))
-              setSugerenciaWeb(null)
-              setError(null)
-            }}
-          >
-            Generar código interno
-          </Boton>
-        </div>
-        {existentePorCodigo && (
-          <Aviso tipo="pendiente" aiId="inventario.codigo-duplicado">
-            {`Ya tienes un producto con este código: «${existentePorCodigo.nombre}».`}
-          </Aviso>
-        )}
-        {sugerenciaWeb &&
-          (sugerenciaWeb.encontrado ? (
-            <div className={estilos.validacionWeb} data-ai-id="inventario.validacion-web">
-              {sugerenciaWeb.foto && (
-                <img
-                  src={sugerenciaWeb.foto}
-                  alt={sugerenciaWeb.nombre ?? 'Producto sugerido'}
-                  className={estilos.fotoMini}
-                />
-              )}
-              <div className={estilos.validacionTexto}>
-                <strong>{sugerenciaWeb.nombre}</strong>
-                <Nota>{`¿Es este producto? (${sugerenciaWeb.fuente ?? 'Web'})`}</Nota>
-              </div>
-              <div className={estilos.acciones}>
-                <Boton
-                  aiId="inventario.usar-datos-web"
-                  variante="secundario"
-                  onClick={() => {
-                    if (sugerenciaWeb.nombre) setNombre(sugerenciaWeb.nombre)
-                    if (sugerenciaWeb.foto) setFoto(sugerenciaWeb.foto)
-                    setSugerenciaWeb(null)
-                  }}
-                >
-                  Sí, usar estos datos
-                </Boton>
-                <Boton
-                  aiId="inventario.descartar-datos-web"
-                  variante="discreto"
-                  onClick={() => setSugerenciaWeb(null)}
-                >
-                  No, escribirlo yo
-                </Boton>
-              </div>
-            </div>
-          ) : (
-            <div data-ai-id="inventario.web-no-encontrado">
-              <Nota>No encontré este código en internet. Escribe el nombre tú mismo.</Nota>
-            </div>
-          ))}
-        <div className={estilos.filaNombre} data-ai-id="inventario.fila-nombre">
-          <Campo
-            id="prod-nombre"
-            aiId="inventario.nombre"
-            etiqueta="Nombre"
-            valor={nombre}
-            alCambiar={setNombre}
-          />
-          <TomarFoto
-            aiId="inventario.tomar-foto"
-            foto={foto}
-            alCambiar={setFoto}
-            mostrarVistaPrevia={false}
-          />
-        </div>
-        {foto && (
-          <div className={estilos.vistaFoto} data-ai-id="inventario.vista-foto">
-            <img
-              src={foto}
-              alt="Foto del producto"
-              className={estilos.fotoMini}
-              data-ai-id="inventario.tomar-foto-vista"
-            />
-            <Boton aiId="inventario.tomar-foto-quitar" variante="discreto" onClick={() => setFoto(null)}>
-              Quitar foto
-            </Boton>
-          </div>
-        )}
-        <div className={estilos.opciones}>
-          {UNIDADES.map(({ clave, nombre: texto }) => (
-            <Boton
-              key={clave}
-              aiId={`inventario.unidad-${clave}`}
-              variante="secundario"
-              presionado={unidad === clave}
-              onClick={() => setUnidad(clave)}
-            >
-              {texto}
-            </Boton>
-          ))}
-        </div>
+  const contenido = (
+    <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.nuevo">
+      {!enModal && <TituloSeccion>Nuevo producto</TituloSeccion>}
+      {llenado && (
+        <Aviso tipo="info" aiId="inventario.nuevo-asistente">
+          El Asistente llenó esta ficha. Revísala, toma foto o ajusta lo que falte, y toca «Guardar producto».
+        </Aviso>
+      )}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {/* Primero el código de barras para consultar datos y validar antes de llenar a mano */}
+      <div className={estilos.filaBuscar}>
         <Campo
-          id="prod-precio"
-          aiId="inventario.precio"
-          etiqueta={
-            unidad === 'unidad' ? 'Precio de venta' : `Precio por ${unidad === 'kg' ? 'kilo' : 'litro'}`
-          }
-          ayuda="Recomendado, en soles (ej. 4.50)"
-          valor={precio}
-          alCambiar={setPrecio}
-          inputMode="decimal"
+          id="prod-codigo"
+          aiId="inventario.codigo-barras"
+          etiqueta="Código de barras"
+          ayuda="Opcional: cámara, lector o a mano"
+          valor={codigo}
+          alCambiar={(valor) => {
+            setCodigo(valor)
+            setSugerenciaWeb(null)
+          }}
+          maxLength={32}
+          inputMode="numeric"
         />
-        <Nota>Opcionales (puedes llenarlos después):</Nota>
-        <div className={estilos.filaCampos}>
-          <Campo
-            id="prod-stock"
-            aiId="inventario.stock-inicial"
-            etiqueta="¿Cuánto hay ahora?"
-            ayuda="Opcional (supuesto); luego puedes inventariarlo en un stand"
-            valor={stock}
-            alCambiar={setStock}
-            inputMode="decimal"
-          />
-          <Campo
-            id="prod-minimo"
-            aiId="inventario.minimo"
-            etiqueta="Avisarme cuando queden"
-            ayuda="Opcional"
-            valor={minimo}
-            alCambiar={setMinimo}
-            inputMode="decimal"
-          />
-        </div>
+        <EscanearCodigo
+          aiId="inventario.escanear-codigo"
+          etiqueta="Escanear el código"
+          alEncontrar={(leido) => {
+            const limpio = leido.slice(0, 32)
+            setCodigo(limpio)
+            void consultarWeb(limpio)
+          }}
+        />
         <Boton
-          aiId="inventario.vence"
+          aiId="inventario.buscar-codigo-web"
           variante="secundario"
-          presionado={vence}
-          onClick={() => setVence(!vence)}
+          deshabilitado={!codigoLimpio || buscandoWeb}
+          onClick={() => void consultarWeb(codigo)}
         >
-          {vence ? 'Este producto vence: sí' : 'Este producto vence: no'}
+          {buscandoWeb ? 'Buscando…' : 'Buscar datos'}
         </Boton>
-        {confirmando && (
-          <div className={estilos.confirmacion} data-ai-id="inventario.confirmar-guardar" role="alertdialog">
-            <p className={estilos.preguntaConfirmacion}>
-              {`¿Guardo el producto «${nombre.trim() || 'sin nombre'}»?`}
-            </p>
-            {dictadoConfirmacion.escuchando && (
-              <div data-ai-id="inventario.confirmar-escuchando">
-                <Nota>Te escucho: di «sí» o «no».</Nota>
-              </div>
+        <Boton
+          aiId="inventario.generar-codigo"
+          variante="secundario"
+          onClick={() => {
+            setCodigo(siguienteCodigoInterno(productos.map((p) => p.codigo_barras)))
+            setSugerenciaWeb(null)
+            setError(null)
+          }}
+        >
+          Generar código interno
+        </Boton>
+      </div>
+      {existentePorCodigo && (
+        <Aviso tipo="pendiente" aiId="inventario.codigo-duplicado">
+          {`Ya tienes un producto con este código: «${existentePorCodigo.nombre}».`}
+        </Aviso>
+      )}
+      {sugerenciaWeb &&
+        (sugerenciaWeb.encontrado ? (
+          <div className={estilos.validacionWeb} data-ai-id="inventario.validacion-web">
+            {sugerenciaWeb.foto && (
+              <img
+                src={sugerenciaWeb.foto}
+                alt={sugerenciaWeb.nombre ?? 'Producto sugerido'}
+                className={estilos.fotoMini}
+              />
             )}
-            {noEntendi && <Nota>No te entendí: toca «Sí, guardar» o «No, revisar».</Nota>}
+            <div className={estilos.validacionTexto}>
+              <strong>{sugerenciaWeb.nombre}</strong>
+              <Nota>{`¿Es este producto? (${sugerenciaWeb.fuente ?? 'Web'})`}</Nota>
+            </div>
             <div className={estilos.acciones}>
-              <Boton aiId="inventario.confirmar-si" onClick={ejecutarGuardado}>
-                Sí, guardar
+              <Boton
+                aiId="inventario.usar-datos-web"
+                variante="secundario"
+                onClick={() => {
+                  if (sugerenciaWeb.nombre) setNombre(sugerenciaWeb.nombre)
+                  if (sugerenciaWeb.foto) setFoto(sugerenciaWeb.foto)
+                  setSugerenciaWeb(null)
+                }}
+              >
+                Sí, usar estos datos
               </Boton>
               <Boton
-                aiId="inventario.confirmar-no"
-                variante="secundario"
-                onClick={() => setConfirmando(false)}
+                aiId="inventario.descartar-datos-web"
+                variante="discreto"
+                onClick={() => setSugerenciaWeb(null)}
               >
-                No, revisar
+                No, escribirlo yo
               </Boton>
-              {vozSoportada && !dictadoConfirmacion.escuchando && (
-                <Boton aiId="inventario.confirmar-hablar" variante="discreto" onClick={empezarEscucha}>
-                  Responder hablando
-                </Boton>
-              )}
             </div>
           </div>
-        )}
-        <div className={estilos.acciones}>
-          <Boton aiId="inventario.nuevo-guardar" tipo="submit">
-            Guardar producto
-          </Boton>
-          <Boton aiId="inventario.nuevo-cancelar" variante="discreto" onClick={() => alTerminar()}>
-            Cancelar
+        ) : (
+          <div data-ai-id="inventario.web-no-encontrado">
+            <Nota>No encontré este código en internet. Escribe el nombre tú mismo.</Nota>
+          </div>
+        ))}
+      <div className={estilos.filaNombre} data-ai-id="inventario.fila-nombre">
+        <Campo
+          id="prod-nombre"
+          aiId="inventario.nombre"
+          etiqueta="Nombre"
+          valor={nombre}
+          alCambiar={setNombre}
+        />
+        <TomarFoto aiId="inventario.tomar-foto" foto={foto} alCambiar={setFoto} mostrarVistaPrevia={false} />
+      </div>
+      {foto && (
+        <div className={estilos.vistaFoto} data-ai-id="inventario.vista-foto">
+          <img
+            src={foto}
+            alt="Foto del producto"
+            className={estilos.fotoMini}
+            data-ai-id="inventario.tomar-foto-vista"
+          />
+          <Boton aiId="inventario.tomar-foto-quitar" variante="discreto" onClick={() => setFoto(null)}>
+            Quitar foto
           </Boton>
         </div>
-      </form>
+      )}
+      <div className={estilos.opciones}>
+        {UNIDADES.map(({ clave, nombre: texto }) => (
+          <Boton
+            key={clave}
+            aiId={`inventario.unidad-${clave}`}
+            variante="secundario"
+            presionado={unidad === clave}
+            onClick={() => setUnidad(clave)}
+          >
+            {texto}
+          </Boton>
+        ))}
+      </div>
+      <Campo
+        id="prod-precio"
+        aiId="inventario.precio"
+        etiqueta={
+          unidad === 'unidad' ? 'Precio de venta' : `Precio por ${unidad === 'kg' ? 'kilo' : 'litro'}`
+        }
+        ayuda="Recomendado, en soles (ej. 4.50)"
+        valor={precio}
+        alCambiar={setPrecio}
+        inputMode="decimal"
+      />
+      <Nota>Opcionales (puedes llenarlos después):</Nota>
+      <div className={estilos.filaCampos}>
+        <Campo
+          id="prod-stock"
+          aiId="inventario.stock-inicial"
+          etiqueta="¿Cuánto hay ahora?"
+          ayuda="Opcional (supuesto); luego puedes inventariarlo en un stand"
+          valor={stock}
+          alCambiar={setStock}
+          inputMode="decimal"
+        />
+        <Campo
+          id="prod-minimo"
+          aiId="inventario.minimo"
+          etiqueta="Avisarme cuando queden"
+          ayuda="Opcional"
+          valor={minimo}
+          alCambiar={setMinimo}
+          inputMode="decimal"
+        />
+      </div>
+      <Boton
+        aiId="inventario.vence"
+        variante="secundario"
+        presionado={vence}
+        onClick={() => setVence(!vence)}
+      >
+        {vence ? 'Este producto vence: sí' : 'Este producto vence: no'}
+      </Boton>
+      {confirmando && (
+        <div className={estilos.confirmacion} data-ai-id="inventario.confirmar-guardar" role="alertdialog">
+          <p className={estilos.preguntaConfirmacion}>
+            {`¿Guardo el producto «${nombre.trim() || 'sin nombre'}»?`}
+          </p>
+          {dictadoConfirmacion.escuchando && (
+            <div data-ai-id="inventario.confirmar-escuchando">
+              <Nota>Te escucho: di «sí» o «no».</Nota>
+            </div>
+          )}
+          {noEntendi && <Nota>No te entendí: toca «Sí, guardar» o «No, revisar».</Nota>}
+          <div className={estilos.acciones}>
+            <Boton aiId="inventario.confirmar-si" onClick={ejecutarGuardado}>
+              Sí, guardar
+            </Boton>
+            <Boton aiId="inventario.confirmar-no" variante="secundario" onClick={() => setConfirmando(false)}>
+              No, revisar
+            </Boton>
+            {vozSoportada && !dictadoConfirmacion.escuchando && (
+              <Boton aiId="inventario.confirmar-hablar" variante="discreto" onClick={empezarEscucha}>
+                Responder hablando
+              </Boton>
+            )}
+          </div>
+        </div>
+      )}
+      <div className={estilos.acciones}>
+        <Boton aiId="inventario.nuevo-guardar" tipo="submit">
+          Guardar producto
+        </Boton>
+        <Boton aiId="inventario.nuevo-cancelar" variante="discreto" onClick={() => alTerminar()}>
+          Cancelar
+        </Boton>
+      </div>
+    </form>
+  )
+  return enModal ? (
+    contenido
+  ) : (
+    <Tarjeta aiId="inventario.nuevo-tarjeta" className={estilos.tarjeta}>
+      {contenido}
     </Tarjeta>
   )
 }
@@ -835,53 +833,68 @@ function TarjetaProducto({
           {formatearCantidad(aMilesimas(producto.stock_minimo ?? '0'), producto.unidad)}.
         </Aviso>
       )}
-      {accion ? (
-        <AccionProducto
-          key={merma && accion === 'merma' ? `llenada-${merma.version}` : accion}
-          producto={producto}
-          accion={accion}
-          alTerminar={() => setAccion(null)}
-          llenado={accion === 'merma' ? merma : null}
-        />
-      ) : (
-        <div className={estilos.acciones}>
-          <Boton
-            aiId={`inventario.contar-${producto.uuid}`}
-            variante="secundario"
-            onClick={() => setAccion('contar')}
-          >
-            Contar lo que hay
-          </Boton>
-          <Boton
-            aiId={`inventario.merma-${producto.uuid}`}
-            variante="secundario"
-            onClick={() => setAccion('merma')}
-          >
-            Salida sin venta
-          </Boton>
-          <Boton
-            aiId={`inventario.inventariar-${producto.uuid}`}
-            variante="secundario"
-            onClick={() => alInventariar(producto)}
-          >
-            Inventariar en stand
-          </Boton>
-          <Boton
-            aiId={`inventario.precio-${producto.uuid}`}
-            variante="discreto"
-            onClick={() => setAccion('precio')}
-          >
-            {producto.tiene_vencimiento ? 'Cambiar precio, mínimo o vencimiento' : 'Cambiar precio o mínimo'}
-          </Boton>
-          <Boton
-            aiId={`inventario.historial-${producto.uuid}`}
-            variante="discreto"
-            onClick={() => setAccion('movimientos')}
-          >
-            Ver historial
-          </Boton>
-        </div>
-      )}
+      <div className={estilos.acciones}>
+        <Boton
+          aiId={`inventario.contar-${producto.uuid}`}
+          variante="secundario"
+          onClick={() => setAccion('contar')}
+        >
+          Contar lo que hay
+        </Boton>
+        <Boton
+          aiId={`inventario.merma-${producto.uuid}`}
+          variante="secundario"
+          onClick={() => setAccion('merma')}
+        >
+          Salida sin venta
+        </Boton>
+        <Boton
+          aiId={`inventario.inventariar-${producto.uuid}`}
+          variante="secundario"
+          onClick={() => alInventariar(producto)}
+        >
+          Inventariar en stand
+        </Boton>
+        <Boton
+          aiId={`inventario.precio-${producto.uuid}`}
+          variante="discreto"
+          onClick={() => setAccion('precio')}
+        >
+          {producto.tiene_vencimiento ? 'Cambiar precio, mínimo o vencimiento' : 'Cambiar precio o mínimo'}
+        </Boton>
+        <Boton
+          aiId={`inventario.historial-${producto.uuid}`}
+          variante="discreto"
+          onClick={() => setAccion('movimientos')}
+        >
+          Ver historial
+        </Boton>
+      </div>
+      <Modal
+        abierto={accion !== null}
+        alCerrar={() => setAccion(null)}
+        titulo={
+          accion === 'contar'
+            ? `Contar lo que hay · ${producto.nombre}`
+            : accion === 'merma'
+              ? `Salida sin venta · ${producto.nombre}`
+              : accion === 'precio'
+                ? `Editar · ${producto.nombre}`
+                : `Historial · ${producto.nombre}`
+        }
+        aiId={`inventario.accion-${producto.uuid}`}
+        tamano="amplio"
+      >
+        {accion && (
+          <AccionProducto
+            key={merma && accion === 'merma' ? `llenada-${merma.version}` : accion}
+            producto={producto}
+            accion={accion}
+            alTerminar={() => setAccion(null)}
+            llenado={accion === 'merma' ? merma : null}
+          />
+        )}
+      </Modal>
     </Tarjeta>
   )
 }
@@ -1085,17 +1098,35 @@ export function Inventario() {
           </Boton>
         </div>
       )}
-      {inventariando && (
-        <InventariarEnStand
-          producto={inventariando}
-          pendiente={pendienteActivo}
-          alCompletar={() => void cargarRegularizaciones()}
-          alTerminar={() => {
-            setInventariando(null)
-            setPendienteActivo(null)
-          }}
-        />
-      )}
+      <Modal
+        abierto={inventariando !== null}
+        alCerrar={() => {
+          setInventariando(null)
+          setPendienteActivo(null)
+        }}
+        titulo={
+          inventariando
+            ? pendienteActivo
+              ? `Ubicar compra: ${inventariando.nombre} (${pendienteActivo.proveedor_nombre})`
+              : `Inventariar: ${inventariando.nombre}`
+            : 'Inventariar en un stand'
+        }
+        aiId="inventario.inventariar-modal"
+        tamano="amplio"
+      >
+        {inventariando && (
+          <InventariarEnStand
+            producto={inventariando}
+            pendiente={pendienteActivo}
+            enModal
+            alCompletar={() => void cargarRegularizaciones()}
+            alTerminar={() => {
+              setInventariando(null)
+              setPendienteActivo(null)
+            }}
+          />
+        )}
+      </Modal>
       {viendoKardex ? (
         <>
           <Boton
@@ -1111,10 +1142,20 @@ export function Inventario() {
         <VistaEtiquetasCodigos productos={productos} alVolver={() => setViendoEtiquetas(false)} />
       ) : (
         <>
-          {creando ? (
+          <Modal
+            abierto={creando}
+            alCerrar={() => {
+              setProductoLlenado(null)
+              setCreando(false)
+            }}
+            titulo="Nuevo producto"
+            aiId="inventario.nuevo-modal"
+            tamano="amplio"
+          >
             <NuevoProducto
               key={productoLlenado ? `asistido-${productoLlenado.version}` : 'manual'}
               llenado={productoLlenado}
+              enModal
               alTerminar={(nombreCreado) => {
                 setProductoLlenado(null)
                 setCreando(false)
@@ -1125,23 +1166,22 @@ export function Inventario() {
                 }
               }}
             />
-          ) : (
-            <div className={estilos.acciones}>
-              <Boton aiId="inventario.nuevo-producto" onClick={() => setCreando(true)}>
-                Nuevo producto
-              </Boton>
-              <Boton aiId="inventario.ver-kardex" variante="secundario" onClick={() => setViendoKardex(true)}>
-                Kardex diario
-              </Boton>
-              <Boton
-                aiId="inventario.ver-etiquetas"
-                variante="secundario"
-                onClick={() => setViendoEtiquetas(true)}
-              >
-                Etiquetas de códigos
-              </Boton>
-            </div>
-          )}
+          </Modal>
+          <div className={estilos.acciones}>
+            <Boton aiId="inventario.nuevo-producto" onClick={() => setCreando(true)}>
+              Nuevo producto
+            </Boton>
+            <Boton aiId="inventario.ver-kardex" variante="secundario" onClick={() => setViendoKardex(true)}>
+              Kardex diario
+            </Boton>
+            <Boton
+              aiId="inventario.ver-etiquetas"
+              variante="secundario"
+              onClick={() => setViendoEtiquetas(true)}
+            >
+              Etiquetas de códigos
+            </Boton>
+          </div>
 
           {pendientes.length > 0 && (
             <Tarjeta aiId="inventario.pendientes" className={estilos.tarjeta}>
@@ -1265,7 +1305,6 @@ export function Inventario() {
                       setPendienteActivo(null)
                       setInventariando(prod)
                       setRecienCreado(null)
-                      window.scrollTo?.({ top: 0, behavior: 'smooth' })
                     }}
                     alAsociarPendiente={(pendUuid) => {
                       const hallado = pendientes.find((p) => p.uuid === pendUuid)
@@ -1273,7 +1312,6 @@ export function Inventario() {
                         setPendienteActivo(hallado)
                         setInventariando(producto)
                         setRecienCreado(null)
-                        window.scrollTo?.({ top: 0, behavior: 'smooth' })
                       }
                     }}
                     alIrACompras={() => irA('compras')}

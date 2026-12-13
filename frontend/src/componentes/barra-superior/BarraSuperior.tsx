@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavegacion } from '../../stores/navegacion'
 import { Boton } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { SelectorLetra } from '../selector-letra/SelectorLetra'
 import { IndicadorConexion, OperacionesRechazadas } from '../sincronizacion/EstadoSincronizacion'
 import { AvisoVersionNueva } from './AccionesBarra'
@@ -25,10 +26,10 @@ export function BarraSuperior() {
   const rechazadas = useSincronizacion((estado) => estado.rechazadas.length)
   const [mostrarRechazadas, setMostrarRechazadas] = useState(false)
   const [buscarAbiertoMovil, setBuscarAbiertoMovil] = useState(false)
-  // Sin rechazos la lista se cierra: el próximo vuelve a aparecer como aviso, no abierto
+  // Sin rechazos o al navegar (p. ej. "Corregir" desde un rechazo), la ventana se cierra
   useEffect(() => {
     if (rechazadas === 0) setMostrarRechazadas(false)
-  }, [rechazadas])
+  }, [rechazadas, pantalla])
   const textoRechazadas = mostrarRechazadas
     ? 'Ocultar lo que no se guardó'
     : `${rechazadas === 1 ? '1 cosa no se guardó' : `${rechazadas} cosas no se guardaron`} · Ver qué pasó`
@@ -95,11 +96,15 @@ export function BarraSuperior() {
       <AvisoVersionNueva />
       <AvisoCertificado />
       <IndicadorConexion />
-      {mostrarRechazadas && (
-        <div className={estilos.franjaRechazos}>
-          <OperacionesRechazadas />
-        </div>
-      )}
+      <Modal
+        abierto={mostrarRechazadas && rechazadas > 0}
+        alCerrar={() => setMostrarRechazadas(false)}
+        titulo="Lo que no se guardó"
+        aiId="barra.rechazadas-modal"
+        tamano="amplio"
+      >
+        <OperacionesRechazadas />
+      </Modal>
       {deshacer && (
         <div className={estilos.deshacerToast} data-ai-id="barra.deshacer">
           <span>{deshacer.texto}</span>

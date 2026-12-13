@@ -5,6 +5,7 @@ import { useGestion } from '../../modules/gestion/almacen'
 import { usePuesto } from '../../stores/puesto'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import estilos from './ElegirPuesto.module.css'
 
 /**
@@ -70,22 +71,8 @@ export function ElegirPuesto() {
     }
   }
 
-  if (!abierto && elegidoVale) {
-    return (
-      <div className={estilos.fila} data-ai-id="puesto.actual">
-        <span>
-          Este celular vende en <strong>{nombre}</strong>
-        </span>
-        <Boton aiId="puesto.cambiar" variante="discreto" onClick={() => setAbierto(true)}>
-          Cambiar de puesto
-        </Boton>
-      </div>
-    )
-  }
-
-  return (
-    <Tarjeta aiId="puesto.elegir">
-      <p className={estilos.pregunta}>¿En qué puesto está este celular?</p>
+  const modalLista = (
+    <>
       <Nota>Las ventas que hagas aquí se descuentan del stock de ese puesto.</Nota>
       {error && <Aviso tipo="error">{error}</Aviso>}
       <div className={estilos.opciones}>
@@ -136,6 +123,40 @@ export function ElegirPuesto() {
           </Boton>
         )}
       </div>
+    </>
+  )
+
+  if (elegidoVale) {
+    return (
+      <>
+        <div className={estilos.fila} data-ai-id="puesto.actual">
+          <span>
+            Este celular vende en <strong>{nombre}</strong>
+          </span>
+          <Boton aiId="puesto.cambiar" variante="discreto" onClick={() => setAbierto(true)}>
+            Cambiar de puesto
+          </Boton>
+        </div>
+        <Modal
+          abierto={abierto}
+          alCerrar={() => {
+            setAbierto(false)
+            setMostrarManual(false)
+            setError(null)
+          }}
+          titulo="¿En qué puesto está este celular?"
+          aiId="puesto.elegir"
+        >
+          {modalLista}
+        </Modal>
+      </>
+    )
+  }
+
+  return (
+    <Tarjeta aiId="puesto.elegir">
+      <p className={estilos.pregunta}>¿En qué puesto está este celular?</p>
+      {modalLista}
     </Tarjeta>
   )
 }

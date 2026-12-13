@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { formatearCentimos, leerVenta } from '../../api/contrato'
 import { Boton, Monto, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { useVentas } from './almacen'
 import { FormularioProducto } from './formularios'
 import estilos from './Ventas.module.css'
@@ -43,66 +44,64 @@ export function VentasRapidas() {
                 <span className={estilos.nombreOrden}>
                   <Monto centimos={venta.montoTotal} tamano="orden" tono="ingreso" /> a las {hora}
                 </span>
-                {abierta !== venta.uuid && (
-                  <Boton
-                    aiId={`${id}.completar`}
-                    variante="secundario"
-                    onClick={() => setAbierta(venta.uuid)}
-                  >
-                    Completar el detalle
-                  </Boton>
-                )}
+                <Boton aiId={`${id}.completar`} variante="secundario" onClick={() => setAbierta(venta.uuid)}>
+                  Completar el detalle
+                </Boton>
               </div>
 
-              {abierta === venta.uuid && (
-                <>
-                  <ul className={estilos.items}>
-                    {venta.items.map((item) => (
-                      <li key={item.uuid} className={estilos.item}>
-                        <span className={estilos.itemTexto}>
-                          <span className={estilos.itemNombre}>{item.nombreProducto}</span>
-                          {item.cantidad && <span className={estilos.itemCantidad}>{item.cantidad}</span>}
-                        </span>
-                        <Monto centimos={item.monto} />
-                        <Boton
-                          aiId={`${id}.quitar-${item.uuid}`}
-                          variante="discreto"
-                          onClick={() => void quitarItem(venta.uuid, item.uuid)}
-                        >
-                          Quitar
-                        </Boton>
-                      </li>
-                    ))}
-                  </ul>
-                  <FormularioProducto
-                    prefijo={`ventas-rapida-${venta.uuid}`}
-                    alAgregar={(item) => void agregarItem(venta.uuid, item)}
-                  />
-                  {/* Se dice con palabras cuánto falta, no solo con color */}
-                  <Nota>
-                    {falta === 0
-                      ? 'El detalle ya suma lo cobrado.'
-                      : falta > 0
-                        ? `Falta detallar ${formatearCentimos(falta)}.`
-                        : `El detalle pasa lo cobrado por ${formatearCentimos(-falta)}.`}
-                  </Nota>
-                  <div className={estilos.accionesCabecera}>
-                    <Boton
-                      aiId={`${id}.guardar`}
-                      deshabilitado={falta !== 0 || venta.items.length === 0}
-                      onClick={() => {
-                        setAbierta(null)
-                        void formalizar(venta.uuid)
-                      }}
-                    >
-                      Guardar el detalle
-                    </Boton>
-                    <Boton aiId={`${id}.cerrar`} variante="discreto" onClick={() => setAbierta(null)}>
-                      Cerrar por ahora
-                    </Boton>
-                  </div>
-                </>
-              )}
+              <Modal
+                abierto={abierta === venta.uuid}
+                alCerrar={() => setAbierta(null)}
+                titulo={`Completar venta rápida · ${formatearCentimos(venta.montoTotal)}`}
+                aiId={`${id}.modal`}
+                tamano="amplio"
+              >
+                <ul className={estilos.items}>
+                  {venta.items.map((item) => (
+                    <li key={item.uuid} className={estilos.item}>
+                      <span className={estilos.itemTexto}>
+                        <span className={estilos.itemNombre}>{item.nombreProducto}</span>
+                        {item.cantidad && <span className={estilos.itemCantidad}>{item.cantidad}</span>}
+                      </span>
+                      <Monto centimos={item.monto} />
+                      <Boton
+                        aiId={`${id}.quitar-${item.uuid}`}
+                        variante="discreto"
+                        onClick={() => void quitarItem(venta.uuid, item.uuid)}
+                      >
+                        Quitar
+                      </Boton>
+                    </li>
+                  ))}
+                </ul>
+                <FormularioProducto
+                  prefijo={`ventas-rapida-${venta.uuid}`}
+                  alAgregar={(item) => void agregarItem(venta.uuid, item)}
+                />
+                {/* Se dice con palabras cuánto falta, no solo con color */}
+                <Nota>
+                  {falta === 0
+                    ? 'El detalle ya suma lo cobrado.'
+                    : falta > 0
+                      ? `Falta detallar ${formatearCentimos(falta)}.`
+                      : `El detalle pasa lo cobrado por ${formatearCentimos(-falta)}.`}
+                </Nota>
+                <div className={estilos.accionesCabecera}>
+                  <Boton
+                    aiId={`${id}.guardar`}
+                    deshabilitado={falta !== 0 || venta.items.length === 0}
+                    onClick={() => {
+                      setAbierta(null)
+                      void formalizar(venta.uuid)
+                    }}
+                  >
+                    Guardar el detalle
+                  </Boton>
+                  <Boton aiId={`${id}.cerrar`} variante="discreto" onClick={() => setAbierta(null)}>
+                    Cerrar por ahora
+                  </Boton>
+                </div>
+              </Modal>
             </Tarjeta>
           )
         })}

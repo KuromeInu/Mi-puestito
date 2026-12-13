@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { formatearCentimos, leerVenta, type VentaCable } from '../../api/contrato'
 import { Boton, Monto, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useSesion } from '../../stores/sesion'
 import { useVentas } from './almacen'
@@ -136,25 +137,30 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
         botonOrigen={confirmandoCobro?.botonOrigen ?? null}
       />
 
+      <Modal
+        abierto={eligiendoCliente}
+        alCerrar={() => setEligiendoCliente(false)}
+        titulo="Elegir cliente para fiar"
+        aiId={`${id}.selector-cliente-modal`}
+      >
+        <SelectorCliente
+          enModal
+          alElegir={(cliente) => {
+            setEligiendoCliente(false)
+            void fiar(venta.uuid, cliente)
+          }}
+          alCancelar={() => setEligiendoCliente(false)}
+        />
+      </Modal>
+
       {/* Hija directa de la Pantalla: el cobro queda fijo abajo desde que se entra a Ventas,
           encima de la hoja del Asistente (--hueco-inferior). El total y «Cobrar en efectivo» van
-          al final: si falta alto, lo que se corta es lo de arriba (ADR-069).
-          El buscador de cliente no se fija: si es más alto que la ventana taparía su propio campo. */}
+          al final: si falta alto, lo que se corta es lo de arriba (ADR-069). */}
       {hayBorrador ? (
         <div data-ai-id={`${id}.zona-cobro`} className={estilos.cobroEnEspera}>
           <Nota>
             Para cobrar «{nombre}», primero guarda o descarta la orden que llenó el Asistente, arriba.
           </Nota>
-        </div>
-      ) : eligiendoCliente ? (
-        <div data-ai-id={`${id}.zona-cobro`}>
-          <SelectorCliente
-            alElegir={(cliente) => {
-              setEligiendoCliente(false)
-              void fiar(venta.uuid, cliente)
-            }}
-            alCancelar={() => setEligiendoCliente(false)}
-          />
         </div>
       ) : (
         <>

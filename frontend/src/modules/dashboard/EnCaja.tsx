@@ -6,6 +6,7 @@ import { encolar, useSincronizacion } from '../../sincronizacion/cola'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import estilos from './Dashboard.module.css'
 
 /**
@@ -167,14 +168,12 @@ export function EnCaja() {
           </Boton>
         </div>
       )}
-      {!deHoy?.abierta || corrigiendo ? (
+      {!deHoy?.abierta ? (
         <FormularioApertura
-          inicial={deHoy?.abierta ? deHoy.inicial : null}
+          inicial={null}
           alAbrir={(efectivo, yape) => {
             void abrir(efectivo, yape)
-            setCorrigiendo(false)
           }}
-          alCancelar={corrigiendo ? () => setCorrigiendo(false) : undefined}
         />
       ) : (
         <>
@@ -220,6 +219,21 @@ export function EnCaja() {
               Corregir con cuánto empecé
             </Boton>
           </div>
+          <Modal
+            abierto={corrigiendo}
+            alCerrar={() => setCorrigiendo(false)}
+            titulo="Corregir con cuánto empecé hoy"
+            aiId="dashboard.apertura-modal"
+          >
+            <FormularioApertura
+              inicial={deHoy.inicial}
+              alAbrir={(efectivo, yape) => {
+                void abrir(efectivo, yape)
+                setCorrigiendo(false)
+              }}
+              alCancelar={() => setCorrigiendo(false)}
+            />
+          </Modal>
         </>
       )}
     </Tarjeta>

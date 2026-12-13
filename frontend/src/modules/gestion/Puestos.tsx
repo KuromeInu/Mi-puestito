@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ErrorApi, SinConexion } from '../../api/cliente'
 import type { UbicacionCable } from '../../api/contrato'
 import { rolAlcanza, useSesion } from '../../stores/sesion'
-import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { usePerifericos } from '../perifericos/almacen'
 import { useGestion } from './almacen'
 import { CodigoQR } from './piezas'
@@ -240,20 +241,25 @@ function TarjetaPuesto({
           </li>
         ))}
       </ul>
-      {puesto.activa &&
-        (nuevoEstante ? (
-          <NuevoLugar nivel="estante" padre={puesto} alTerminar={() => setNuevoEstante(false)} />
-        ) : (
-          <div className={estilos.acciones}>
-            <Boton
-              aiId={`puestos.agregar-estante-${puesto.corto}`}
-              variante="secundario"
-              onClick={() => setNuevoEstante(true)}
-            >
-              Agregar estante
-            </Boton>
-          </div>
-        ))}
+      {puesto.activa && (
+        <div className={estilos.acciones}>
+          <Boton
+            aiId={`puestos.agregar-estante-${puesto.corto}`}
+            variante="secundario"
+            onClick={() => setNuevoEstante(true)}
+          >
+            Agregar estante
+          </Boton>
+        </div>
+      )}
+      <Modal
+        abierto={nuevoEstante}
+        alCerrar={() => setNuevoEstante(false)}
+        titulo={`Agregar estante en ${puesto.nombre}`}
+        aiId={`puestos.formulario-estante-${puesto.corto}`}
+      >
+        <NuevoLugar nivel="estante" padre={puesto} alTerminar={() => setNuevoEstante(false)} />
+      </Modal>
     </Tarjeta>
   )
 }
@@ -339,7 +345,7 @@ export function Puestos() {
       ) : (
         <>
           <div className={estilos.acciones}>
-            {esDueno && !nuevoPuesto && (
+            {esDueno && (
               <Boton aiId="puestos.agregar-puesto" onClick={() => setNuevoPuesto(true)}>
                 Agregar puesto
               </Boton>
@@ -348,14 +354,16 @@ export function Puestos() {
               Ver etiquetas QR
             </Boton>
           </div>
-          {nuevoPuesto && (
-            <Tarjeta aiId="puestos.formulario-puesto">
-              <TituloSeccion>Puesto nuevo</TituloSeccion>
-              <NuevoLugar nivel="puesto" alTerminar={() => setNuevoPuesto(false)} />
-            </Tarjeta>
-          )}
+          <Modal
+            abierto={nuevoPuesto}
+            alCerrar={() => setNuevoPuesto(false)}
+            titulo="Puesto nuevo"
+            aiId="puestos.formulario-puesto"
+          >
+            <NuevoLugar nivel="puesto" alTerminar={() => setNuevoPuesto(false)} />
+          </Modal>
           {!esDueno && <Nota>Qué vende o guarda cada puesto lo decide el dueño.</Nota>}
-          {puestos.length === 0 && !nuevoPuesto && (
+          {puestos.length === 0 && (
             <Nota>Todavía no creas ningún puesto. Toca «Nuevo puesto» para empezar.</Nota>
           )}
           {puestos.map((puesto) => (

@@ -14,6 +14,7 @@ import { senalar } from '../../componentes/asistente/senalar'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { productoPorNombre } from '../inventario/nombres'
 import estilos from './Fiados.module.css'
 import { Pantalla } from '../../ui/Pantalla'
@@ -268,7 +269,36 @@ export function Fiados() {
                     {cliente.deuda > cliente.limiteCredito ? ' (lo superó)' : ''}
                   </Nota>
                 )}
-                {abonando === cliente.uuid ? (
+                <div className={estilos.fila}>
+                  <Boton
+                    aiId={`${id}.abonar`}
+                    variante="secundario"
+                    onClick={() => {
+                      setPreguntarPagoTodo(null)
+                      setAbonando(cliente.uuid)
+                      setMonto('')
+                      setMedio('efectivo')
+                      setError(null)
+                      setLlenadoPorAsistente(false)
+                    }}
+                  >
+                    Registrar un pago
+                  </Boton>
+                  <Boton
+                    aiId={`${id}.ver-cuenta`}
+                    variante="discreto"
+                    presionado={viendoCuenta === cliente.uuid}
+                    onClick={() => setViendoCuenta(viendoCuenta === cliente.uuid ? null : cliente.uuid)}
+                  >
+                    {viendoCuenta === cliente.uuid ? 'Ocultar lo que llevó' : 'Ver qué llevó'}
+                  </Boton>
+                </div>
+                <Modal
+                  abierto={abonando === cliente.uuid}
+                  alCerrar={cerrarFormulario}
+                  titulo={`Registrar pago · ${cliente.nombre}`}
+                  aiId={`${id}.abono-modal`}
+                >
                   <form
                     className={estilos.abono}
                     onSubmit={(evento) => {
@@ -370,33 +400,16 @@ export function Fiados() {
                       </div>
                     )}
                   </form>
-                ) : (
-                  <Boton
-                    aiId={`${id}.abonar`}
-                    variante="secundario"
-                    onClick={() => {
-                      setPreguntarPagoTodo(null)
-                      setAbonando(cliente.uuid)
-                      setMonto('')
-                      setMedio('efectivo')
-                      setError(null)
-                      setLlenadoPorAsistente(false)
-                    }}
-                  >
-                    Registrar un pago
-                  </Boton>
-                )}
-                <Boton
-                  aiId={`${id}.ver-cuenta`}
-                  variante="discreto"
-                  presionado={viendoCuenta === cliente.uuid}
-                  onClick={() => setViendoCuenta(viendoCuenta === cliente.uuid ? null : cliente.uuid)}
+                </Modal>
+                <Modal
+                  abierto={viendoCuenta === cliente.uuid}
+                  alCerrar={() => setViendoCuenta(null)}
+                  titulo={`Lo que llevó ${cliente.nombre}`}
+                  aiId={`${id}.cuenta-modal`}
+                  tamano="amplio"
                 >
-                  {viendoCuenta === cliente.uuid ? 'Ocultar lo que llevó' : 'Ver qué llevó'}
-                </Boton>
-                {viendoCuenta === cliente.uuid && (
                   <CuentaCliente uuid={cliente.uuid} nombre={cliente.nombre} aiId={`${id}.cuenta`} />
-                )}
+                </Modal>
               </Tarjeta>
             </li>
           )

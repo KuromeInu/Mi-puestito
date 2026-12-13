@@ -355,50 +355,59 @@ function unidadEnPlural(unidad: ProductoCable['unidad']): string {
   return unidad === 'unidad' ? 'unidades' : unidad === 'kg' ? 'kilos' : 'litros'
 }
 
-export function FormularioNuevaOrden({ alTerminar }: { alTerminar: () => void }) {
+export function FormularioNuevaOrden({
+  alTerminar,
+  enModal = false,
+}: {
+  alTerminar: () => void
+  enModal?: boolean
+}) {
   const abrirOrden = useVentas((estado) => estado.abrirOrden)
   const [nombre, setNombre] = useState('')
 
-  return (
-    <Tarjeta aiId="ventas.nueva-orden">
-      <form
-        className={estilos.formulario}
-        onSubmit={(evento) => {
-          evento.preventDefault()
-          void abrirOrden({ nombreOrden: nombre.trim() || undefined })
-          alTerminar()
-        }}
-      >
-        <TituloSeccion>Nueva orden</TituloSeccion>
-        <Campo
-          id="nueva-orden-nombre"
-          aiId="ventas.nueva-orden.nombre"
-          etiqueta="Nombre de la orden (opcional)"
-          ayuda="Por ejemplo: Mesa 2, Restaurante Doña Carmen"
-          valor={nombre}
-          alCambiar={setNombre}
-          autoFocus
-          maxLength={120}
-        />
-        <div className={estilos.accionesCabecera}>
-          <Boton tipo="submit" aiId="ventas.nueva-orden.abrir">
-            Abrir orden
-          </Boton>
-          <Boton aiId="ventas.nueva-orden.cancelar" variante="discreto" onClick={alTerminar}>
-            Cancelar
-          </Boton>
-        </div>
-      </form>
-    </Tarjeta>
+  const contenido = (
+    <form
+      className={estilos.formulario}
+      data-ai-id={enModal ? 'ventas.nueva-orden' : undefined}
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        void abrirOrden({ nombreOrden: nombre.trim() || undefined })
+        alTerminar()
+      }}
+    >
+      {!enModal && <TituloSeccion>Nueva orden</TituloSeccion>}
+      <Campo
+        id="nueva-orden-nombre"
+        aiId="ventas.nueva-orden.nombre"
+        etiqueta="Nombre de la orden (opcional)"
+        ayuda="Por ejemplo: Mesa 2, Restaurante Doña Carmen"
+        valor={nombre}
+        alCambiar={setNombre}
+        autoFocus
+        maxLength={120}
+      />
+      <div className={estilos.accionesCabecera}>
+        <Boton tipo="submit" aiId="ventas.nueva-orden.abrir">
+          Abrir orden
+        </Boton>
+        <Boton aiId="ventas.nueva-orden.cancelar" variante="discreto" onClick={alTerminar}>
+          Cancelar
+        </Boton>
+      </div>
+    </form>
   )
+
+  return enModal ? contenido : <Tarjeta aiId="ventas.nueva-orden">{contenido}</Tarjeta>
 }
 
 export function FormularioVentaRapida({
   alTerminar,
   alAbrirOrdenNormal,
+  enModal = false,
 }: {
   alTerminar: () => void
   alAbrirOrdenNormal?: () => void
+  enModal?: boolean
 }) {
   const ventaRapida = useVentas((estado) => estado.ventaRapida)
   const [monto, setMonto] = useState('')
@@ -432,52 +441,54 @@ export function FormularioVentaRapida({
     alTerminar()
   }
 
+  const cuerpoRapida = (
+    <div className={estilos.formulario} data-ai-id={enModal ? 'ventas.venta-rapida' : undefined}>
+      {!enModal && <TituloSeccion>Venta rápida</TituloSeccion>}
+      <Campo
+        id="venta-rapida-monto"
+        aiId="ventas.venta-rapida.monto"
+        etiqueta="¿Cuánto cobraste?"
+        ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
+        valor={monto}
+        alCambiar={(valor) => {
+          setMonto(valor)
+          setSuperaTope(false)
+        }}
+        inputMode="decimal"
+        autoFocus
+        error={error}
+      />
+      {superaTope && alAbrirOrdenNormal && (
+        <Boton aiId="ventas.venta-rapida.ir-orden" variante="secundario" onClick={alAbrirOrdenNormal}>
+          Abrir una orden normal
+        </Boton>
+      )}
+      <div className={estilos.accionesCabecera}>
+        <Boton
+          referencia={botonCobrarEfectivoRef}
+          aiId="ventas.venta-rapida.efectivo"
+          onClick={() => registrar('efectivo')}
+        >
+          Cobré en efectivo
+        </Boton>
+        <Boton
+          referencia={botonCobrarYapeRef}
+          aiId="ventas.venta-rapida.yape"
+          variante="secundario"
+          onClick={() => registrar('yape_plin')}
+        >
+          Cobré con Yape o Plin
+        </Boton>
+        <Boton aiId="ventas.venta-rapida.cancelar" variante="discreto" onClick={alTerminar}>
+          Cancelar
+        </Boton>
+      </div>
+    </div>
+  )
+
   return (
     <>
-      <Tarjeta aiId="ventas.venta-rapida">
-        <div className={estilos.formulario}>
-          <TituloSeccion>Venta rápida</TituloSeccion>
-          <Campo
-            id="venta-rapida-monto"
-            aiId="ventas.venta-rapida.monto"
-            etiqueta="¿Cuánto cobraste?"
-            ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
-            valor={monto}
-            alCambiar={(valor) => {
-              setMonto(valor)
-              setSuperaTope(false)
-            }}
-            inputMode="decimal"
-            autoFocus
-            error={error}
-          />
-          {superaTope && alAbrirOrdenNormal && (
-            <Boton aiId="ventas.venta-rapida.ir-orden" variante="secundario" onClick={alAbrirOrdenNormal}>
-              Abrir una orden normal
-            </Boton>
-          )}
-          <div className={estilos.accionesCabecera}>
-            <Boton
-              referencia={botonCobrarEfectivoRef}
-              aiId="ventas.venta-rapida.efectivo"
-              onClick={() => registrar('efectivo')}
-            >
-              Cobré en efectivo
-            </Boton>
-            <Boton
-              referencia={botonCobrarYapeRef}
-              aiId="ventas.venta-rapida.yape"
-              variante="secundario"
-              onClick={() => registrar('yape_plin')}
-            >
-              Cobré con Yape o Plin
-            </Boton>
-            <Boton aiId="ventas.venta-rapida.cancelar" variante="discreto" onClick={alTerminar}>
-              Cancelar
-            </Boton>
-          </div>
-        </div>
-      </Tarjeta>
+      {enModal ? cuerpoRapida : <Tarjeta aiId="ventas.venta-rapida">{cuerpoRapida}</Tarjeta>}
       {/* Confirmación grande de venta rápida (Orden 11, paso 3) */}
       <ConfirmacionCobro
         abierto={confirmandoCobro !== null}
@@ -502,10 +513,12 @@ export function SelectorCliente({
   alElegir,
   alCancelar,
   titulo = 'Elegir cliente para fiar',
+  enModal = false,
 }: {
   alElegir: (cliente: ClienteCable) => void
   alCancelar: () => void
   titulo?: string
+  enModal?: boolean
 }) {
   const clientes = useVentas((estado) => estado.clientes)
   const buscarClientes = useVentas((estado) => estado.buscarClientes)
@@ -519,81 +532,79 @@ export function SelectorCliente({
     return () => window.clearTimeout(espera)
   }, [buscado, buscarClientes])
 
-  return (
-    <Tarjeta aiId="ventas.selector-cliente">
-      <div className={estilos.formulario}>
-        <TituloSeccion>{titulo}</TituloSeccion>
-        <Campo
-          id="selector-cliente-nombre"
-          aiId="ventas.selector-cliente.buscar"
-          etiqueta="¿A quién le fías?"
-          ayuda="Escribe parte del nombre"
-          valor={buscado}
-          alCambiar={setBuscado}
-          autoFocus
-          autoComplete="off"
-          maxLength={120}
-        />
-        <ul className={estilos.resultados} aria-label="Clientes encontrados">
-          {clientes.map((cliente) => (
-            <li key={cliente.uuid}>
-              <Boton
-                aiId={`ventas.selector-cliente.cliente-${cliente.uuid}`}
-                variante="discreto"
-                anchoCompleto
-                onClick={() => alElegir(cliente)}
-              >
-                {cliente.nombre}
-              </Boton>
-            </li>
-          ))}
-        </ul>
-        {clientes.length === 0 && buscado.trim() && <Nota>No hay clientes con ese nombre todavía.</Nota>}
+  const cuerpo = (
+    <div className={estilos.formulario} data-ai-id={enModal ? 'ventas.selector-cliente' : undefined}>
+      {!enModal && <TituloSeccion>{titulo}</TituloSeccion>}
+      <Campo
+        id="selector-cliente-nombre"
+        aiId="ventas.selector-cliente.buscar"
+        etiqueta="¿A quién le fías?"
+        ayuda="Escribe parte del nombre"
+        valor={buscado}
+        alCambiar={setBuscado}
+        autoFocus
+        autoComplete="off"
+        maxLength={120}
+      />
+      <ul className={estilos.resultados} aria-label="Clientes encontrados">
+        {clientes.map((cliente) => (
+          <li key={cliente.uuid}>
+            <Boton
+              aiId={`ventas.selector-cliente.cliente-${cliente.uuid}`}
+              variante="discreto"
+              anchoCompleto
+              onClick={() => alElegir(cliente)}
+            >
+              {cliente.nombre}
+            </Boton>
+          </li>
+        ))}
+      </ul>
+      {clientes.length === 0 && buscado.trim() && <Nota>No hay clientes con ese nombre todavía.</Nota>}
 
-        {registrando ? (
-          <>
-            <Nota>Se registrará al cliente con el nombre escrito arriba en «¿A quién le fías?».</Nota>
-            <Campo
-              id="selector-cliente-telefono"
-              aiId="ventas.selector-cliente.telefono"
-              etiqueta="Teléfono (opcional)"
-              valor={telefono}
-              alCambiar={setTelefono}
-              inputMode="tel"
-              maxLength={20}
-            />
-            <div className={estilos.accionesCabecera}>
-              <Boton
-                aiId="ventas.selector-cliente.guardar"
-                deshabilitado={!buscado.trim()}
-                onClick={() => void crearCliente(buscado.trim(), telefono.trim()).then(alElegir)}
-              >
-                {buscado.trim()
-                  ? `Registrar a ${buscado.trim()}`
-                  : 'Escribe el nombre arriba para registrarlo'}
-              </Boton>
-              <Boton
-                aiId="ventas.selector-cliente.volver-lista"
-                variante="discreto"
-                onClick={() => setRegistrando(false)}
-              >
-                Volver a la lista
-              </Boton>
-            </div>
-          </>
-        ) : (
-          <Boton
-            aiId="ventas.selector-cliente.nuevo"
-            variante="secundario"
-            onClick={() => setRegistrando(true)}
-          >
-            Es un cliente nuevo
-          </Boton>
-        )}
-        <Boton aiId="ventas.selector-cliente.cancelar" variante="discreto" onClick={alCancelar}>
-          Cancelar
+      {registrando ? (
+        <>
+          <Nota>Se registrará al cliente con el nombre escrito arriba en «¿A quién le fías?».</Nota>
+          <Campo
+            id="selector-cliente-telefono"
+            aiId="ventas.selector-cliente.telefono"
+            etiqueta="Teléfono (opcional)"
+            valor={telefono}
+            alCambiar={setTelefono}
+            inputMode="tel"
+            maxLength={20}
+          />
+          <div className={estilos.accionesCabecera}>
+            <Boton
+              aiId="ventas.selector-cliente.guardar"
+              deshabilitado={!buscado.trim()}
+              onClick={() => void crearCliente(buscado.trim(), telefono.trim()).then(alElegir)}
+            >
+              {buscado.trim() ? `Registrar a ${buscado.trim()}` : 'Escribe el nombre arriba para registrarlo'}
+            </Boton>
+            <Boton
+              aiId="ventas.selector-cliente.volver-lista"
+              variante="discreto"
+              onClick={() => setRegistrando(false)}
+            >
+              Volver a la lista
+            </Boton>
+          </div>
+        </>
+      ) : (
+        <Boton
+          aiId="ventas.selector-cliente.nuevo"
+          variante="secundario"
+          onClick={() => setRegistrando(true)}
+        >
+          Es un cliente nuevo
         </Boton>
-      </div>
-    </Tarjeta>
+      )}
+      <Boton aiId="ventas.selector-cliente.cancelar" variante="discreto" onClick={alCancelar}>
+        Cancelar
+      </Boton>
+    </div>
   )
+
+  return enModal ? cuerpo : <Tarjeta aiId="ventas.selector-cliente">{cuerpo}</Tarjeta>
 }

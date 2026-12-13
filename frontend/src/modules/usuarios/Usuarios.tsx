@@ -3,6 +3,7 @@ import { ErrorApi, SinConexion, pedir } from '../../api/cliente'
 import { NOMBRE_ROL, type Rol, type UsuarioCable } from '../../api/contrato'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import estilos from './Usuarios.module.css'
 import { Pantalla } from '../../ui/Pantalla'
 
@@ -76,6 +77,7 @@ export function Usuarios() {
   const [pin, setPin] = useState('')
   const [rol, setRol] = useState<Rol>('vendedor')
   const [editando, setEditando] = useState<string | null>(null)
+  const [creando, setCreando] = useState(false)
   const [confirmandoQuitar, setConfirmandoQuitar] = useState<string | null>(null)
   const [pinNuevo, setPinNuevo] = useState('')
 
@@ -121,6 +123,7 @@ export function Usuarios() {
     if (listo) {
       setNombre('')
       setPin('')
+      setCreando(false)
     }
   }
 
@@ -163,6 +166,20 @@ export function Usuarios() {
         </div>
       </Tarjeta>
 
+      {esReal && (
+        <div className={estilos.opciones}>
+          <Boton
+            aiId="usuarios.abrir-nuevo"
+            onClick={() => {
+              setError(null)
+              setCreando(true)
+            }}
+          >
+            Agregar una persona
+          </Boton>
+        </div>
+      )}
+
       {cargandoLista && usuarios.length === 0 && <Nota>Cargando usuarios…</Nota>}
 
       <ul className={estilos.lista} data-ai-id="usuarios.lista">
@@ -177,102 +194,115 @@ export function Usuarios() {
                 <span>{NOMBRE_ROL[u.rol]}</span>
               </div>
               <Nota>{PERMISOS_ROL[u.rol].detalle}</Nota>
-              {!esReal ? null : editando === u.nombre_usuario ? (
-                <div className={estilos.grupo}>
-                  <ElegirRol
-                    id={`usuarios.${u.nombre_usuario}`}
-                    rol={u.rol}
-                    alElegir={(nuevo) =>
-                      void hacer(
-                        () => pedir('PATCH', `/api/auth/usuarios/${u.nombre_usuario}`, { rol: nuevo }),
-                        `${u.nombre_usuario} ahora es «${NOMBRE_ROL[nuevo]}».`,
-                      )
-                    }
-                  />
-                  <Campo
-                    id={`pin-${u.nombre_usuario}`}
-                    aiId={`usuarios.${u.nombre_usuario}.pin`}
-                    etiqueta="PIN nuevo"
-                    ayuda="Opcional: 4 a 6 números"
-                    inputMode="numeric"
-                    type="password"
-                    valor={pinNuevo}
-                    alCambiar={setPinNuevo}
-                  />
-                  <div className={estilos.opciones}>
-                    <Boton
-                      aiId={`usuarios.${u.nombre_usuario}.guardar-pin`}
-                      variante="secundario"
-                      deshabilitado={!/^\d{4,6}$/.test(pinNuevo)}
-                      onClick={() =>
-                        void hacer(
-                          () => pedir('PATCH', `/api/auth/usuarios/${u.nombre_usuario}`, { pin: pinNuevo }),
-                          `El PIN de ${u.nombre_usuario} cambió.`,
-                        ).then(() => setPinNuevo(''))
-                      }
-                    >
-                      Guardar PIN nuevo
-                    </Boton>
-                    {u.nombre_usuario !== yo &&
-                      (confirmandoQuitar === u.nombre_usuario ? (
-                        <>
-                          <Nota>{`¿Seguro que quieres quitar acceso a «${u.nombre_usuario}»?`}</Nota>
-                          <Boton
-                            aiId={`usuarios.${u.nombre_usuario}.confirmar-quitar`}
-                            variante="peligro"
-                            onClick={() =>
-                              void hacer(
-                                () => pedir('DELETE', `/api/auth/usuarios/${u.nombre_usuario}`),
-                                `${u.nombre_usuario} ya no puede entrar.`,
-                              ).then(() => {
-                                setConfirmandoQuitar(null)
-                                setEditando(null)
-                              })
-                            }
-                          >
-                            Sí, quitar acceso
-                          </Boton>
-                          <Boton
-                            aiId={`usuarios.${u.nombre_usuario}.cancelar-quitar`}
-                            variante="discreto"
-                            onClick={() => setConfirmandoQuitar(null)}
-                          >
-                            Cancelar
-                          </Boton>
-                        </>
-                      ) : (
+              {esReal && (
+                <>
+                  <Boton
+                    aiId={`usuarios.editar-${u.nombre_usuario}`}
+                    variante="discreto"
+                    onClick={() => {
+                      setConfirmandoQuitar(null)
+                      setEditando(u.nombre_usuario)
+                      setPinNuevo('')
+                    }}
+                  >
+                    Cambiar rol o PIN
+                  </Boton>
+                  <Modal
+                    abierto={editando === u.nombre_usuario}
+                    alCerrar={() => {
+                      setConfirmandoQuitar(null)
+                      setEditando(null)
+                    }}
+                    titulo={`Editar usuario · ${u.nombre_usuario}`}
+                    aiId={`usuarios.editar-modal-${u.nombre_usuario}`}
+                    tamano="amplio"
+                  >
+                    <div className={estilos.grupo}>
+                      <ElegirRol
+                        id={`usuarios.${u.nombre_usuario}`}
+                        rol={u.rol}
+                        alElegir={(nuevo) =>
+                          void hacer(
+                            () => pedir('PATCH', `/api/auth/usuarios/${u.nombre_usuario}`, { rol: nuevo }),
+                            `${u.nombre_usuario} ahora es «${NOMBRE_ROL[nuevo]}».`,
+                          )
+                        }
+                      />
+                      <Campo
+                        id={`pin-${u.nombre_usuario}`}
+                        aiId={`usuarios.${u.nombre_usuario}.pin`}
+                        etiqueta="PIN nuevo"
+                        ayuda="Opcional: 4 a 6 números"
+                        inputMode="numeric"
+                        type="password"
+                        valor={pinNuevo}
+                        alCambiar={setPinNuevo}
+                      />
+                      <div className={estilos.opciones}>
                         <Boton
-                          aiId={`usuarios.${u.nombre_usuario}.quitar`}
-                          variante="peligro"
-                          onClick={() => setConfirmandoQuitar(u.nombre_usuario)}
+                          aiId={`usuarios.${u.nombre_usuario}.guardar-pin`}
+                          variante="secundario"
+                          deshabilitado={!/^\d{4,6}$/.test(pinNuevo)}
+                          onClick={() =>
+                            void hacer(
+                              () =>
+                                pedir('PATCH', `/api/auth/usuarios/${u.nombre_usuario}`, { pin: pinNuevo }),
+                              `El PIN de ${u.nombre_usuario} cambió.`,
+                            ).then(() => setPinNuevo(''))
+                          }
                         >
-                          Quitar acceso
+                          Guardar PIN nuevo
                         </Boton>
-                      ))}
-                    <Boton
-                      aiId={`usuarios.${u.nombre_usuario}.cerrar`}
-                      variante="discreto"
-                      onClick={() => {
-                        setConfirmandoQuitar(null)
-                        setEditando(null)
-                      }}
-                    >
-                      Listo
-                    </Boton>
-                  </div>
-                </div>
-              ) : (
-                <Boton
-                  aiId={`usuarios.editar-${u.nombre_usuario}`}
-                  variante="discreto"
-                  onClick={() => {
-                    setConfirmandoQuitar(null)
-                    setEditando(u.nombre_usuario)
-                    setPinNuevo('')
-                  }}
-                >
-                  Cambiar rol o PIN
-                </Boton>
+                        {u.nombre_usuario !== yo &&
+                          (confirmandoQuitar === u.nombre_usuario ? (
+                            <>
+                              <Nota>{`¿Seguro que quieres quitar acceso a «${u.nombre_usuario}»?`}</Nota>
+                              <Boton
+                                aiId={`usuarios.${u.nombre_usuario}.confirmar-quitar`}
+                                variante="peligro"
+                                onClick={() =>
+                                  void hacer(
+                                    () => pedir('DELETE', `/api/auth/usuarios/${u.nombre_usuario}`),
+                                    `${u.nombre_usuario} ya no puede entrar.`,
+                                  ).then(() => {
+                                    setConfirmandoQuitar(null)
+                                    setEditando(null)
+                                  })
+                                }
+                              >
+                                Sí, quitar acceso
+                              </Boton>
+                              <Boton
+                                aiId={`usuarios.${u.nombre_usuario}.cancelar-quitar`}
+                                variante="discreto"
+                                onClick={() => setConfirmandoQuitar(null)}
+                              >
+                                Cancelar
+                              </Boton>
+                            </>
+                          ) : (
+                            <Boton
+                              aiId={`usuarios.${u.nombre_usuario}.quitar`}
+                              variante="peligro"
+                              onClick={() => setConfirmandoQuitar(u.nombre_usuario)}
+                            >
+                              Quitar acceso
+                            </Boton>
+                          ))}
+                        <Boton
+                          aiId={`usuarios.${u.nombre_usuario}.cerrar`}
+                          variante="discreto"
+                          onClick={() => {
+                            setConfirmandoQuitar(null)
+                            setEditando(null)
+                          }}
+                        >
+                          Listo
+                        </Boton>
+                      </div>
+                    </div>
+                  </Modal>
+                </>
               )}
             </Tarjeta>
           </li>
@@ -280,9 +310,14 @@ export function Usuarios() {
       </ul>
 
       {esReal && (
-        <Tarjeta aiId="usuarios.nuevo">
+        <Modal
+          abierto={creando}
+          alCerrar={() => setCreando(false)}
+          titulo="Agregar una persona"
+          aiId="usuarios.nuevo"
+          tamano="amplio"
+        >
           <form className={estilos.grupo} onSubmit={crear} noValidate>
-            <TituloSeccion>Agregar una persona</TituloSeccion>
             {error && <Aviso tipo="error">{error}</Aviso>}
             <Campo
               id="usuario-nombre"
@@ -305,12 +340,17 @@ export function Usuarios() {
               autoComplete="new-password"
             />
             <ElegirRol id="usuarios.nuevo" rol={rol} alElegir={setRol} />
-            <Boton aiId="usuarios.nuevo-guardar" tipo="submit">
-              Agregar persona
-            </Boton>
+            <div className={estilos.opciones}>
+              <Boton aiId="usuarios.nuevo-guardar" tipo="submit">
+                Agregar persona
+              </Boton>
+              <Boton aiId="usuarios.nuevo-cancelar" variante="discreto" onClick={() => setCreando(false)}>
+                Cancelar
+              </Boton>
+            </div>
             <Nota>Siempre queda al menos un dueño: no se puede quitar al último.</Nota>
           </form>
-        </Tarjeta>
+        </Modal>
       )}
     </Pantalla>
   )

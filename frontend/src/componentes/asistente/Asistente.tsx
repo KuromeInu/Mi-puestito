@@ -14,6 +14,7 @@ import { useConversacion } from '../../stores/conversacion'
 import { PANTALLAS, rolDePantalla, useNavegacion, type Pantalla } from '../../stores/navegacion'
 import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, TituloPagina } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { Pantalla as PaginaDelModulo } from '../../ui/Pantalla'
 import estilos from './Asistente.module.css'
 import { useDictado } from './dictado'
@@ -1096,6 +1097,7 @@ export function Asistente() {
   const asistenteAVentana = useNavegacion((estado) => estado.asistenteAVentana)
   const { mensajes, enviando, empezarDeNuevo } = useConversacion()
   const [estado, setEstado] = useEstadoAsistente()
+  const [comoFuncionaAbierto, setComoFuncionaAbierto] = useState(false)
 
   const quitarLlave = () => {
     void pedir<EstadoAsistenteCable>('DELETE', '/api/asistente/llave')
@@ -1109,14 +1111,24 @@ export function Asistente() {
       {/* En el teléfono la ayuda y el aviso de privacidad se pliegan: empujaban la conversación
           media pantalla hacia abajo (Auditora O9-4b). En pantallas más anchas se ven como siempre */}
       <p className={`${estilos.ayudaApartado} ${estilos.noEnApartadoAngosto}`}>{AYUDA_APARTADO}</p>
-      <details
-        className={`${estilos.comoFunciona} ${estilos.soloEnApartadoAngosto}`}
-        data-ai-id="asistente.como-funciona"
+      <div className={estilos.soloEnApartadoAngosto}>
+        <Boton
+          aiId="asistente.como-funciona-abrir"
+          variante="discreto"
+          onClick={() => setComoFuncionaAbierto(true)}
+        >
+          ¿Cómo funciona?
+        </Boton>
+      </div>
+      <Modal
+        abierto={comoFuncionaAbierto}
+        alCerrar={() => setComoFuncionaAbierto(false)}
+        titulo="¿Cómo funciona el Asistente?"
+        aiId="asistente.como-funciona"
       >
-        <summary>¿Cómo funciona?</summary>
         <p>{AYUDA_APARTADO}</p>
         {esReal && <p>{AVISO_PRIVACIDAD}</p>}
-      </details>
+      </Modal>
 
       {estado && !estado.listo && estado.puede_guardar_llave ? (
         <PedirLlave alGuardar={setEstado} />
@@ -1212,8 +1224,13 @@ export function AsistenteFlotante() {
     const alTocar = (evento: MouseEvent) => {
       const destino = evento.target
       if (!(destino instanceof Element) || panel.current?.contains(destino)) return
-      // El botón «Asistente» de la barra ya abre y cierra la ventana
-      if (destino.closest('[data-ai-id="barra.asistente"]')) return
+      // El botón «Asistente» de la barra ya abre y cierra la ventana; tampoco interceptar modales
+      if (
+        destino.closest(
+          '[data-ai-id="barra.asistente"], [data-modal-capa="true"], [role="dialog"][aria-modal="true"]',
+        )
+      )
+        return
       if (!(window.matchMedia?.(`(width < ${ANCHO_COLUMNA})`).matches ?? false)) return
       evento.preventDefault()
       evento.stopPropagation()
@@ -1287,6 +1304,7 @@ export function AsistenteFlotante() {
               Limpiar
             </Boton>
           )}
+          <Recuerdos />
           <Boton aiId="asistente-ventana.ampliar" variante="discreto" onClick={() => irA('asistente')}>
             Pantalla completa
           </Boton>

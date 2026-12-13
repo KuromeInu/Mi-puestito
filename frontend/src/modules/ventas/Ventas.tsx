@@ -3,6 +3,7 @@ import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSin
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Nota, TituloPagina } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { useVentas } from './almacen'
 import { BorradorAsistente } from './BorradorAsistente'
 import { DetalleOrden } from './DetalleOrden'
@@ -128,20 +129,42 @@ export function Ventas() {
         </Aviso>
       )}
 
-      {formulario === 'orden' && <FormularioNuevaOrden alTerminar={cerrar} />}
-      {formulario === 'rapida' && (
-        <FormularioVentaRapida alTerminar={cerrar} alAbrirOrdenNormal={() => setFormulario('orden')} />
-      )}
-      {formulario === 'fiado' && (
+      <Modal
+        abierto={formulario === 'orden'}
+        alCerrar={cerrar}
+        titulo="Nueva orden"
+        aiId="ventas.nueva-orden-modal"
+      >
+        <FormularioNuevaOrden alTerminar={cerrar} enModal />
+      </Modal>
+      <Modal
+        abierto={formulario === 'rapida'}
+        alCerrar={cerrar}
+        titulo="Venta rápida"
+        aiId="ventas.venta-rapida-modal"
+      >
+        <FormularioVentaRapida
+          alTerminar={cerrar}
+          alAbrirOrdenNormal={() => setFormulario('orden')}
+          enModal
+        />
+      </Modal>
+      <Modal
+        abierto={formulario === 'fiado'}
+        alCerrar={cerrar}
+        titulo="Nuevo fiado"
+        aiId="ventas.nuevo-fiado-modal"
+      >
         <SelectorCliente
           titulo="Nuevo fiado"
+          enModal
           alElegir={(cliente) => {
             void abrirOrden({ cliente })
             cerrar()
           }}
           alCancelar={cerrar}
         />
-      )}
+      </Modal>
 
       {abiertas.length === 0 ? (
         <div className={estilos.vacio}>

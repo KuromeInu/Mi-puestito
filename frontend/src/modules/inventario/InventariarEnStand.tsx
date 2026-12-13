@@ -23,11 +23,13 @@ export function InventariarEnStand({
   pendiente = null,
   alCompletar,
   alTerminar,
+  enModal = false,
 }: {
   producto: ProductoCable
   pendiente?: PendienteInventariarCable | null
   alCompletar?: (producto: ProductoCable) => void
   alTerminar: () => void
+  enModal?: boolean
 }) {
   const ingreso = useInventario((estado) => estado.ingreso)
   const cargar = useInventario((estado) => estado.cargar)
@@ -155,121 +157,128 @@ export function InventariarEnStand({
   const usaEscanerPorUnidad = Boolean(producto.codigo_barras) && producto.unidad === 'unidad'
   const unidadMedida = producto.unidad
 
-  return (
-    <Tarjeta aiId="inventario.inventariar-tarjeta" className={estilos.tarjeta}>
-      <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.inventariar-form">
+  const formulario = (
+    <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.inventariar-form">
+      {!enModal && (
         <TituloSeccion>
           {pendiente
             ? `Ubicar compra: ${producto.nombre} (${pendiente.proveedor_nombre})`
             : `Inventariar: ${producto.nombre}`}
         </TituloSeccion>
-        {pendiente?.cantidad_pedida && (
-          <Nota>{`Pedido registrado: ${pendiente.cantidad_pedida}. Confirma cuánto ingresas y agrega si vino regalo.`}</Nota>
+      )}
+      {pendiente?.cantidad_pedida && (
+        <Nota>{`Pedido registrado: ${pendiente.cantidad_pedida}. Confirma cuánto ingresas y agrega si vino regalo.`}</Nota>
+      )}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {avisoCodigo && <Aviso tipo="pendiente">{avisoCodigo}</Aviso>}
+      {hecho && <Aviso tipo="exito">{hecho}</Aviso>}
+
+      <div className={estilos.bloque} data-ai-id="inventario.inv-ubicacion">
+        <div className={estilos.fila}>
+          <span className={estilos.pregunta}>1. Stand o puesto</span>
+          <EscanearCodigo
+            aiId="inventario.inv-escanear-stand"
+            etiqueta="Escanear QR del stand"
+            alEncontrar={escanearStand}
+          />
+        </div>
+        {lugares.length === 0 ? (
+          <Nota>Se guardará en el puesto principal al sincronizar.</Nota>
+        ) : (
+          <div className={estilos.opciones}>
+            {lugares.map((lugar) => (
+              <Boton
+                key={lugar.uuid}
+                aiId={`inventario.inv-lugar-${lugar.corto}`}
+                variante="secundario"
+                presionado={ubicacionUuid === lugar.uuid}
+                onClick={() => setUbicacionUuid(lugar.uuid)}
+              >
+                {nombreLugar(lugar)}
+              </Boton>
+            ))}
+          </div>
         )}
-        {error && <Aviso tipo="error">{error}</Aviso>}
-        {avisoCodigo && <Aviso tipo="pendiente">{avisoCodigo}</Aviso>}
-        {hecho && <Aviso tipo="exito">{hecho}</Aviso>}
+      </div>
 
-        <div className={estilos.bloque} data-ai-id="inventario.inv-ubicacion">
-          <div className={estilos.fila}>
-            <span className={estilos.pregunta}>1. Stand o puesto</span>
+      <div className={estilos.bloque} data-ai-id="inventario.inv-conteo">
+        <span className={estilos.pregunta}>2. Cantidad en este stand</span>
+        {usaEscanerPorUnidad ? (
+          <div className={estilos.acciones}>
+            <Nota>{`Código del producto: ${producto.codigo_barras}. Escanea cada unidad para sumar:`}</Nota>
             <EscanearCodigo
-              aiId="inventario.inv-escanear-stand"
-              etiqueta="Escanear QR del stand"
-              alEncontrar={escanearStand}
+              aiId="inventario.inv-escanear-unidad"
+              etiqueta="Escanear unidad del producto"
+              mantenerAbierto
+              resumenContinuo={`Escaneados ahora: ${escaneados} ${escaneados === 1 ? 'unidad' : 'unidades'}`}
+              alEncontrar={escanearUnidad}
             />
           </div>
-          {lugares.length === 0 ? (
-            <Nota>Se guardará en el puesto principal al sincronizar.</Nota>
-          ) : (
-            <div className={estilos.opciones}>
-              {lugares.map((lugar) => (
-                <Boton
-                  key={lugar.uuid}
-                  aiId={`inventario.inv-lugar-${lugar.corto}`}
-                  variante="secundario"
-                  presionado={ubicacionUuid === lugar.uuid}
-                  onClick={() => setUbicacionUuid(lugar.uuid)}
-                >
-                  {nombreLugar(lugar)}
-                </Boton>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className={estilos.bloque} data-ai-id="inventario.inv-conteo">
-          <span className={estilos.pregunta}>2. Cantidad en este stand</span>
-          {usaEscanerPorUnidad ? (
-            <div className={estilos.acciones}>
-              <Nota>{`Código del producto: ${producto.codigo_barras}. Escanea cada unidad para sumar:`}</Nota>
-              <EscanearCodigo
-                aiId="inventario.inv-escanear-unidad"
-                etiqueta="Escanear unidad del producto"
-                mantenerAbierto
-                resumenContinuo={`Escaneados ahora: ${escaneados} ${escaneados === 1 ? 'unidad' : 'unidades'}`}
-                alEncontrar={escanearUnidad}
-              />
-            </div>
-          ) : (
-            <Nota>
-              {producto.codigo_barras
-                ? 'Producto a granel: escribe la cantidad medida que ingresa a este stand.'
-                : 'Este producto no tiene código de barras: valida e ingresa la cantidad manualmente.'}
-            </Nota>
-          )}
+        ) : (
+          <Nota>
+            {producto.codigo_barras
+              ? 'Producto a granel: escribe la cantidad medida que ingresa a este stand.'
+              : 'Este producto no tiene código de barras: valida e ingresa la cantidad manualmente.'}
+          </Nota>
+        )}
+        <Campo
+          id="inv-cantidad"
+          aiId="inventario.inv-cantidad"
+          etiqueta={`Cantidad (${unidadMedida})`}
+          ayuda={usaEscanerPorUnidad ? 'También puedes ajustarla a mano' : 'Obligatorio'}
+          valor={cantidadTexto}
+          alCambiar={setCantidadTexto}
+          inputMode="decimal"
+        />
+        <Nota>Datos opcionales:</Nota>
+        <div className={estilos.filaCampos}>
           <Campo
-            id="inv-cantidad"
-            aiId="inventario.inv-cantidad"
-            etiqueta={`Cantidad (${unidadMedida})`}
-            ayuda={usaEscanerPorUnidad ? 'También puedes ajustarla a mano' : 'Obligatorio'}
-            valor={cantidadTexto}
-            alCambiar={setCantidadTexto}
-            inputMode="decimal"
+            id="inv-vence"
+            aiId="inventario.inv-vence"
+            etiqueta="Fecha de caducidad de este lote"
+            ayuda="Opcional: cada lote puede tener su propia fecha"
+            type="date"
+            valor={venceEl}
+            alCambiar={setVenceEl}
           />
-          <Nota>Datos opcionales:</Nota>
-          <div className={estilos.filaCampos}>
+          {pendiente && (
             <Campo
-              id="inv-vence"
-              aiId="inventario.inv-vence"
-              etiqueta="Fecha de caducidad de este lote"
-              ayuda="Opcional: cada lote puede tener su propia fecha"
-              type="date"
-              valor={venceEl}
-              alCambiar={setVenceEl}
+              id="inv-regalo"
+              aiId="inventario.inv-regalo"
+              etiqueta="¿Vino regalo o yapa del proveedor?"
+              ayuda="Opcional: se registra aparte como bonificación sin costo"
+              valor={regaloTexto}
+              alCambiar={setRegaloTexto}
+              inputMode="decimal"
             />
-            {pendiente && (
-              <Campo
-                id="inv-regalo"
-                aiId="inventario.inv-regalo"
-                etiqueta="¿Vino regalo o yapa del proveedor?"
-                ayuda="Opcional: se registra aparte como bonificación sin costo"
-                valor={regaloTexto}
-                alCambiar={setRegaloTexto}
-                inputMode="decimal"
-              />
-            )}
-          </div>
-          <Campo
-            id="inv-nota"
-            aiId="inventario.inv-nota"
-            etiqueta="Nota"
-            ayuda="Opcional: lote o detalle"
-            valor={nota}
-            alCambiar={setNota}
-            maxLength={200}
-          />
+          )}
         </div>
+        <Campo
+          id="inv-nota"
+          aiId="inventario.inv-nota"
+          etiqueta="Nota"
+          ayuda="Opcional: lote o detalle"
+          valor={nota}
+          alCambiar={setNota}
+          maxLength={200}
+        />
+      </div>
 
-        <div className={estilos.acciones}>
-          <Boton aiId="inventario.inv-guardar" tipo="submit" deshabilitado={guardando}>
-            {guardando ? 'Guardando…' : 'Guardar inventariado'}
-          </Boton>
-          <Boton aiId="inventario.inv-cancelar" variante="discreto" onClick={alTerminar}>
-            Cancelar
-          </Boton>
-        </div>
-      </form>
+      <div className={estilos.acciones}>
+        <Boton aiId="inventario.inv-guardar" tipo="submit" deshabilitado={guardando}>
+          {guardando ? 'Guardando…' : 'Guardar inventariado'}
+        </Boton>
+        <Boton aiId="inventario.inv-cancelar" variante="discreto" onClick={alTerminar}>
+          Cancelar
+        </Boton>
+      </div>
+    </form>
+  )
+  return enModal ? (
+    formulario
+  ) : (
+    <Tarjeta aiId="inventario.inventariar-tarjeta" className={estilos.tarjeta}>
+      {formulario}
     </Tarjeta>
   )
 }

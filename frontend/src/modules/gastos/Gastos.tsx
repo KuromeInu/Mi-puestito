@@ -12,6 +12,7 @@ import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useSincronizacion } from '../../sincronizacion/cola'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { Modal } from '../../ui/Modal'
 import { totales, useGastos } from './almacen'
 import estilos from './Gastos.module.css'
 import { Pantalla } from '../../ui/Pantalla'
@@ -43,10 +44,12 @@ const NOMBRE_MEDIO: Record<MedioPago, string> = { efectivo: 'Efectivo', yape_pli
 function FormularioGasto({
   alTerminar,
   inicial,
+  enModal = false,
 }: {
   alTerminar: () => void
   /** Lo que llenó el Asistente (D-28); el operador lo revisa y lo guarda */
   inicial?: FormularioLlenadoCable | null
+  enModal?: boolean
 }) {
   const anotar = useGastos((estado) => estado.anotar)
   const ambitoInicial: AmbitoGasto = inicial?.ambito ?? 'puesto'
@@ -73,97 +76,99 @@ function FormularioGasto({
     if (!CATEGORIAS[nuevo].includes(categoria)) setCategoria('otros')
   }
 
-  return (
-    <Tarjeta aiId="gastos.nuevo">
-      <form className={estilos.formulario} onSubmit={guardar} noValidate>
-        <TituloSeccion>Anotar un gasto</TituloSeccion>
-        {inicial && (
-          <Nota>Lo llenó el Asistente: revísalo y toca «Guardar gasto». Aún no se guardó nada.</Nota>
-        )}
-        {error && (
-          <Aviso tipo="error" aiId="gastos.nuevo-error">
-            {error}
-          </Aviso>
-        )}
-        <Campo
-          id="gasto-monto"
-          aiId="gastos.monto"
-          etiqueta="¿Cuánto fue? (S/)"
-          inputMode="decimal"
-          placeholder="Por ejemplo: 12.50"
-          valor={monto}
-          alCambiar={setMonto}
-        />
-        <fieldset className={estilos.grupo}>
-          <legend className={estilos.pregunta}>¿De dónde salió la plata?</legend>
-          <div className={estilos.opciones}>
-            {(['efectivo', 'yape_plin'] as const).map((opcion) => (
-              <Boton
-                key={opcion}
-                aiId={`gastos.medio-${opcion}`}
-                variante="secundario"
-                presionado={medio === opcion}
-                onClick={() => setMedio(opcion)}
-              >
-                {opcion === 'efectivo' ? 'De la gaveta (efectivo)' : 'Del Yape o Plin'}
-              </Boton>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className={estilos.grupo}>
-          <legend className={estilos.pregunta}>¿Para qué fue?</legend>
-          <div className={estilos.opciones}>
-            <Boton
-              aiId="gastos.ambito-puesto"
-              variante="secundario"
-              presionado={ambito === 'puesto'}
-              onClick={() => elegirAmbito('puesto')}
-            >
-              Para el puesto
-            </Boton>
-            <Boton
-              aiId="gastos.ambito-hogar"
-              variante="secundario"
-              presionado={ambito === 'hogar'}
-              onClick={() => elegirAmbito('hogar')}
-            >
-              Para la casa
-            </Boton>
-          </div>
-          <div className={estilos.opciones}>
-            {CATEGORIAS[ambito].map((opcion) => (
-              <Boton
-                key={opcion}
-                aiId={`gastos.categoria-${opcion}`}
-                variante="secundario"
-                presionado={categoria === opcion}
-                onClick={() => setCategoria(opcion)}
-              >
-                {NOMBRE_CATEGORIA[opcion]}
-              </Boton>
-            ))}
-          </div>
-        </fieldset>
-        <Campo
-          id="gasto-descripcion"
-          aiId="gastos.descripcion"
-          etiqueta="Nota (opcional)"
-          placeholder="Por ejemplo: mototaxi al mercado"
-          maxLength={120}
-          valor={descripcion}
-          alCambiar={setDescripcion}
-        />
+  const cuerpo = (
+    <form
+      className={estilos.formulario}
+      data-ai-id={enModal ? 'gastos.nuevo' : undefined}
+      onSubmit={guardar}
+      noValidate
+    >
+      {!enModal && <TituloSeccion>Anotar un gasto</TituloSeccion>}
+      {inicial && <Nota>Lo llenó el Asistente: revísalo y toca «Guardar gasto». Aún no se guardó nada.</Nota>}
+      {error && (
+        <Aviso tipo="error" aiId="gastos.nuevo-error">
+          {error}
+        </Aviso>
+      )}
+      <Campo
+        id="gasto-monto"
+        aiId="gastos.monto"
+        etiqueta="¿Cuánto fue? (S/)"
+        inputMode="decimal"
+        placeholder="Por ejemplo: 12.50"
+        valor={monto}
+        alCambiar={setMonto}
+      />
+      <fieldset className={estilos.grupo}>
+        <legend className={estilos.pregunta}>¿De dónde salió la plata?</legend>
         <div className={estilos.opciones}>
-          <Boton aiId="gastos.guardar" tipo="submit">
-            Guardar gasto
+          {(['efectivo', 'yape_plin'] as const).map((opcion) => (
+            <Boton
+              key={opcion}
+              aiId={`gastos.medio-${opcion}`}
+              variante="secundario"
+              presionado={medio === opcion}
+              onClick={() => setMedio(opcion)}
+            >
+              {opcion === 'efectivo' ? 'De la gaveta (efectivo)' : 'Del Yape o Plin'}
+            </Boton>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className={estilos.grupo}>
+        <legend className={estilos.pregunta}>¿Para qué fue?</legend>
+        <div className={estilos.opciones}>
+          <Boton
+            aiId="gastos.ambito-puesto"
+            variante="secundario"
+            presionado={ambito === 'puesto'}
+            onClick={() => elegirAmbito('puesto')}
+          >
+            Para el puesto
           </Boton>
-          <Boton aiId="gastos.cancelar" variante="discreto" onClick={alTerminar}>
-            Cancelar
+          <Boton
+            aiId="gastos.ambito-hogar"
+            variante="secundario"
+            presionado={ambito === 'hogar'}
+            onClick={() => elegirAmbito('hogar')}
+          >
+            Para la casa
           </Boton>
         </div>
-      </form>
-    </Tarjeta>
+        <div className={estilos.opciones}>
+          {CATEGORIAS[ambito].map((opcion) => (
+            <Boton
+              key={opcion}
+              aiId={`gastos.categoria-${opcion}`}
+              variante="secundario"
+              presionado={categoria === opcion}
+              onClick={() => setCategoria(opcion)}
+            >
+              {NOMBRE_CATEGORIA[opcion]}
+            </Boton>
+          ))}
+        </div>
+      </fieldset>
+      <Campo
+        id="gasto-descripcion"
+        aiId="gastos.descripcion"
+        etiqueta="Nota (opcional)"
+        placeholder="Por ejemplo: mototaxi al mercado"
+        maxLength={120}
+        valor={descripcion}
+        alCambiar={setDescripcion}
+      />
+      <div className={estilos.opciones}>
+        <Boton aiId="gastos.guardar" tipo="submit">
+          Guardar gasto
+        </Boton>
+        <Boton aiId="gastos.cancelar" variante="discreto" onClick={alTerminar}>
+          Cancelar
+        </Boton>
+      </div>
+    </form>
   )
+  return enModal ? cuerpo : <Tarjeta aiId="gastos.nuevo">{cuerpo}</Tarjeta>
 }
 
 export function Gastos() {
@@ -202,11 +207,9 @@ export function Gastos() {
         <TituloPagina ayuda="Lo que sale de la caja, del puesto o de la casa. Anotarlo te deja ver cuánto gana de verdad el negocio.">
           Gastos
         </TituloPagina>
-        {!anotando && (
-          <Boton aiId="gastos.anotar" onClick={() => setAnotando(true)}>
-            Anotar un gasto
-          </Boton>
-        )}
+        <Boton aiId="gastos.anotar" onClick={() => setAnotando(true)}>
+          Anotar un gasto
+        </Boton>
       </div>
 
       <OperacionesRetenidas />
@@ -233,16 +236,25 @@ export function Gastos() {
         </Aviso>
       )}
 
-      {anotando && (
+      <Modal
+        abierto={anotando}
+        alCerrar={() => {
+          setAnotando(false)
+          setLlenado(null)
+        }}
+        titulo="Anotar un gasto"
+        aiId="gastos.nuevo-modal"
+      >
         <FormularioGasto
           key={llenado ? JSON.stringify(llenado) : 'nuevo'}
           inicial={llenado}
+          enModal
           alTerminar={() => {
             setAnotando(false)
             setLlenado(null)
           }}
         />
-      )}
+      </Modal>
 
       <div className={estilos.resumen}>
         <Tarjeta aiId="gastos.total-hoy">
