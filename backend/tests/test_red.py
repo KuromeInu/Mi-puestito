@@ -246,6 +246,8 @@ def test_lan_atiende_al_nombre_del_puesto_con_cabeceras_de_seguridad(tmp_path):
     assert respuesta.headers["x-content-type-options"] == "nosniff"
     assert respuesta.headers["x-frame-options"] == "DENY"
     assert "camera=(self)" in respuesta.headers["permissions-policy"]
+    assert "microphone=(self)" in respuesta.headers["permissions-policy"]
+    assert "microphone=()" not in respuesta.headers["permissions-policy"]
 
 
 def test_lan_atiende_a_la_propia_laptop(tmp_path):

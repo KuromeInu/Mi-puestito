@@ -11,6 +11,23 @@ interface Resultado {
 /** Qué dijo la página de este sitio antes de pedir: permitido, bloqueado o sin decidir todavía */
 export type EstadoSitio = 'granted' | 'denied' | 'prompt' | 'desconocido'
 
+interface PoliticaCaracteristicas {
+  allowsFeature: (caracteristica: string) => boolean
+}
+
+interface DocumentoConPolitica {
+  permissionsPolicy?: PoliticaCaracteristicas
+  featurePolicy?: PoliticaCaracteristicas
+}
+
+function politicaDelServidorBloquea(que: Que): boolean {
+  if (typeof document === 'undefined') return false
+  const doc = document as unknown as DocumentoConPolitica
+  const politica = doc.permissionsPolicy ?? doc.featurePolicy
+  if (!politica?.allowsFeature) return false
+  return !politica.allowsFeature(que === 'microfono' ? 'microphone' : 'camera')
+}
+
 /**
  * Lo que responde el navegador, en palabras del operador y con qué hacer.
  * Si el SITIO no estaba bloqueado (`prompt` o `granted`) y aun así el navegador lo niega sin
@@ -28,6 +45,8 @@ export function explicarFallo(nombre: string, que: Que, sitio: EstadoSitio = 'de
       if (sitio === 'prompt' || sitio === 'granted')
         return `El teléfono no deja a Chrome usar ${cosa}, por eso no aparece la pregunta. Revisa, en este orden: 1) Desliza desde arriba los ajustes rápidos y activa «Acceso al ${que === 'microfono' ? 'micrófono' : 'cámara'}» si está apagado. 2) Ajustes del teléfono → Aplicaciones → Chrome → Permisos → ${Aparato} → «Permitir solo mientras se usa la app». Luego cierra Chrome del todo, ábrelo y vuelve a probar.`
       return `${que === 'microfono' ? 'El micrófono está bloqueado' : 'La cámara está bloqueada'} y no aparece la pregunta. En el teléfono revisa: 1) los ajustes rápidos (desliza desde arriba): «Acceso al ${que === 'microfono' ? 'micrófono' : 'cámara'}» encendido; 2) Ajustes → Aplicaciones → Chrome → Permisos → ${Aparato} → Permitir; 3) en Chrome, ⋮ → Configuración → Configuración de sitios → ${Aparato}: que esta dirección no esté en «Bloqueados». Luego recarga la página.`
+    case 'PoliticaServidor':
+      return `El servidor de la app tiene bloqueado ${cosa} (Permissions-Policy). Reinicia el servidor con la versión actualizada.`
     case 'NotFoundError':
       return `Este equipo no tiene ${cosa}.`
     case 'NotReadableError':
@@ -61,6 +80,9 @@ export function ProbarPermisos() {
       // Algunos navegadores no responden esta consulta: se explica sin saberlo
     }
     try {
+      if (politicaDelServidorBloquea(que)) {
+        throw Object.assign(new Error('Permissions-Policy'), { name: 'PoliticaServidor' })
+      }
       const medios = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
       if (!medios?.getUserMedia)
         throw Object.assign(new Error('sin getUserMedia'), { name: 'SinConexionSegura' })

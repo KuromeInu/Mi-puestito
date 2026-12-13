@@ -45,5 +45,6 @@ describe('letra de la raíz', () => {
       expect(tamanos[1]).toBeGreaterThan(tamanos[0])
       expect(tamanos[2]).toBeGreaterThan(tamanos[1])
     }
+    expect(enPx('html[data-letra="extragrande"]', 375)).toBeLessThanOrEqual(20.5)
   })
 })

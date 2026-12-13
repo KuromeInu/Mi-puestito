@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { usePreferencias } from '../../stores/preferencias'
@@ -44,5 +46,12 @@ describe('SelectorLetra (Orden 13, A6/A7)', () => {
     render(<SelectorLetra aiId="login" compacto={false} />)
     expect(screen.getByRole('group', { name: 'Tamaño de letra' })).toBeDefined()
     expect(document.querySelector('[data-ai-id="login.letra-grande"]')).not.toBeNull()
+  })
+
+  it('en pantalla angosta el menú desplegable limita su ancho a la ventana y reparte en 2 columnas', () => {
+    const css = readFileSync(join(__dirname, 'SelectorLetra.module.css'), 'utf8')
+    const angosta = css.slice(css.indexOf('@media (width <= 47.5em)'))
+    expect(angosta).toMatch(/\.desplegadas\s*\{[^}]*grid-template-columns:\s*repeat\(2/)
+    expect(angosta).toMatch(/\.desplegadas\s*\{[^}]*max-width:\s*calc\(100vw/)
   })
 })

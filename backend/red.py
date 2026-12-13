@@ -61,8 +61,8 @@ CABECERAS_SEGURIDAD = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    # La cámara es para leer QR y códigos de barra (D-67); nada más se pide
-    "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=()",
+    # Cámara (QR y códigos de barra, D-67) y micrófono (dictado al Asistente, ADR-049/ADR-073)
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(), payment=()",
 }
 
 

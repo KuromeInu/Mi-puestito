@@ -310,10 +310,12 @@
   /* Los botones a su ancho natural (sin partir el texto en dos líneas) y llenando la fila */
   .accionesCabecera {
     width: 100%;
+    align-items: stretch;
     gap: var(--esp-1);
   }
   .accionesCabecera > button {
     flex: 1 1 auto;
+    min-width: min(8.5rem, 100%);
   }
 }
 
@@ -373,6 +375,7 @@
     flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
+    align-items: stretch;
   }
 
   .otrosCobros > button {

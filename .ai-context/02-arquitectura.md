@@ -93,8 +93,8 @@ flowchart TB
   (`App`, `MenuLateral`, `BarraSuperior`, Asistente). `frontend/src/pruebas/medidas.test.ts` (incluyendo evitar varias
   columnas fijas en corte `angosta` de `28rem`) y ESLint lo vigilan.
 - **Letra:** todo en `rem`. «Mi letra» (por defecto) es la raíz al 100 %: la letra que la persona ya eligió en su
-  teléfono o computadora. Grande, Muy grande y Extra grande usan `clamp` con el ancho
-  (`docs/design-system/producto/tokens-producto.css`). `frontend/src/pruebas/letra-raiz.test.ts` impide una raíz fija en px.
+  teléfono o computadora (~16 px). Grande, Muy grande y Extra grande usan `clamp` con el ancho
+  (`docs/design-system/producto/tokens-producto.css`), acotados en el teléfono (~17 / 18.4 / 20 px a 375 px) para no romper la navegabilidad. `frontend/src/pruebas/letra-raiz.test.ts` impide una raíz fija en px o desbordada en el teléfono.
 - **Componentes comunes:** `frontend/src/ui/componentes.tsx` + `ui.module.css` (Boton, Campo, Monto, Aviso…). Un `Boton`
   con `presionado` (`aria-pressed`) se rellena y lleva ✓ cuando está elegido; la pantalla «Equipos y ticket» vive en
   `frontend/src/modules/equipos`.
@@ -161,7 +161,7 @@ flowchart LR
 
 | Capa | Mecanismo | Archivo |
 |---|---|---|
-| Red | Escritorio: solo `127.0.0.1`. Puesto (`MI_PUESTITO_RED=lan`): todas las interfaces, **siempre TLS**; no arranca sin certificado válido para el nombre; solo atiende al nombre del puesto (contra DNS rebinding) y agrega HSTS, `nosniff`, `X-Frame-Options` y `Permissions-Policy` | `backend/escritorio.py`, `backend/red.py`, `backend/servidor_puesto.py` |
+| Red | Escritorio: solo `127.0.0.1`. Puesto (`MI_PUESTITO_RED=lan`): todas las interfaces, **siempre TLS**; no arranca sin certificado válido para el nombre; solo atiende al nombre del puesto (contra DNS rebinding) y agrega HSTS, `nosniff`, `X-Frame-Options` y `Permissions-Policy` (`camera=(self), microphone=(self)`) | `backend/escritorio.py`, `backend/red.py`, `backend/servidor_puesto.py` |
 | Identidad | Usuario + PIN (PBKDF2-SHA256, 100k iteraciones, sal por usuario); 5 fallos → espera exponencial | `backend/seguridad.py` |
 | Sesión | Token `proyecto:usuario:rol:vence:HMAC` de 12 h, firmado junto con la sal del PIN vigente (cambiar el PIN cierra las sesiones, D-68); en `production` el secreto es obligatorio; en local se conserva en `sesion.key` para sobrevivir al reinicio | `backend/seguridad.py` |
 | Permisos | Rol escalonado `vendedor` < `gestor` < `dueno`, releído de `usuarios.json` en cada petición; `solo_gestor` / `solo_dueno` en cada router; la UI solo esconde lo que el servidor ya niega (ADR-059) | `backend/seguridad.py`, `backend/tests/test_rutas_protegidas.py` |

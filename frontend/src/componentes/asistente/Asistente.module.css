@@ -304,11 +304,12 @@
   }
 
   .accionesVentana {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .accionesVentana button {
     padding-inline: var(--esp-1);
+    font-size: min(var(--tam-nota), 4.2vw);
   }
 
   /* Con letra muy grande todo ocupa más: la hoja sube para que la conversación siga legible */
@@ -477,14 +478,15 @@
    ejemplo dentro de la caja) y «Hablar» y «Enviar» van juntos en una fila de lado a lado. */
 @container pantalla (max-width: 28rem) {
   .accionesApartado {
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
     align-items: stretch;
     gap: var(--esp-1);
   }
 
   .accionesApartado > button,
   .accionesApartado > :not(section) > button {
-    flex: 1 1 0;
+    width: 100%;
     min-width: 0;
     min-height: var(--tactil-barra);
     padding: var(--esp-1);
@@ -492,9 +494,9 @@
     line-height: 1.15;
   }
 
-  /* Lo que recuerda, abierto, sí ocupa su propia fila debajo */
-  .accionesApartado:has(> section) {
-    flex-wrap: wrap;
+  /* Lo que recuerda, abierto, ocupa todo el ancho debajo */
+  .accionesApartado > section {
+    grid-column: 1 / -1;
   }
 
   .formulario {
@@ -517,14 +519,16 @@
 
   .formulario > .botonesPregunta {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    align-items: stretch;
     gap: var(--esp-1);
   }
 
   .formulario > .botonesPregunta > button {
-    flex: 1 1 0;
+    flex: 1 1 min(6.5rem, 100%);
+    min-width: 0;
     min-height: var(--tactil-barra);
-    padding-inline: var(--esp-1);
+    padding-inline: var(--esp-2);
   }
 }
 

@@ -71,7 +71,7 @@ fieldset.grupo {
 /* Etiquetas QR: en pantalla una cuadrícula; al imprimir, solo ellas */
 .etiquetas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
   gap: var(--esp-3);
 }
 

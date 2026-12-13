@@ -6,6 +6,8 @@ describe('probar micrófono y cámara (owner, 2026-12-12)', () => {
   afterEach(() => {
     cleanup()
     Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+    delete (document as unknown as { featurePolicy?: unknown }).featurePolicy
+    delete (document as unknown as { permissionsPolicy?: unknown }).permissionsPolicy
   })
 
   it('si el navegador lo niega, dice qué hacer', async () => {
@@ -45,5 +47,17 @@ describe('probar micrófono y cámara (owner, 2026-12-12)', () => {
     expect(explicarFallo('NotAllowedError', 'microfono', 'prompt')).toMatch(/El teléfono no deja a Chrome/)
     expect(explicarFallo('NotAllowedError', 'microfono', 'prompt')).toMatch(/Acceso al micrófono/)
     expect(explicarFallo('NotAllowedError', 'microfono', 'prompt')).not.toMatch(/candado|certificado/)
+  })
+
+  it('si Permissions-Policy del servidor bloquea el micrófono, lo avisa sin mandar a Android', async () => {
+    Object.defineProperty(document, 'featurePolicy', {
+      value: { allowsFeature: (caracteristica: string) => caracteristica !== 'microphone' },
+      configurable: true,
+    })
+    render(<ProbarPermisos />)
+    fireEvent.click(screen.getByText('Probar el micrófono'))
+    const aviso = await screen.findByText(/Permissions-Policy/)
+    expect(aviso.textContent).toMatch(/servidor/i)
+    expect(aviso.textContent).not.toMatch(/Ajustes del teléfono|Configuración de sitios/)
   })
 })

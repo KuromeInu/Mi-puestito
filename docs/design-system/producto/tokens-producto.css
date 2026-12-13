@@ -86,10 +86,10 @@
    computadora: 100 % (pedido del owner, 2026-12-12). Grande, Muy grande y Extra grande parten de
    ella y crecen un poco con el ancho de la pantalla (clamp), sin verse gigantes en el teléfono.
    El selector de tamaño de letra cambia data-letra (ADR-072). */
-html { font-size: 100%; }                                                          /* «Mi letra»: la del teléfono o computadora */
-html[data-letra="grande"]    { font-size: clamp(1.15rem, 1rem + 0.7vw, 1.4375rem); }   /* 18 → 23 px */
-html[data-letra="muygrande"] { font-size: clamp(1.35rem, 1.2rem + 0.8vw, 1.6875rem); } /* 22 → 27 px */
-html[data-letra="extragrande"] { font-size: clamp(1.6rem, 1.45rem + 0.9vw, 2rem); }   /* 26 → 32 px */
+html { font-size: 100%; }                                                              /* «Mi letra»: la del teléfono o computadora (16 px) */
+html[data-letra="grande"]      { font-size: clamp(1.0625rem, 0.92rem + 0.5vw, 1.375rem); }   /* 17 → 22 px */
+html[data-letra="muygrande"]   { font-size: clamp(1.15rem, 0.98rem + 0.65vw, 1.5625rem); }   /* 18.4 → 25 px */
+html[data-letra="extragrande"] { font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem); }      /* 20 → 28 px */
 
 body { font-family: var(--tipo-cuerpo); background: var(--color-fondo); color: var(--color-tinta); }
 
