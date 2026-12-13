@@ -1281,3 +1281,80 @@ def test_por_medio_kilo_en_una_sola_frase(cliente, cabeceras_demo, modelo):
     modelo["respuesta"] = "Listo.\nPARA: señora Martha\nVENTA: Arroz Costeño | 1"
     datos = preguntar(cliente, cabeceras_demo, "una nueva venta a la señora Martha por medio kilo de arroz").json()
     assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "Perfecto. La orden quedó guardada. ¿En qué más te ayudo?",
+        "Listo, la guardé.",
+        "Ya se guardó la orden.",
+        "Venta registrada.",
+        "El pago quedó registrado.",
+        "Se cobró la orden.",
+    ],
+)
+def test_afirma_que_guardo_detecta_falso_guardado(frase):
+    from ia.borrador import afirma_que_guardo
+
+    assert afirma_que_guardo(frase) is True
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "Aún no se guardó nada.",
+        "No la guardé.",
+        "Hoy se cobró S/ 485.50 en 12 ventas cobradas.",
+        "Revísala y toca «Guardar orden».",
+    ],
+)
+def test_afirma_que_guardo_permite_negaciones_y_cifras_de_caja(frase):
+    from ia.borrador import afirma_que_guardo
+
+    assert afirma_que_guardo(frase) is False
+
+
+def test_si_el_dictado_no_dijo_guardar_y_el_modelo_miente_no_llega_al_operador(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): "sí puerta la orden" llegaba al modelo y respondía "Perfecto. La orden quedó guardada."
+    modelo["respuesta"] = "Perfecto. La orden quedó guardada. ¿En qué más te ayudo?"
+    datos = preguntar(
+        cliente,
+        cabeceras_demo,
+        "sí puerta la orden",
+        historial=HISTORIAL_MARTHA,
+        orden_llenada_pendiente=True,
+    ).json()
+    assert "quedó guardada" not in datos["respuesta"].lower()
+    assert datos["respuesta"].startswith("Aún no se guardó")
+    assert datos["pedir_confirmacion"] is False
+    assert datos["acciones"][0]["apartado"] == "ventas.borrador-guardar"
+
+
+def test_servicio_descarta_modelo_que_afirma_haber_guardado(monkeypatch):
+    import asyncio
+
+    from ia import borrador, servicio
+
+    llamadas = _falsear_modelos(
+        monkeypatch,
+        {
+            "mentiroso": "Perfecto. La orden quedó guardada. ¿En qué más te ayudo?",
+            "honesto": "Revísala arriba y toca «Guardar orden».",
+        },
+    )
+    respuesta = asyncio.run(servicio.preguntar("sí puerta la orden", "{}"))
+    assert llamadas == ["mentiroso", "honesto"]
+    assert respuesta.modelo == "honesto"
+
+    llamadas_todos = _falsear_modelos(
+        monkeypatch,
+        {
+            "a": "La orden quedó guardada.",
+            "b": "Listo, ya la registré.",
+        },
+    )
+    respaldo = asyncio.run(servicio.preguntar("sí puerta la orden", "{}"))
+    assert llamadas_todos == ["a", "b"]
+    assert respaldo.modelo == servicio.MODELO_VERIFICADOR
+    assert respaldo.texto == borrador.NO_GUARDO_YO

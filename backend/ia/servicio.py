@@ -202,6 +202,7 @@ async def preguntar(
 
     ultimo_error: Exception | None = None
     alguna_cifra_rechazada = False
+    afirmo_guardar = False
     orden_sin_productos: RespuestaIA | None = None
     for modelo in config.modelos:
         texto = None
@@ -238,6 +239,11 @@ async def preguntar(
                 pedido = borrador.PEDIR_PRODUCTOS if re.search(r"\borden", limpio, re.I) else NO_LO_LLENE
                 orden_sin_productos = RespuestaIA(texto=pedido, modelo=modelo, acciones=acciones)
             continue
+        # Nunca "quedó guardada" ni "la registré": el Asistente nunca guarda ni cobra (ADR-049)
+        if borrador.afirma_que_guardo(limpio):
+            afirmo_guardar = True
+            registro.warning("Respuesta de %s descartada: afirma haber guardado o cobrado algo", modelo)
+            continue
         if not limpio and (items or formulario):
             limpio = TEXTO_SI_SOLO_HUBO_BORRADOR if items else TEXTO_SI_SOLO_HUBO_FORMULARIO
         elif not limpio and acciones:
@@ -265,6 +271,9 @@ async def preguntar(
             modelo=MODELO_VERIFICADOR,
             acciones=[{"tipo": "ir_a", "pantalla": "caja", "etiqueta": PANTALLAS["caja"]}],
         )
+
+    if afirmo_guardar:
+        return RespuestaIA(texto=borrador.NO_GUARDO_YO, modelo=MODELO_VERIFICADOR)
 
     raise AsistenteNoDisponible(
         "El Asistente no pudo responder ahora mismo. Intenta de nuevo en un momento."

@@ -42,7 +42,10 @@ function calcular(linea: Linea): { milesimas: number; precio: number; monto: num
 export function BorradorAsistente() {
   const proyecto = useSesion((estado) => estado.proyecto)
   const borrador = useBorradorAsistente((estado) => estado.borrador)
+  const ultimaGuardada = useBorradorAsistente((estado) => estado.ultimaGuardada)
   const descartar = useBorradorAsistente((estado) => estado.descartar)
+  const marcarGuardada = useBorradorAsistente((estado) => estado.marcarGuardada)
+  const limpiarGuardada = useBorradorAsistente((estado) => estado.limpiarGuardada)
   const productos = useInventario((estado) => estado.productos)
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
@@ -88,7 +91,28 @@ export function BorradorAsistente() {
     )
   }, [borrador?.version]) // eslint-disable-line react-hooks/exhaustive-deps -- solo al llegar uno nuevo
 
-  if (!borrador || borrador.proyecto !== proyecto) return null
+  // El aviso de orden guardada se limpia solo a los 10 s si la persona no lo cierra antes
+  useEffect(() => {
+    if (!ultimaGuardada || ultimaGuardada.proyecto !== proyecto) return
+    const espera = setTimeout(() => limpiarGuardada(), 10_000)
+    return () => clearTimeout(espera)
+  }, [ultimaGuardada, proyecto, limpiarGuardada])
+
+  if (!borrador || borrador.proyecto !== proyecto) {
+    if (ultimaGuardada && ultimaGuardada.proyecto === proyecto) {
+      return (
+        <div className={estilos.guardada} data-ai-id="ventas.borrador-guardado">
+          <Aviso tipo="exito">
+            Orden guardada: {ultimaGuardada.resumen}. Ya la ves en tus órdenes abiertas.
+          </Aviso>
+          <Boton aiId="ventas.borrador-guardado-cerrar" variante="discreto" onClick={limpiarGuardada}>
+            Entendido
+          </Boton>
+        </div>
+      )
+    }
+    return null
+  }
 
   const cambiar = (indice: number, campo: keyof Linea, valor: string) =>
     setLineas((actuales) => actuales.map((l, i) => (i === indice ? { ...l, [campo]: valor } : l)))
@@ -126,8 +150,16 @@ export function BorradorAsistente() {
           producto: producto ? { uuid: producto.uuid, milesimas: cuenta.milesimas } : undefined,
         })
       }
+      const resumenGuardado = nombreOrden.trim()
+        ? `${nombreOrden.trim()} · ${formatearCentimos(total)}`
+        : formatearCentimos(total)
       seleccionar(orden)
-      descartar()
+      setConfirmando(false)
+      if (proyecto) {
+        marcarGuardada(proyecto, resumenGuardado)
+      } else {
+        descartar()
+      }
     } catch {
       setError('No se pudo guardar la orden. Inténtalo de nuevo.')
     } finally {

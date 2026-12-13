@@ -40,10 +40,13 @@ explicar los pasos; nunca toca estos botones por el operador.
 
 **Orden llenada por el Asistente (ADR-049).** `BorradorAsistente.tsx` muestra, arriba de todo, la orden que el Asistente
 llenó (`stores/borradorAsistente.ts`): nombre de la orden, y por producto nombre, cantidad y precio, todo editable.
-**Guardar orden** la crea con `abrirOrden` + `agregarItem`, igual que a mano y sin red; **Descartar** la quita. Cada línea
-se enlaza con su producto del inventario por nombre (`inventario/nombres.ts`) y, si falta el precio, propone el suyo.
+**Guardar orden** la crea con `abrirOrden` + `agregarItem`, igual que a mano y sin red, oculta la tarjeta de llenado y
+muestra un aviso de éxito (`Orden guardada`, visible 10 s o hasta tocar **Entendido**, y confirmado también en el hilo
+del Asistente); **Descartar** la quita. Cada línea se enlaza con su producto del inventario por nombre
+(`inventario/nombres.ts`) y, si falta el precio, propone el suyo.
 `data-ai-id`: `ventas.borrador-asistente`, `ventas.borrador-nombre-orden`, `ventas.borrador-nombre|cantidad|precio-<n>`,
-`ventas.borrador-guardar`, `ventas.borrador-descartar`.
+`ventas.borrador-guardar`, `ventas.borrador-descartar`, `ventas.borrador-guardado`,
+`ventas.borrador-guardado-cerrar`.
 
 ## Productos del inventario
 

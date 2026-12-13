@@ -197,7 +197,9 @@ Con una orden llenada esperando «Guardar orden», el frontend envía `orden_lle
 guardarla sin negarlo ("guárdala", "grábala", "sí, dale"; no "no la guardes": `borrador.pide_guardar`), la respuesta es fija,
 sin llamar al modelo (funciona con el proveedor caído)
 (`CONFIRMA_TU`), lleva `pedir_confirmacion: true` y la tarjeta de la orden abre «¿Guardo la venta…?» (ADR-070): guarda
-solo si la persona toca o dice «sí» mientras está a la vista. Con orden
+solo si la persona toca o dice «sí» mientras está a la vista. Al guardarse desde `BorradorAsistente`, desaparece la
+tarjeta de llenado y se muestra `Orden guardada` tanto en Ventas (`ventas.borrador-guardado`, 10 s o hasta «Entendido»)
+como en la conversación del Asistente. Con orden
 pendiente no se reemplaza "revisa la orden" por el pedido de productos, y la red de seguridad `desde_lo_dicho` solo mira
 el mensaje actual (no rehace la orden anterior).
 
@@ -233,6 +235,10 @@ guardado hasta tocar **«Guardar orden»**. Invariantes, ninguna depende del mod
 - Si un modelo dice que llenó algo ("te dejé la orden llenada", "te lo dejé llenado", "toca «Guardar»") y no trae
   ninguna línea `VENTA` ni de formulario, esa respuesta se descarta y responde el siguiente modelo; si ninguno las
   trae, se le pide al operador lo que falta y nunca le llega la afirmación falsa (`DICE_QUE_LLENO_UNA_ORDEN`).
+- Si un modelo afirma haber guardado, registrado o cobrado algo por su cuenta ("la orden quedó guardada", "la registré",
+  `borrador.afirma_que_guardo`), esa respuesta también se descarta; si ningún modelo responde sin mentir (y en el
+  router como defensa final), responde con `NO_LA_GUARDE_PENDIENTE` señalando `ventas.borrador-guardar` si hay orden
+  pendiente, o con `NO_GUARDO_YO`.
 - Lo que dijo el operador manda sobre lo que escribió el modelo (`ia/borrador.py`):
   - con un solo producto, una fracción dicha ("medio kilo", "kilo y medio", "un cuarto", "1/2") reemplaza la
     cantidad del modelo (`corregir_cantidad`); con dos fracciones no se adivina. "Medio kilo" cuenta aunque

@@ -35,6 +35,7 @@ from ia.acciones import (
 )
 from ia.privacidad import Seudonimos, seudonimizar_resumen
 from ia.servicio import (
+    MODELO_VERIFICADOR,
     TEXTO_SI_SOLO_HUBO_BORRADOR,
     AsistenteNoDisponible,
     armar_mensajes,
@@ -278,6 +279,16 @@ async def preguntar_endpoint(
     texto = alias.reidentificar(respuesta.texto)
     para = borrador.nombre_de_orden(alias.reidentificar(respuesta.para or ""))
     acciones = respuesta.acciones
+    # Red de seguridad: si el modelo (o la salida ya reidentificada) afirmó haber guardado,
+    # nunca llega al operador; con orden pendiente, señala «Guardar orden».
+    if borrador.afirma_que_guardo(texto) or (
+        respuesta.modelo == MODELO_VERIFICADOR and texto == borrador.NO_GUARDO_YO
+    ):
+        if datos.orden_llenada_pendiente and not items:
+            texto = borrador.NO_LA_GUARDE_PENDIENTE
+            acciones = [resaltar_ahora("ventas.borrador-guardar")]
+        else:
+            texto = borrador.NO_GUARDO_YO
     # Red de seguridad: pidió una venta, dijo el producto y ningún modelo lo escribió en VENTA
     describe_venta = lo_pidio or bool(borrador.LLEVA.search(datos.mensaje))
     if describe_venta and not items and not formulario:

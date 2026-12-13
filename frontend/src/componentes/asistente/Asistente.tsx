@@ -246,6 +246,8 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
   } = useConversacion()
   const [avisoMemoria, setAvisoMemoria] = useState<string | null>(null)
   const borradorPendiente = useBorradorAsistente((estado) => estado.borrador)
+  const ultimaGuardada = useBorradorAsistente((estado) => estado.ultimaGuardada)
+  const ultimaGuardadaVista = useRef(useBorradorAsistente.getState().ultimaGuardada?.version ?? 0)
   const proyectoInventario = useInventario((estado) => estado.proyecto)
   const iniciarInventario = useInventario((estado) => estado.iniciar)
   const [pregunta, setPregunta] = useState('')
@@ -267,6 +269,17 @@ function Conversacion({ prefijo }: { prefijo: 'asistente' | 'asistente-ventana' 
   useEffect(() => {
     if (proyecto && proyectoInventario !== proyecto) void iniciarInventario(proyecto).catch(() => {})
   }, [proyecto, proyectoInventario, iniciarInventario])
+
+  // Cuando la persona guarda la orden llenada en Ventas, el Asistente también lo confirma
+  useEffect(() => {
+    if (!ultimaGuardada || ultimaGuardada.proyecto !== proyecto) return
+    if (ultimaGuardada.version === ultimaGuardadaVista.current) return
+    ultimaGuardadaVista.current = ultimaGuardada.version
+    agregar({
+      quienHabla: 'asistente',
+      texto: `Listo: se guardó tu orden (${ultimaGuardada.resumen}). Ya está en tus órdenes abiertas de Ventas.`,
+    })
+  }, [ultimaGuardada, proyecto, agregar])
 
   // Lo último dicho siempre a la vista, sin tener que bajar a buscarlo
   useEffect(() => {
