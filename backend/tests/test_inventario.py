@@ -531,3 +531,25 @@ def test_sugerencias_negativos_cruza_pendiente_y_pedido_cercano(api):
     assert len(sug_pend) == 1
     assert sug_pend[0]["estado_pedido"] == "pendiente_inventariar"
     assert sug_pend[0]["pendiente_uuid"] is not None
+
+
+def test_codigo_interno_200_no_consulta_open_food_facts(api, monkeypatch):
+    import httpx
+
+    from modules.inventario import catalogo_web
+
+    def fallo(*_a, **_k):
+        raise AssertionError("No debe consultar Open Food Facts para códigos internos")
+
+    monkeypatch.setattr(catalogo_web.httpx, "get", fallo)
+    assert isinstance(httpx.get, object)
+    r = api.get("/api/inventario/codigo/2000000000015")
+    assert r.status_code == 200
+    assert r.json() == {
+        "encontrado": False,
+        "codigo": "2000000000015",
+        "nombre": None,
+        "unidad": "unidad",
+        "foto": None,
+        "fuente": None,
+    }

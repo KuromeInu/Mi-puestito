@@ -25,6 +25,8 @@ import { CAUSAS_SALIDA, NOMBRE_CAUSA } from './causas'
 import { productoPorNombre } from './nombres'
 import { InventariarEnStand } from './InventariarEnStand'
 import { KardexDiario } from './KardexDiario'
+import { VistaEtiquetasCodigos } from './EtiquetaCodigo'
+import { siguienteCodigoInterno } from './codigos'
 import estilos from './Inventario.module.css'
 import { Pantalla } from '../../ui/Pantalla'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
@@ -271,6 +273,17 @@ function NuevoProducto({
           >
             {buscandoWeb ? 'Buscando…' : 'Buscar datos'}
           </Boton>
+          <Boton
+            aiId="inventario.generar-codigo"
+            variante="secundario"
+            onClick={() => {
+              setCodigo(siguienteCodigoInterno(productos.map((p) => p.codigo_barras)))
+              setSugerenciaWeb(null)
+              setError(null)
+            }}
+          >
+            Generar código interno
+          </Boton>
         </div>
         {existentePorCodigo && (
           <Aviso tipo="pendiente" aiId="inventario.codigo-duplicado">
@@ -457,9 +470,11 @@ function AccionProducto({
   const contar = useInventario((estado) => estado.contar)
   const merma = useInventario((estado) => estado.merma)
   const editar = useInventario((estado) => estado.editar)
+  const todosProductos = useInventario((estado) => estado.productos)
   const [valor, setValor] = useState(llenado?.cantidad ?? '')
   const [minimo, setMinimo] = useState(producto.stock_minimo ?? '')
   const [venceEl, setVenceEl] = useState(producto.vence_el ?? '')
+  const [codigoBarras, setCodigoBarras] = useState(producto.codigo_barras ?? '')
   const [foto, setFoto] = useState<string | null>(producto.foto)
   const [nota, setNota] = useState(llenado?.nota ?? '')
   const [causa, setCausa] = useState<CausaSalida>('otro')
@@ -522,7 +537,9 @@ function AccionProducto({
       if (String(minimo).trim() && nuevoMinimo === null) return setError('Escribe el mínimo con números.')
       const fechaCambio = venceEl !== (producto.vence_el ?? '')
       const fotoCambio = foto !== producto.foto
-      if (!centimos && nuevoMinimo === null && !fechaCambio && !fotoCambio)
+      const codigoLimpio = codigoBarras.trim()
+      const codigoCambio = codigoLimpio !== (producto.codigo_barras ?? '')
+      if (!centimos && nuevoMinimo === null && !fechaCambio && !fotoCambio && !codigoCambio)
         return setError('No hay nada que cambiar.')
       void editar(producto.uuid, {
         precioVenta: centimos ? aSoles(centimos) : undefined,
@@ -530,6 +547,7 @@ function AccionProducto({
         // Vaciar la fecha la borra (ya no queda ese lote); no tocarla la deja igual
         venceEl: fechaCambio ? venceEl || null : undefined,
         foto: fotoCambio ? foto : undefined,
+        codigoBarras: codigoCambio ? codigoLimpio || null : undefined,
       })
       return alTerminar()
     }
@@ -621,6 +639,34 @@ function AccionProducto({
             valor={venceEl}
             alCambiar={setVenceEl}
           />
+        )}
+        {accion === 'precio' && (
+          <div className={estilos.filaCodigo}>
+            <Campo
+              id={`codigo-${producto.uuid}`}
+              aiId="inventario.precio-codigo"
+              etiqueta="Código de barras"
+              ayuda="Escanea o genera un código interno para imprimir"
+              valor={codigoBarras}
+              alCambiar={setCodigoBarras}
+              maxLength={32}
+              inputMode="numeric"
+            />
+            <EscanearCodigo
+              aiId={`inventario.precio-escanear-${producto.uuid}`}
+              etiqueta="Escanear el código"
+              alEncontrar={(leido) => setCodigoBarras(leido.slice(0, 32))}
+            />
+            <Boton
+              aiId={`inventario.generar-codigo-${producto.uuid}`}
+              variante="secundario"
+              onClick={() =>
+                setCodigoBarras(siguienteCodigoInterno(todosProductos.map((p) => p.codigo_barras)))
+              }
+            >
+              Generar código interno
+            </Boton>
+          </div>
         )}
       </div>
       <div className={estilos.acciones}>
@@ -836,6 +882,7 @@ export function Inventario() {
   const [porVencer, setPorVencer] = useState(false)
   const [creando, setCreando] = useState(false)
   const [viendoKardex, setViendoKardex] = useState(false)
+  const [viendoEtiquetas, setViendoEtiquetas] = useState(false)
   const [inventariando, setInventariando] = useState<ProductoCable | null>(null)
   const [pendienteActivo, setPendienteActivo] = useState<PendienteInventariarCable | null>(null)
   const [pendientes, setPendientes] = useState<PendienteInventariarCable[]>([])
@@ -975,10 +1022,12 @@ export function Inventario() {
 
   return (
     <Pantalla aiId="inventario">
-      <TituloPagina ayuda="Cuánto te queda de cada producto. Baja solo al vender y sube cuando llega un pedido.">
-        Inventario
-      </TituloPagina>
-      <OperacionesRetenidas />
+      <div className={viendoEtiquetas ? estilos.noImprimir : undefined}>
+        <TituloPagina ayuda="Cuánto te queda de cada producto. Baja solo al vender y sube cuando llega un pedido.">
+          Inventario
+        </TituloPagina>
+        <OperacionesRetenidas />
+      </div>
       {desdeDispositivo && (
         <Aviso tipo="info" aiId="inventario.sin-conexion">
           Mostrando lo guardado en este dispositivo. Lo que registres se envía cuando vuelva la red.
@@ -1042,6 +1091,8 @@ export function Inventario() {
           </Boton>
           <KardexDiario />
         </>
+      ) : viendoEtiquetas ? (
+        <VistaEtiquetasCodigos productos={productos} alVolver={() => setViendoEtiquetas(false)} />
       ) : (
         <>
           {creando ? (
@@ -1065,6 +1116,13 @@ export function Inventario() {
               </Boton>
               <Boton aiId="inventario.ver-kardex" variante="secundario" onClick={() => setViendoKardex(true)}>
                 Kardex diario
+              </Boton>
+              <Boton
+                aiId="inventario.ver-etiquetas"
+                variante="secundario"
+                onClick={() => setViendoEtiquetas(true)}
+              >
+                Etiquetas de códigos
               </Boton>
             </div>
           )}

@@ -252,3 +252,67 @@ def test_la_practica_no_cambia_el_rollo_del_negocio_real(http, equipos):
     http.patch("/api/perifericos/ticket", json={"nombre": "Anita", "mensaje": "", "ancho_mm": 58}, headers=anita)
     guardado = json.loads((rutas.directorio_datos() / "perifericos.json").read_text(encoding="utf-8"))
     assert guardado["impresora_tickets"]["ancho_mm"] == 58
+
+
+def test_codificar_qr_y_patron_ean13():
+    from modules.perifericos.impresion_windows import codificar_qr, patron_ean13
+
+    matriz = codificar_qr("MP-UB-0001")
+    assert len(matriz) == 21
+    assert all(len(fila) == 21 for fila in matriz)
+    # Esquina superior izquierda: buscador 7x7 con borde negro
+    assert all(matriz[0][c] for c in range(7))
+    assert patron_ean13("2000000000015").startswith("101")
+    assert len(patron_ean13("2000000000015")) == 95
+
+
+def test_impresion_windows_usa_controlador_windows_para_ticket_y_etiquetas(http, monkeypatch):
+    from modules.perifericos import impresion_windows
+
+    ruta = rutas.directorio_datos() / "perifericos.json"
+    ruta.write_text(
+        json.dumps(
+            {
+                "nombre_en_ticket": "Puesto Windows",
+                "impresora_tickets": {"tipo": "windows", "ruta": "Canon G4010 series", "ancho_mm": 58},
+                "impresora_etiquetas": {
+                    "tipo": "windows",
+                    "ruta": "Canon G4010 series",
+                    "ancho_mm": 60,
+                    "alto_mm": 30,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    llamadas = []
+    monkeypatch.setattr(
+        impresion_windows,
+        "imprimir_ticket_windows",
+        lambda renglones, ancho_mm, impresora=None: llamadas.append(
+            ("ticket", ancho_mm, impresora, len(renglones))
+        )
+        or "Canon G4010 series",
+    )
+    monkeypatch.setattr(
+        impresion_windows,
+        "imprimir_etiquetas_windows",
+        lambda etiquetas, ancho_mm=60, alto_mm=30, copias=1, impresora=None: llamadas.append(
+            ("etiquetas", len(etiquetas), ancho_mm, alto_mm, copias, impresora)
+        )
+        or "Canon G4010 series",
+    )
+    try:
+        r_ticket = http.post("/api/perifericos/ticket/prueba", headers=DUENO)
+        assert r_ticket.status_code == 200
+        lugares = http.get("/api/inventario/ubicaciones", headers=DUENO).json()
+        r_et = http.post(
+            "/api/perifericos/etiquetas",
+            json={"ubicaciones": [lugares[0]["uuid"]], "copias": 2},
+            headers=DUENO,
+        )
+        assert r_et.status_code == 200
+        assert llamadas[0][0:3] == ("ticket", 58, "Canon G4010 series")
+        assert llamadas[1] == ("etiquetas", 1, 60, 30, 2, "Canon G4010 series")
+    finally:
+        ruta.unlink()

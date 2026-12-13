@@ -144,9 +144,14 @@ def imprimir_ticket(
     texto = datos.texto_ticket(cuenta.proyecto)
     venta = _datos_del_ticket(sesion, venta_uuid, texto.nombre)
     venta.mensaje = texto.mensaje or None
-    ticket = escpos.armar_ticket(venta, datos.ancho_ticket(cuenta.proyecto))
+    ancho = datos.ancho_ticket(cuenta.proyecto)
     try:
-        transporte.enviar(datos.impresora_tickets, ticket, f"ticket-{venta_uuid[:8]}")
+        if datos.impresora_tickets.tipo == "windows":
+            renglones = escpos.renglones_ticket(venta, ancho)
+            transporte.enviar_ticket_windows(datos.impresora_tickets, renglones, ancho)
+        else:
+            ticket = escpos.armar_ticket(venta, ancho)
+            transporte.enviar(datos.impresora_tickets, ticket, f"ticket-{venta_uuid[:8]}")
     except transporte.SinImpresora as error:
         raise _sin_equipo(error) from error
     return ImpresionSalida(impreso=True, mensaje="Ticket impreso.")
@@ -177,11 +182,14 @@ def imprimir_etiquetas(
     datos, _ = config.cargar()
     impresora = datos.impresora_etiquetas
     try:
-        transporte.enviar(
-            impresora,
-            tspl.armar_etiquetas(etiquetas, impresora.ancho_mm, impresora.alto_mm, entrada.copias),
-            "etiquetas",
-        )
+        if impresora.tipo == "windows":
+            transporte.enviar_etiquetas_windows(impresora, etiquetas, entrada.copias)
+        else:
+            transporte.enviar(
+                impresora,
+                tspl.armar_etiquetas(etiquetas, impresora.ancho_mm, impresora.alto_mm, entrada.copias),
+                "etiquetas",
+            )
     except transporte.SinImpresora as error:
         raise _sin_equipo(error) from error
     cuantas = len(etiquetas) * entrada.copias
@@ -264,9 +272,14 @@ def imprimir_prueba(cuenta: Cuenta = Depends(solo_dueno)) -> ImpresionSalida:
     datos, _ = config.cargar()
     texto = datos.texto_ticket(cuenta.proyecto)
     ejemplo = _venta_de_ejemplo(texto.nombre, texto.mensaje)
-    ticket = escpos.armar_ticket(ejemplo, datos.ancho_ticket(cuenta.proyecto))
+    ancho = datos.ancho_ticket(cuenta.proyecto)
     try:
-        transporte.enviar(datos.impresora_tickets, ticket, "ticket-prueba")
+        if datos.impresora_tickets.tipo == "windows":
+            renglones = escpos.renglones_ticket(ejemplo, ancho)
+            transporte.enviar_ticket_windows(datos.impresora_tickets, renglones, ancho)
+        else:
+            ticket = escpos.armar_ticket(ejemplo, ancho)
+            transporte.enviar(datos.impresora_tickets, ticket, "ticket-prueba")
     except transporte.SinImpresora as error:
         raise _sin_equipo(error) from error
     return ImpresionSalida(impreso=True, mensaje="Ticket de prueba impreso.")

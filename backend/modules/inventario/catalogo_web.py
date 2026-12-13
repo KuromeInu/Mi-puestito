@@ -31,6 +31,11 @@ def buscar_por_codigo_web(codigo: str) -> ProductoWebSalida:
     limpio = codigo.strip()
     if not limpio or not limpio.replace("-", "").isalnum() or len(limpio) > 32:
         return ProductoWebSalida(encontrado=False, codigo=limpio[:32])
+    es_interno = (
+        len(limpio) == 13 and limpio.isdigit() and limpio.startswith("20")
+    ) or limpio.upper().startswith("MP-")
+    if es_interno:
+        return ProductoWebSalida(encontrado=False, codigo=limpio)
     try:
         respuesta = httpx.get(
             _URL_OPEN_FOOD_FACTS.format(codigo=limpio),

@@ -164,7 +164,13 @@ interface EstadoInventario {
   /** `venceEl: null` borra la fecha; sin `venceEl` no se toca (D-22) */
   editar: (
     uuid: string,
-    cambios: { precioVenta?: string; stockMinimo?: number; venceEl?: string | null; foto?: string | null },
+    cambios: {
+      precioVenta?: string
+      stockMinimo?: number
+      venceEl?: string | null
+      foto?: string | null
+      codigoBarras?: string | null
+    },
   ) => Promise<void>
   /** Conteo en un puesto (por defecto, el de este dispositivo): el servidor calcula la diferencia */
   contar: (uuid: string, contado: number, ubicacionUuid?: string | null) => Promise<void>
@@ -328,13 +334,14 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
       return uuid
     },
 
-    editar: async (uuid, { precioVenta, stockMinimo, venceEl, foto }) => {
+    editar: async (uuid, { precioVenta, stockMinimo, venceEl, foto, codigoBarras }) => {
       const producto = cambiarLocal(uuid, (p) => ({
         ...p,
         precio_venta: precioVenta ?? p.precio_venta,
         stock_minimo: stockMinimo === undefined ? p.stock_minimo : aCantidad(stockMinimo),
         vence_el: venceEl === undefined ? p.vence_el : venceEl,
         foto: foto === undefined ? p.foto : foto,
+        codigo_barras: codigoBarras === undefined ? p.codigo_barras : codigoBarras,
       }))
       if (!producto) return
       const cuerpo: Record<string, unknown> = {}
@@ -342,6 +349,7 @@ export const useInventario = create<EstadoInventario>()((set, get) => {
       if (stockMinimo !== undefined) cuerpo.stock_minimo = aCantidad(stockMinimo)
       if (venceEl !== undefined) cuerpo.vence_el = venceEl
       if (foto !== undefined) cuerpo.foto = foto
+      if (codigoBarras !== undefined) cuerpo.codigo_barras = codigoBarras
       await enviar(
         'PATCH',
         `/api/inventario/productos/${uuid}`,

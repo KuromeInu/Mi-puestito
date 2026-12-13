@@ -199,7 +199,7 @@ esquema de cada herramienta.
   lo que vence en 7 días o menos (con stock).
 - `PATCH /api/inventario/productos/{uuid}` acepta `vence_el` y `foto`; enviar `null` los borra, omitirlos no los toca.
 - `POST /api/inventario/productos`, `/ingresos`, `/mermas` y `ItemTrasladoEntrada` aceptan `vence_el?` para registrar la fecha de caducidad por lote (`movimientos_inventario.vence_el`), recalculando `productos.vence_el` por FEFO al consumir los lotes más antiguos en ventas, mermas o traslados.
-- `GET /api/inventario/codigo/{codigo}` (autenticado): consulta best-effort en Open Food Facts y devuelve `ProductoWebSalida` (`encontrado`, `codigo_barras`, `nombre`, `marca`, `presentacion`, `unidad_sugerida`, `foto_url`); ante falla de red o código desconocido responde `encontrado=false` sin error.
+- `GET /api/inventario/codigo/{codigo}` (autenticado): consulta best-effort en Open Food Facts y devuelve `ProductoWebSalida` (`encontrado`, `codigo`, `nombre`, `unidad`, `foto`, `fuente`); omite la llamada externa para códigos internos (`200…` EAN-13 y `MP-…`) y ante falla de red o código desconocido responde `encontrado=false` sin error.
 - `POST /api/compras/ordenes/{uuid}/recepcion`: cada ítem acepta `vence_el` (fecha del lote), que viaja en
   `compra.item_recibido`.
 - `GET /api/dashboard/resumen` suma `productos_por_vencer`.
@@ -257,7 +257,7 @@ Los demás avisos los crean los módulos por el evento `aviso.nuevo` (pérdida, 
 |---|---|---|---|---|
 | GET | `/api/perifericos/estado` | — | `EstadoPerifericos {balanza, impresora_tickets, impresora_etiquetas: {conectada, tipo}, error_de_configuracion}` | Cualquier rol; decide qué botones se ven |
 | GET | `/api/perifericos/balanza/peso` | — | `PesoSalida {kilos, estable}` | Sugerencia; sin balanza o sin respuesta → `503` |
-| POST | `/api/perifericos/tickets/{venta_uuid}` | — | `ImpresionSalida {impreso, mensaje}` | Venta abierta → `409`; aún no llega → `404`; sin impresora → `503`; práctica en la red del puesto → `403`. Repetir reimprime |
+| POST | `/api/perifericos/tickets/{venta_uuid}` | — | `ImpresionSalida {impreso, mensaje}` | Venta abierta → `409`; aún no llega → `404`; sin impresora → `503`; práctica en la red del puesto → `403`. Soporta `archivo`, `dispositivo` (ESC/POS) y `windows` (GDI `System.Drawing.Printing.PrintDocument`). Repetir reimprime |
 | GET | `/api/perifericos/ticket` | — | `TicketSalida {nombre, mensaje, ancho_mm, columnas, impresora, vista_previa: [{texto, estilo}]}` | [dueño]. Vista previa con una venta de ejemplo, armada con el mismo código que imprime |
 | POST | `/api/perifericos/ticket/vista` | `TicketEntrada` | `TicketSalida` | [dueño]. Vista previa mientras escribe; no guarda |
 | PATCH | `/api/perifericos/ticket` | `TicketEntrada {nombre (1–40), mensaje (≤ 2 líneas de ≤ 80), ancho_mm: 58\|80}`; solo caracteres que la impresora escribe (PC850: sin emojis) | `TicketSalida` | [dueño]. El texto es **de cada negocio** (`tickets.<proyecto>` en `perifericos.json`); el ancho es de la impresora y solo lo cambia un negocio real (la práctica guarda el suyo aparte). Reiniciar la práctica lo olvida. Práctica en la red del puesto → `403`. El `422` explica qué corregir |

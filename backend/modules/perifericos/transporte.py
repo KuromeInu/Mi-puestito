@@ -21,6 +21,26 @@ class SinImpresora(Exception):
     """No hay impresora configurada o no respondió: la app sigue, sin papel."""
 
 
+def enviar_ticket_windows(config: ConfigImpresora, renglones: list, ancho_mm: int) -> str:
+    from .impresion_windows import imprimir_ticket_windows
+
+    with _candado:
+        return imprimir_ticket_windows(renglones, ancho_mm, impresora=config.ruta)
+
+
+def enviar_etiquetas_windows(config: ConfigImpresora, etiquetas: list, copias: int) -> str:
+    from .impresion_windows import imprimir_etiquetas_windows
+
+    with _candado:
+        return imprimir_etiquetas_windows(
+            etiquetas,
+            ancho_mm=config.ancho_mm,
+            alto_mm=config.alto_mm,
+            copias=copias,
+            impresora=config.ruta,
+        )
+
+
 def enviar(config: ConfigImpresora, datos: bytes, nombre: str) -> str:
     """Envía y devuelve dónde quedó (para Staging)."""
     if config.tipo == "ninguna":

@@ -34,8 +34,9 @@ class ConfigBalanza(BaseModel):
 
 class ConfigImpresora(BaseModel):
     # ninguna · archivo: guarda lo que imprimiría (Staging) · dispositivo: escribe en el puerto
-    tipo: Literal["ninguna", "archivo", "dispositivo"] = "ninguna"
-    # dispositivo: "/dev/usb/lp0" (USB en Linux). archivo: carpeta, por defecto `impresiones/`
+    # windows: imprime mediante el controlador de Windows (p. ej. Canon G4010 series)
+    tipo: Literal["ninguna", "archivo", "dispositivo", "windows"] = "ninguna"
+    # dispositivo: "/dev/usb/lp0" · archivo: carpeta · windows: nombre de impresora (None = predeterminada)
     ruta: str | None = None
     ancho_mm: int = Field(80, ge=40, le=112)
     alto_mm: int = Field(25, ge=15, le=200)  # solo etiquetas

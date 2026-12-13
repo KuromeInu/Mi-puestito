@@ -381,4 +381,45 @@ describe('Inventario: cámara junto al nombre y creación asistida', () => {
       )
     })
   })
+
+  it('genera un código interno al crear y muestra etiquetas imprimibles con comodines', async () => {
+    vi.spyOn(cliente, 'pedir').mockResolvedValue([])
+    useInventario.setState({
+      productos: [
+        {
+          uuid: 'p-con-cod',
+          nombre: 'Queso fresco',
+          unidad: 'kg',
+          precio_venta: '18.00',
+          stock_actual: '3.000',
+          stock_minimo: null,
+          codigo_barras: '2000000000015',
+          tiene_vencimiento: false,
+          foto: null,
+          costo_ultimo: null,
+          vence_el: null,
+          bajo_minimo: false,
+          descuadre: false,
+          vence_pronto: false,
+          vencido: false,
+          stock_por_puesto: [],
+          lotes: [],
+        },
+      ],
+    } as never)
+
+    render(<Inventario />)
+    fireEvent.click(screen.getByRole('button', { name: 'Etiquetas de códigos' }))
+    await waitFor(() => {
+      expect(document.querySelector('[data-ai-id="inventario.etiquetas"]')).not.toBeNull()
+    })
+    expect(screen.getByLabelText('Código de barras 2000000000015')).toBeTruthy()
+    expect(document.querySelector('[data-ai-id="inventario.etiqueta-comodin-1"]')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a productos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Generar código interno' }))
+    const campoCodigo = screen.getByLabelText(/Código de barras/i) as HTMLInputElement
+    expect(campoCodigo.value).toBe('2000000000022')
+  })
 })

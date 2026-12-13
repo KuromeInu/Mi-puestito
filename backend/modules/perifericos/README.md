@@ -20,7 +20,8 @@ responde, la venta sigue (el peso se escribe a mano y el ticket no sale).
 | `balanza.py` | Lee el peso por RS-232 (pyserial) o simulado. Cómo leerlo (`patron`, `pedir`, `marca_inestable`) sale del manual |
 | `escpos.py` | Arma el ticket en ESC/POS: tabla PC850 (ñ y tildes), 48 columnas en 80 mm y 32 en 58 mm |
 | `tspl.py` | Arma las etiquetas QR en TSPL (XP-365B en modo etiqueta): QR con el código fijo, texto sin tildes |
-| `transporte.py` | Envía los bytes: `dispositivo` (`/dev/usb/lp0`) o `archivo`; un candado para que dos tickets no se mezclen |
+| `transporte.py` | Envía los bytes (`dispositivo` `/dev/usb/lp0` o `archivo`) o delega al controlador GDI (`windows`); un candado para que dos tickets no se mezclen |
+| `impresion_windows.py` | Genera matriz QR ISO/IEC 18004, patrón EAN-13 e imprime tickets (`58`/`80 mm`) y etiquetas QR en Windows (`PrintDocument`, p. ej. Canon G4010 series) |
 
 ## Qué acciones permite
 

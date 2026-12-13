@@ -171,3 +171,62 @@
   margin: 0;
   font-weight: 600;
 }
+
+.bloqueEtiquetas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.etiquetasCodigos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  gap: var(--esp-3);
+}
+
+.etiquetaCodigo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-1);
+  text-align: center;
+  padding: var(--esp-2);
+  border: 1px dashed var(--color-linea);
+  border-radius: var(--radio-m);
+  break-inside: avoid;
+}
+
+.etiquetaNombre {
+  font-size: var(--tam-nombre);
+}
+
+.etiquetaTipo {
+  font-size: var(--tam-nota);
+  color: var(--color-texto-suave);
+}
+
+.barcodeCaja {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: var(--esp-1);
+}
+
+.barcodeSvg {
+  width: 100%;
+  height: 3.5rem;
+}
+
+.barcodeTexto {
+  font-family: monospace;
+  font-size: var(--tam-nota);
+  letter-spacing: 0.08em;
+}
+
+@media print {
+  .noImprimir {
+    display: none;
+  }
+}
