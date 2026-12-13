@@ -197,6 +197,13 @@ if ($cfg.impresora) { $doc.PrinterSettings.PrinterName = [string]$cfg.impresora 
 if (-not $doc.PrinterSettings.IsValid) {
     throw "Impresora no válida o no encontrada: $($cfg.impresora)"
 }
+$a4 = $doc.PrinterSettings.PaperSizes | Where-Object {
+    $_.Kind -eq 'A4' -or $_.PaperName -match '\bA4\b'
+} | Select-Object -First 1
+if (-not $a4) {
+    $a4 = New-Object System.Drawing.Printing.PaperSize('A4', 827, 1169)
+}
+$doc.DefaultPageSettings.PaperSize = $a4
 $doc.DocumentName = [string]$cfg.titulo_trabajo
 
 $dibujarTicket = {
