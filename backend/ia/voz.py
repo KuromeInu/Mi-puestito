@@ -43,6 +43,17 @@ def disponible() -> bool:
     return _configuracion() is not None
 
 
+def precalentar() -> None:
+    """Una síntesis corta al arrancar: deja el modelo en la caché del disco y la primera respuesta
+    ya no tarda ~5 s (Auditora O11-4: 5,7 s la primera, 1,3 s las demás). Nunca falla."""
+    if not disponible():
+        return
+    try:
+        sintetizar("Hola.")
+    except VozNoDisponible:
+        pass
+
+
 def sintetizar(texto: str) -> bytes:
     """Genera audio WAV llamando al binario externo de Piper; nunca importa su código."""
     config = _configuracion()

@@ -13,14 +13,14 @@ Principios que este archivo hace cumplir:
 4. **Deuda derivada:** Σ ventas fiadas − Σ abonos, nunca un saldo guardado.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 import eventos
-from fechas import ahora_utc, momento_de_operacion
+from fechas import ZONA_PERU, ahora_utc, momento_de_operacion
 
 from .models import (
     Cliente,
@@ -342,9 +342,18 @@ def cobrar(sesion: Session, venta_uuid: str, datos: CobroEntrada) -> Venta:
             .order_by(Pago.creado_en)
             .limit(1)
         )
-        medio_original = pago_original.metodo_pago.value if pago_original else 'desconocido'
         monto_original = venta.monto_total
-        hora_original = pago_original.creado_en.strftime('%H:%M') if pago_original else '?'
+        if pago_original is None:
+            raise ErrorDeVenta(
+                f"Esta orden ya se cobró por {soles(monto_original)}. No se puede cobrar otra vez.", 409
+            )
+        medio_original = "Yape o Plin" if pago_original.metodo_pago == MetodoPago.YAPE_PLIN else "efectivo"
+        # Hora de Lima (Auditora O11: decía 04:22, la hora UTC, por un cobro de las 11:22 p. m.)
+        creado = pago_original.creado_en
+        creado = creado if creado.tzinfo else creado.replace(tzinfo=timezone.utc)
+        local = creado.astimezone(ZONA_PERU)
+        sufijo = "a. m." if local.hour < 12 else "p. m."
+        hora_original = f"{local.hour % 12 or 12}:{local.minute:02d} {sufijo}"
         raise ErrorDeVenta(
             f"Esta orden ya se cobró en {medio_original} por {soles(monto_original)} a las {hora_original}. "
             "No se puede cobrar otra vez.",

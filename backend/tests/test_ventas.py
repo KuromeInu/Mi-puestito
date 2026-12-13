@@ -4,6 +4,7 @@ Se prueba contra Anita (base vacía) para que las cifras sean exactas; demo
 trae datos de muestra.
 """
 
+import re
 from decimal import Decimal
 from uuid import uuid4
 
@@ -158,6 +159,8 @@ def test_cobro_con_uuid_distinto_sobre_venta_ya_cobrada_da_409(api):
     segundo = api.post(f"/api/ventas/{orden}/cobrar", json={"uuid": nuevo(), "metodo_pago": "yape_plin"})
     assert segundo.status_code == 409
     assert "ya se cobró en efectivo" in segundo.json()["detail"]
+    # Hora de Lima con a. m./p. m., nunca la hora UTC del servidor (Auditora O11)
+    assert re.search(r"a las \d{1,2}:\d{2} [ap]\. m\.", segundo.json()["detail"])
     # El servidor sigue con el cobro original: nada de descuadre silencioso
     resumen = api.get("/api/dashboard/resumen").json()
     assert (resumen["ventas_hoy"], resumen["ventas_cerradas"]) == ("18.00", 1)

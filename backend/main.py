@@ -7,6 +7,7 @@ propios. El fallo de un módulo no debe derribar a los demás.
 
 import importlib
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -19,6 +20,7 @@ import eventos
 import red
 from database import migrar_todos_los_proyectos
 from datos_demo import cargar_si_vacio as cargar_datos_demo
+from ia import voz
 from rutas import directorio_web
 from seguridad import asegurar_usuarios_iniciales
 
@@ -65,6 +67,8 @@ async def ciclo_de_vida(app: FastAPI):
     except Exception as error:  # noqa: BLE001 — sin muestra, la app igual arranca
         print(f"AVISO: no se pudieron cargar los datos de demo: {error}")
     asegurar_usuarios_iniciales()
+    # La voz local se precalienta aparte: no retrasa el arranque
+    threading.Thread(target=voz.precalentar, name="precalentar-voz", daemon=True).start()
     yield
 
 

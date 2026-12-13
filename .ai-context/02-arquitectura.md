@@ -170,7 +170,7 @@ flowchart LR
 | Llave de IA | Variable de entorno, o guardada desde la pantalla con DPAPI (cuenta de Windows, solo desde el mismo equipo, ADR-043). Ningún endpoint la devuelve | `scripts/staging-con-ia.ps1`, `backend/ia/llave_local.py` |
 | Copias de datos | Identifican su negocio; lo recibido se revisa antes de tocar nada y lo anterior se conserva (ADR-044) | `backend/modules/respaldo/servicio.py` |
 | Repo público | `.gitignore` + `backend/tests/test_higiene_repo.py` + gitleaks sobre todo el historial en CI; permisos de Claude Code niegan leer `.env`, bases y registros | `.gitignore`, `.claude/settings.json` |
-| Licencia | MIT (`LICENSE`); las dependencias conservan las suyas. Piper (GPL-3.0) solo como proceso aparte en `backend/ia/voz.py`, nunca importado ni empaquetado (ADR-073) | `LICENSE`, `backend/ia/voz.py` |
+| Licencia | MIT (`LICENSE`); las dependencias conservan las suyas. Piper (GPL-3.0) solo como proceso aparte en `backend/ia/voz.py`, nunca importado ni empaquetado (ADR-073); al arrancar, `ciclo_de_vida` lo precalienta en un hilo aparte con una síntesis corta (la primera respuesta tardaba ~5 s) | `LICENSE`, `backend/ia/voz.py` |
 
 ## 5. Piloto en el puesto: red local, certificado y zonas **[implementado: roles, zonas, periféricos y red local con HTTPS; falta la prueba con equipos reales, D-71]**
 
