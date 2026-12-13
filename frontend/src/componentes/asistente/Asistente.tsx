@@ -149,6 +149,9 @@ function TextoConProductos({ texto, prefijo, indice }: { texto: string; prefijo:
   )
 }
 
+/** Silencios seguidos (sin texto) antes de pausar la conversación por voz */
+const SILENCIOS_PARA_PAUSAR = 3
+
 /** Desde este ancho de ventana el Asistente es una columna a la derecha; debajo, una hoja abajo */
 const ANCHO_COLUMNA = '62.5em'
 
@@ -288,6 +291,7 @@ function Conversacion({
   const [pregunta, setPregunta] = useState('')
   const final = useRef<HTMLDivElement>(null)
   const reabrirEspera = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const silencios = useRef(0)
   const voz = useVozSalida({ vozLocal })
 
   const ponerConversacionVoz = (activa: boolean) => {
@@ -450,11 +454,20 @@ function Conversacion({
   const dictado = useDictado({
     alEscuchar: setPregunta,
     alTerminar: (texto) => {
+      silencios.current = 0
       setPregunta('')
       void preguntar(texto, true)
     },
     alSilencio: () => {
       if (!conversacionVozRef.current) return
+      // Un silencio (o un cierre del micrófono sin texto) no corta la charla: se vuelve a escuchar.
+      // Solo tras SILENCIOS_PARA_PAUSAR seguidos se pregunta si sigue ahí (owner: «se pausa aunque hable»)
+      silencios.current += 1
+      if (silencios.current < SILENCIOS_PARA_PAUSAR) {
+        reabrirMicrofono()
+        return
+      }
+      silencios.current = 0
       ponerConversacionVoz(false)
       setAvisoFluido('¿Sigues ahí? Toca «Hablar» cuando quieras seguir.')
     },
@@ -466,6 +479,7 @@ function Conversacion({
     limpiarReapertura()
     voz.desbloquear()
     voz.callar()
+    silencios.current = 0
     ponerConversacionVoz(true)
     dictado.empezar()
   }

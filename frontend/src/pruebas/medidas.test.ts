@@ -202,9 +202,7 @@ describe('medidas desde el código (ADR-069)', () => {
   })
 
   it('el marco de foco es uno solo: outline con var(--contorno-foco) o none', () => {
-    // El Asistente es del arquitecto: lo pasa al token cuando toque esa hoja (Orden 15)
-    const ajenos = new Set(['componentes/asistente/Asistente.module.css'])
-    const sueltos = ARCHIVOS.filter(({ nombre }) => !ajenos.has(nombre)).flatMap(({ nombre, texto }) =>
+    const sueltos = ARCHIVOS.flatMap(({ nombre, texto }) =>
       declaraciones(texto)
         .filter(({ propiedad, valor }) =>
           propiedad === 'outline'

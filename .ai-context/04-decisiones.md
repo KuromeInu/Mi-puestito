@@ -440,4 +440,9 @@
   `backend/ia/voz.py` (`AJUSTES_VOZ`) para piper-tts 1.x. La voz del navegador es solo el último respaldo: si suena
   otra voz, falta configurar `MI_PUESTITO_PIPER_BIN` y `MI_PUESTITO_PIPER_MODELO` en el puesto. Lo vigila
   `test_la_voz_usa_la_que_eligio_el_owner`.
+- **Enmienda 2 (2026-12-12, owner: «la voz se pausa aunque hable»)**: el audio de Piper suena en UN solo reproductor
+  que se destraba al tocar «Hablar» (el teléfono bloqueaba un reproductor nuevo por respuesta y caía a la voz del
+  navegador). En la conversación, un silencio o un cierre del micrófono sin texto vuelve a escuchar; recién tras 3
+  seguidos pregunta «¿Sigues ahí?». El permiso del micrófono se pide una sola vez. Lo vigilan `voz.test.ts` y
+  `dictado.test.ts`.
 - **Consecuencias**: conversación continua manos libres manteniendo la regla de que el Asistente nunca guarda solo (ADR-049/ADR-070). Lo vigilan `test_asistente.py` (`/hablar` 503 y 200 WAV) y `voz.test.ts` / `dictado.test.ts`.

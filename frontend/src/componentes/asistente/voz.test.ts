@@ -89,6 +89,9 @@ describe('voz de salida del Asistente (ADR-073)', () => {
       onended: null as (() => void) | null,
       play: vi.fn().mockResolvedValue(undefined),
       pause: vi.fn(),
+      removeAttribute: vi.fn(),
+      src: '',
+      dataset: {} as Record<string, string>,
     }
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -115,5 +118,44 @@ describe('voz de salida del Asistente (ADR-073)', () => {
     expect(audioCreado.play).toHaveBeenCalled()
     act(() => audioCreado.onended?.())
     expect(alTerminar).toHaveBeenCalledTimes(1)
+  })
+
+  it('en el teléfono usa el MISMO reproductor que se destrabó al tocar «Hablar»', async () => {
+    // Owner 2026-12-12: sonaba la voz del navegador porque el teléfono bloqueaba un audio nuevo
+    const reproductor = {
+      onended: null as (() => void) | null,
+      onerror: null as (() => void) | null,
+      play: vi.fn().mockResolvedValue(undefined),
+      pause: vi.fn(),
+      removeAttribute: vi.fn(),
+      src: '',
+      dataset: {} as Record<string, string>,
+    }
+    const crear = vi.fn(function () {
+      return reproductor
+    })
+    globalThis.Audio = crear as unknown as typeof Audio
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      blob: async () => new Blob(['wav'], { type: 'audio/wav' }),
+    }) as unknown as typeof fetch
+    URL.createObjectURL = vi.fn(() => 'blob:piper-wav')
+    URL.revokeObjectURL = vi.fn()
+
+    const { result } = renderHook(() => useVozSalida({ vozLocal: true }))
+    await act(async () => {
+      result.current.desbloquear()
+      await Promise.resolve()
+    })
+    expect(reproductor.dataset.destrabado).toBe('1')
+    await act(async () => {
+      result.current.hablar('Listo.')
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(crear).toHaveBeenCalledTimes(1)
+    expect(reproductor.src).toBe('blob:piper-wav')
+    expect(reproductor.play).toHaveBeenCalledTimes(2)
   })
 })

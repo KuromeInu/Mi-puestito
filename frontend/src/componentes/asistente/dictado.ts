@@ -130,9 +130,13 @@ export function useDictado({
       nuevo.continuous = false
       textoFinal.current = ''
       // Cualquier señal del navegador confirma que el micrófono se abrió
-      const abrio = () => dejarDeEsperar()
+      const abrio = () => {
+        permisoOk.current = true
+        dejarDeEsperar()
+      }
       nuevo.onstart = abrio
       nuevo.onaudiostart = abrio
+      let huboError = false
       nuevo.onresult = (evento) => {
         abrio()
         let provisional = ''
@@ -146,12 +150,23 @@ export function useDictado({
         setEntendido(hastaAhora)
         llamadas.current.alEscuchar(hastaAhora)
       }
-      nuevo.onsoundstart = () => setOyendo(true)
-      nuevo.onspeechstart = () => setOyendo(true)
+      nuevo.onsoundstart = () => {
+        abrio()
+        setOyendo(true)
+      }
+      nuevo.onspeechstart = () => {
+        abrio()
+        setOyendo(true)
+      }
       nuevo.onspeechend = () => setOyendo(false)
       nuevo.onerror = (evento) => {
         dejarDeEsperar()
-        if (evento.error === 'no-speech') llamadas.current.alSilencio?.()
+        huboError = true
+        // En la conversación, el silencio lo maneja quien llama (reabre o pregunta si sigue ahí)
+        if (evento.error === 'no-speech' && llamadas.current.alSilencio) {
+          llamadas.current.alSilencio()
+          return
+        }
         if (evento.error !== 'aborted')
           setAviso(AVISOS[evento.error] ?? 'No pude escucharte. Puedes escribir tu pregunta.')
       }
@@ -163,6 +178,8 @@ export function useDictado({
         setEntendido('')
         const texto = textoFinal.current.trim()
         if (texto) llamadas.current.alTerminar(texto)
+        // Algunos teléfonos cierran el micrófono sin error ni texto: también es un silencio
+        else if (!huboError) llamadas.current.alSilencio?.()
       }
       reconocimiento.current = nuevo
       setAviso(null)
@@ -174,6 +191,12 @@ export function useDictado({
         espera.current = setTimeout(() => {
           espera.current = null
           if (reconocimiento.current !== nuevo) return
+          // Vuelve al estado inicial sin esperar onend: si el navegador no lo dispara, no queda trabado
+          reconocimiento.current = null
+          nuevo.onend = null
+          setEscuchando(false)
+          setOyendo(false)
+          setEntendido('')
           setAviso(SIN_RESPUESTA)
           nuevo.abort()
         }, ESPERA_MICROFONO_MS)

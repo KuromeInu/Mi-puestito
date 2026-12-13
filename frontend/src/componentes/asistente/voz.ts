@@ -23,10 +23,17 @@ function elegirVoz(voces: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefi
   )
 }
 
+/** Medio segundo de silencio: tocarlo en el toque de «Hablar» destraba el audio en el teléfono */
+const SILENCIO_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
+
 export function useVozSalida({ vozLocal }: { vozLocal: boolean }) {
   const [hablando, setHablando] = useState(false)
   const turnoRef = useRef(0)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  // UN solo reproductor para toda la conversación: el teléfono solo deja sonar audio que llega
+  // después (la respuesta de Piper) si ese mismo reproductor ya sonó en un toque de la persona.
+  // Antes se creaba uno nuevo por respuesta, el teléfono lo bloqueaba y sonaba la voz del navegador
+  const reproductorRef = useRef<HTMLAudioElement | null>(null)
   const urlRef = useRef<string | null>(null)
   const abortarRef = useRef<AbortController | null>(null)
 
@@ -39,6 +46,7 @@ export function useVozSalida({ vozLocal }: { vozLocal: boolean }) {
       audioRef.current.onended = null
       audioRef.current.onerror = null
       audioRef.current.pause()
+      audioRef.current.removeAttribute('src')
       audioRef.current = null
     }
     if (urlRef.current) {
@@ -59,6 +67,17 @@ export function useVozSalida({ vozLocal }: { vozLocal: boolean }) {
   /** En teléfonos, tocar un botón destraba el sintetizador para la respuesta que llega después. */
   const desbloquear = useCallback(() => {
     sintetizadorDelNavegador()?.resume?.()
+    if (typeof Audio === 'undefined') return
+    if (!reproductorRef.current) reproductorRef.current = new Audio()
+    const reproductor = reproductorRef.current
+    if (reproductor.dataset.destrabado) return
+    reproductor.src = SILENCIO_WAV
+    void reproductor
+      .play()
+      .then(() => {
+        reproductor.dataset.destrabado = '1'
+      })
+      .catch(() => {})
   }, [])
 
   const hablarEnNavegador = useCallback((texto: string, miTurno: number, alTerminar?: () => void) => {
@@ -132,7 +151,9 @@ export function useVozSalida({ vozLocal }: { vozLocal: boolean }) {
           if (turnoRef.current !== miTurno) return
           const url = URL.createObjectURL(blob)
           urlRef.current = url
-          const audio = new Audio(url)
+          const audio = reproductorRef.current ?? new Audio()
+          reproductorRef.current = audio
+          audio.src = url
           audioRef.current = audio
           let cerrado = false
           const terminar = () => {

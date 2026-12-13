@@ -166,3 +166,43 @@ describe('el micrófono nunca se queda callado (owner, 2026-12-12)', () => {
     expect(alSilencio).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('la conversación por voz no se corta con un silencio (owner, 2026-12-12)', () => {
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition
+    vi.useRealTimers()
+  })
+
+  it('si el micrófono cierra sin texto ni error, avisa como silencio', () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const alSilencio = vi.fn()
+    const alTerminar = vi.fn()
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar, alSilencio }))
+    act(() => result.current.empezar())
+    act(() => ReconocimientoFalso.ultimo?.onend?.())
+    expect(alSilencio).toHaveBeenCalledTimes(1)
+    expect(alTerminar).not.toHaveBeenCalled()
+  })
+
+  it('no-speech en la conversación lo maneja quien llama, sin aviso de error', () => {
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const alSilencio = vi.fn()
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar: vi.fn(), alSilencio }))
+    act(() => result.current.empezar())
+    act(() => {
+      ReconocimientoFalso.ultimo?.onerror?.({ error: 'no-speech' })
+      ReconocimientoFalso.ultimo?.onend?.()
+    })
+    expect(alSilencio).toHaveBeenCalledTimes(1)
+    expect(result.current.aviso).toBeNull()
+  })
+
+  it('si el micrófono nunca arranca, vuelve al estado inicial aunque no llegue onend', () => {
+    vi.useFakeTimers()
+    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
+    const { result } = renderHook(() => useDictado({ alEscuchar: vi.fn(), alTerminar: vi.fn() }))
+    act(() => result.current.empezar())
+    act(() => vi.advanceTimersByTime(ESPERA_MICROFONO_MS + 10))
+    expect(result.current.escuchando).toBe(false)
+  })
+})
