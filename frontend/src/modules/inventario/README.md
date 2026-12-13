@@ -14,6 +14,8 @@ stock al vender, pero no entra aquí.
 - `GET /api/inventario/productos`: se guarda en el dispositivo (`productos`) para abrir la pantalla sin red.
 - `GET /api/inventario/productos/{uuid}/movimientos`: el historial, solo con red.
 - Cantidades en **milésimas enteras** (`aMilesimas`), igual que el dinero en céntimos: "1.5 kg" es 1500.
+  `leerCantidadEscrita` es la única frontera para entradas humanas o dictadas ("2", "1,5", "medio", "medio kilo",
+  "un cuarto", "1/2").
 
 ## Qué acciones permite
 

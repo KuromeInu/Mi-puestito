@@ -222,8 +222,8 @@
    5 destinos a la vista. Cada destino 2.75rem (44px con la raíz más chica, 16px), zonas y
    cabecera en una línea, pie bajo. */
 .compacto {
-  padding-top: var(--esp-2);
-  gap: var(--esp-1);
+  padding-top: var(--esp-1);
+  gap: 0.25rem;
 }
 
 .compacto .marca {
@@ -232,7 +232,7 @@
 
 .compacto .cabecera {
   gap: 0;
-  padding-bottom: var(--esp-1);
+  padding-bottom: 0.25rem;
 }
 
 /* Negocio y cuenta en una línea cada uno (lo que no cabe termina en «…») */
@@ -276,11 +276,11 @@
 
 .compacto .zona {
   font-size: var(--tam-rotulo);
-  margin: var(--esp-1) 0 0.2rem;
+  margin: 0.25rem 0 0.15rem;
 }
 
 .compacto .pie {
-  padding-block: var(--esp-1) var(--esp-2);
+  padding-block: var(--esp-1);
 }
 
 /* ---- Acciones del dueño, al final de la lista ---- */

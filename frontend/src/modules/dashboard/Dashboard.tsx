@@ -9,6 +9,7 @@ import { Aviso, Boton, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from 
 import estilos from './Dashboard.module.css'
 import { EnCaja } from './EnCaja'
 import { ElegirPuesto } from '../../componentes/puesto/ElegirPuesto'
+import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { estaAtrasado, formatearFechaLarga, formatearFechaRelativa } from './formato'
 import { Icono, type NombreIcono } from '../../ui/iconos'
 import type { Pantalla as Destino } from '../../stores/navegacion'
@@ -147,6 +148,8 @@ export function Dashboard() {
 
       {/* Lo primero del día: con cuánto se empieza, y luego cuánto hay (D-24) */}
       <EnCaja />
+
+      <OperacionesRetenidas />
 
       {error && (
         <div className={estilos.filaAviso}>

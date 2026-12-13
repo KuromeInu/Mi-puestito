@@ -10,6 +10,8 @@ las cifras reales del proyecto que vienen de `GET /api/dashboard/resumen`.
 - Lee el resumen con `api/cliente.ts` y lo convierte con `leerResumen` (céntimos enteros, ADR-033).
 - Guarda la última caja conocida en IndexedDB (`instantaneas`): **sin conexión** la muestra y dice de qué hora es.
 - Se vuelve a leer al abrir y cada vez que la cola offline termina de enviar cambios.
+- Muestra `<OperacionesRetenidas />` (`sincronizacion.retenidas`) cuando otra persona dejó cambios en esta tablet sin
+  conexión, además del indicador global de rechazadas en la barra superior.
 - Si el backend no pudo leer una sección (`secciones_no_disponibles`), lo dice en palabras y muestra el resto.
 - Fechas en `formato.ts` (`es-PE`, zona `America/Lima`); un pedido vencido dice "Debió llegar … (atrasado)", nunca "Llega
   hoy".

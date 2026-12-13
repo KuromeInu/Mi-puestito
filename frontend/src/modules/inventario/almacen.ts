@@ -32,11 +32,54 @@ export function aCantidad(milesimas: number): string {
   return `${signo}${Math.floor(absoluto / 1000)}${decimales ? `.${decimales}` : ''}`
 }
 
-/** Lo que escribe el operador ("2", "1,5", "0.250") → milésimas, o null si no es una cantidad. */
+const UNIDAD_CANTIDAD = '(?:kilos?|kg|k|litros?|lt|l|unidades?|und|u)'
+const PATRON_MEDIO = new RegExp(`^medio(?:\\s+${UNIDAD_CANTIDAD})?$`)
+const PATRON_CUARTO = new RegExp(`^(?:un\\s+)?cuarto(?:\\s+(?:de\\s+)?${UNIDAD_CANTIDAD})?$`)
+const PATRON_TRES_CUARTOS = new RegExp(`^tres\\s+cuartos(?:\\s+(?:de\\s+)?${UNIDAD_CANTIDAD})?$`)
+const PATRON_Y_MEDIO = new RegExp(
+  `^(?:(?<entero>\\d+|un|una|uno)(?:\\s+${UNIDAD_CANTIDAD})?|${UNIDAD_CANTIDAD})\\s+y\\s+medio$`,
+)
+const PATRON_FRACCION = new RegExp(
+  `^(?:(?<entero>\\d+)\\s+)?(?<num>\\d+)\\s*/\\s*(?<den>\\d+)(?:\\s+${UNIDAD_CANTIDAD})?$`,
+)
+const PATRON_CON_UNIDAD = new RegExp(`^(\\d+(?:\\s*[.,]\\s*\\d+)?)\\s*${UNIDAD_CANTIDAD}$`)
+const FRACCIONES_EXACTAS: Record<string, number> = {
+  '1/2': 500,
+  '1/4': 250,
+  '3/4': 750,
+}
+
+/**
+ * Lo que escribe o dicta el operador ("2", "1,5", "0.250", "medio", "medio kilo",
+ * "un cuarto", "1/2") → milésimas enteras, o null si no es una cantidad válida.
+ * Única frontera de las cantidades ingresadas por la persona.
+ */
 export function leerCantidadEscrita(texto: string): number | null {
-  const limpio = texto.trim().replace(',', '.')
-  if (!/^\d+(\.\d{1,3})?$/.test(limpio)) return null
-  return aMilesimas(limpio)
+  const limpio = texto.trim().toLowerCase().replace(/\s+/g, ' ')
+  if (!limpio) return null
+
+  if (PATRON_MEDIO.test(limpio)) return 500
+  if (PATRON_CUARTO.test(limpio)) return 250
+  if (PATRON_TRES_CUARTOS.test(limpio)) return 750
+
+  const yMedio = PATRON_Y_MEDIO.exec(limpio)
+  if (yMedio) {
+    const entero = yMedio.groups?.entero
+    const base = !entero || entero === 'un' || entero === 'una' || entero === 'uno' ? 1 : Number(entero)
+    return base * 1000 + 500
+  }
+
+  const fraccion = PATRON_FRACCION.exec(limpio)
+  if (fraccion?.groups) {
+    const base = FRACCIONES_EXACTAS[`${fraccion.groups.num}/${fraccion.groups.den}`]
+    if (base === undefined) return null
+    const entero = fraccion.groups.entero ? Number(fraccion.groups.entero) * 1000 : 0
+    return entero + base
+  }
+
+  const sinUnidad = limpio.replace(PATRON_CON_UNIDAD, '$1').replace(/\s*([.,])\s*/g, '.')
+  if (!/^\d+(\.\d{1,3})?$/.test(sinUnidad)) return null
+  return aMilesimas(sinUnidad)
 }
 
 const NOMBRE_UNIDAD: Record<Unidad, [string, string]> = {

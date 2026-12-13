@@ -12,7 +12,10 @@ cuando hay red (ADR-032).
   Persiste las órdenes abiertas en IndexedDB para abrir la app sin red.
 - Toda escritura genera un `uuid` en el dispositivo y pasa por `sincronizacion/cola.ts`. La respuesta del servidor
   reemplaza a la versión local cuando ya no quedan cambios pendientes de esa venta.
-- Montos en céntimos enteros; lo que escribe el operador ("12,50") se lee con `leerMontoEscrito`.
+- Montos en céntimos enteros; lo que escribe o dicta el operador ("12,50", "S/ 12", "12 soles") se lee con
+  `leerMontoEscrito` (única frontera).
+- Uso local de productos del inventario (`usoProductos` en `localStorage` por proyecto): cuenta cada producto agregado en
+  el dispositivo para ordenar los más vendidos sin depender de red.
 
 ## Qué acciones permite
 
@@ -34,9 +37,13 @@ Los avisos del servidor (límite de crédito, stock negativo) y las operaciones 
 
 `data-ai-id`: `ventas`, `ventas.nueva`, `ventas.nuevo-fiado`, `ventas.rapida`, `ventas.ordenes`,
 `ventas.pestana-<uuid>`, `ventas.orden-<uuid>` y sus `.cobrar-efectivo`, `.cobrar-yape`, `.fiar`, `.anular`,
-`.quitar-<item>`, `.total`; formularios `ventas-orden-<uuid>.producto|cantidad|monto|agregar`, `ventas.venta-rapida.*`,
-`ventas.selector-cliente.*`, `ventas.rapidas`, `ventas.rapida-<uuid>.*`. El Asistente puede sugerir "Ir a Ventas" y
-explicar los pasos; nunca toca estos botones por el operador.
+`.quitar-<item>`, `.total`; formularios `ventas-orden-<uuid>.producto|cantidad|monto|agregar`,
+`ventas-orden-<uuid>.producto.hablar|monto.hablar`, `ventas-orden-<uuid>.mas-vendidos`,
+`ventas-orden-<uuid>.mas-vendido-<producto_uuid>`, `ventas-orden-<uuid>.ver-todos`,
+`ventas.venta-rapida.*` (incluye `ventas.venta-rapida.monto.hablar`),
+`ventas.selector-cliente.*` (incluye `ventas.selector-cliente.buscar.hablar`), `ventas.rapidas`,
+`ventas.rapida-<uuid>.*`. El Asistente puede sugerir "Ir a Ventas" y explicar los pasos; nunca toca estos botones por el
+operador.
 
 **Orden llenada por el Asistente (ADR-049).** `BorradorAsistente.tsx` muestra, arriba de todo, la orden que el Asistente
 llenó (`stores/borradorAsistente.ts`): nombre de la orden, y por producto nombre, cantidad y precio, todo editable.
@@ -48,8 +55,13 @@ del Asistente); **Descartar** la quita. Cada línea se enlaza con su producto de
 `ventas.borrador-guardar`, `ventas.borrador-descartar`, `ventas.borrador-guardado`,
 `ventas.borrador-guardado-cerrar`.
 
-## Productos del inventario
+## Productos del inventario y dictado por voz
 
-Al escribir el producto aparecen los del inventario que coinciden (`ventas-*.sugerido-N`). Al elegir uno, la cantidad se
-pide en su unidad, el monto se sugiere con su precio y se puede cambiar. El ítem lleva `producto_uuid` y `cantidad_num`,
-y el servidor descuenta el stock; quitar el ítem lo devuelve. Sin inventario, o sin elegir, todo funciona como antes.
+- Debajo de **Producto** aparecen hasta 6 productos más vendidos del inventario como botones tocables (`*.mas-vendidos`),
+  ordenados offline-first por uso local y stock positivo, más **Ver todos** (`*.ver-todos`) si hay más.
+- Al escribir el producto aparecen los del inventario que coinciden (`ventas-*.sugerido-N`). Al elegir uno, la cantidad
+  se pide en su unidad (acepta decimales, unidades y fracciones habladas como "medio kilo", "un cuarto", "1/2"), el monto
+  se sugiere con su precio y se puede cambiar. El ítem lleva `producto_uuid` y `cantidad_num`, y el servidor descuenta el
+  stock; quitar el ítem lo devuelve. Sin inventario, o sin elegir, todo funciona como antes.
+- Los campos **Producto**, **Monto** (en orden y en venta rápida) y **Cliente** ofrecen el botón **Hablar** (reutiliza
+  `dictado.ts` cuando el navegador lo soporta) para llenar el campo sin enviar el formulario automáticamente.

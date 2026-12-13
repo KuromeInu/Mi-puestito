@@ -118,4 +118,13 @@ describe('menú lateral compacto y plegable (Orden 13, ADR-072)', () => {
     render(<MenuLateral />)
     expect(menu().className).toMatch(/plegado/)
   })
+
+  it('en compacto ajusta márgenes y pie en rem para que quepan 5 destinos a 768 px de alto (Auditora U2)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const css = readFileSync(join(__dirname, 'MenuLateral.module.css'), 'utf8')
+    expect(css).toMatch(/\.compacto\s*\{[^}]*padding-top:\s*var\(--esp-1\)/)
+    expect(css).toMatch(/\.compacto\s+\.opcion\s*\{[^}]*min-height:\s*2\.75rem/)
+    expect(css).toMatch(/\.compacto\s+\.pie\s*\{[^}]*padding-block:\s*var\(--esp-1\)/)
+  })
 })

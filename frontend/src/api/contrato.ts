@@ -33,11 +33,18 @@ export function aSoles(centimos: number): string {
 }
 
 /**
- * Lo que la persona escribe ("12", "12.5", "12,50") → céntimos, o null si
- * no es un monto válido. En Perú se usa punto, pero la coma aparece.
+ * Lo que la persona escribe o dicta ("12", "12.5", "12,50", "S/ 12", "S/12.50", "12 soles")
+ * → céntimos enteros, o null si no es un monto válido. En Perú se usa punto, pero la coma
+ * aparece. Única frontera del dinero ingresado por la persona.
  */
 export function leerMontoEscrito(texto: string): number | null {
-  const limpio = texto.trim().replace(',', '.')
+  let limpio = texto.trim().toLowerCase()
+  if (!limpio) return null
+  limpio = limpio
+    .replace(/^s\s*\/\s*\.?\s*/, '')
+    .replace(/\s*sol(?:es)?$/, '')
+    .trim()
+    .replace(/\s*([.,])\s*/g, '.')
   if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return null
   return aCentimos(limpio)
 }
