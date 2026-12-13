@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavegacion } from '../../stores/navegacion'
 import { Boton } from '../../ui/componentes'
 import { SelectorLetra } from '../selector-letra/SelectorLetra'
@@ -16,15 +16,20 @@ import estilos from './BarraSuperior.module.css'
  * actual (su apartado completo está en el menú). Derecha: tamaño de letra (`SelectorLetra`,
  * un solo botón con letra grande o ventana angosta: la barra queda en una fila).
  * Debajo, cuando aplica: el aviso de versión nueva, el del certificado del puesto (solo al
- * dueño), el estado de conexión y el contador global de operaciones rechazadas.
+ * dueño), el estado de conexión y, en su propia franja, el aviso de lo que no se guardó.
  */
 export function BarraSuperior() {
   const { pantalla, menuAbierto, menuPlegado, asistenteFlotante, alternarMenu, alternarAsistenteFlotante } =
     useNavegacion()
   const rechazadas = useSincronizacion((estado) => estado.rechazadas.length)
   const [mostrarRechazadas, setMostrarRechazadas] = useState(false)
-  const textoRechazadas =
-    rechazadas === 1 ? '1 cosa no se guardó · Ver' : `${rechazadas} cosas no se guardaron · Ver`
+  // Sin rechazos la lista se cierra: el próximo vuelve a aparecer como aviso, no abierto
+  useEffect(() => {
+    if (rechazadas === 0) setMostrarRechazadas(false)
+  }, [rechazadas])
+  const textoRechazadas = mostrarRechazadas
+    ? 'Ocultar lo que no se guardó'
+    : `${rechazadas === 1 ? '1 cosa no se guardó' : `${rechazadas} cosas no se guardaron`} · Ver qué pasó`
   const deshacer = useDeshacer((estado) => estado.aviso)
 
   return (
@@ -50,22 +55,30 @@ export function BarraSuperior() {
 
         <div className={estilos.derecha}>
           <SelectorLetra aiId="barra" />
-          {rechazadas > 0 && (
-            <Boton
-              aiId="barra.rechazadas"
-              variante="peligro"
-              onClick={() => setMostrarRechazadas((v) => !v)}
-              className={estilos.rechazadasBoton}
-            >
-              {textoRechazadas}
-            </Boton>
-          )}
         </div>
       </div>
+      {/* En su propia franja, de lado a lado: en el teléfono no se sale de la pantalla (Auditora O9-R) */}
+      {rechazadas > 0 && (
+        <div className={estilos.franjaRechazos}>
+          <Boton
+            aiId="barra.rechazadas"
+            variante="peligro"
+            presionado={mostrarRechazadas}
+            onClick={() => setMostrarRechazadas((v) => !v)}
+            className={estilos.rechazadasBoton}
+          >
+            {textoRechazadas}
+          </Boton>
+        </div>
+      )}
       <AvisoVersionNueva />
       <AvisoCertificado />
       <IndicadorConexion />
-      {mostrarRechazadas && <OperacionesRechazadas alDescartar={() => setMostrarRechazadas(false)} />}
+      {mostrarRechazadas && (
+        <div className={estilos.franjaRechazos}>
+          <OperacionesRechazadas />
+        </div>
+      )}
       {deshacer && (
         <div className={estilos.deshacerToast} data-ai-id="barra.deshacer">
           <span>{deshacer.texto}</span>

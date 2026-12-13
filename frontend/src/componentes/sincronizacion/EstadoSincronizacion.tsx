@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useSesion } from '../../stores/sesion'
 import { descartarRechazada, useSincronizacion } from '../../sincronizacion/cola'
 import { Aviso, Boton } from '../../ui/componentes'
 import estilos from './EstadoSincronizacion.module.css'
+import { explicarRechazo } from './rechazos'
 
 /**
  * Indicador "sin conexión / sincronizando" (Fase 5) y operaciones que el
@@ -47,33 +49,63 @@ export function OperacionesRetenidas() {
   )
 }
 
+/** Con más de estos rechazos, los demás se agrupan detrás de «Ver los otros N» (R6) */
+export const RECHAZOS_A_LA_VISTA = 2
+
 /**
  * Lo que el servidor rechazó: el operador tiene que enterarse de que eso NO
- * se guardó. Vive en la barra superior (visible en cualquier pantalla) y se
- * abre con «Ver».
+ * se guardó. Vive bajo la barra superior (visible en cualquier pantalla) y se
+ * abre con «Ver qué pasó». Cada rechazo dice qué fue (monto y hora) y qué hacer
+ * (`rechazos.ts`); lo que respondió el servidor queda como detalle. «Entendido»
+ * quita solo ese: los demás siguen a la vista hasta que no quede ninguno.
  */
-export function OperacionesRechazadas({ alDescartar }: { alDescartar?: () => void }) {
+export function OperacionesRechazadas() {
   const rechazadas = useSincronizacion((estado) => estado.rechazadas)
   const proyecto = useSesion((estado) => estado.proyecto)
+  const [verTodas, setVerTodas] = useState(false)
   if (!proyecto || rechazadas.length === 0) return null
+  const visibles = verTodas ? rechazadas : rechazadas.slice(0, RECHAZOS_A_LA_VISTA)
+  const ocultas = rechazadas.length - visibles.length
   return (
     <div className={estilos.lista} data-ai-id="sincronizacion.rechazadas">
-      {rechazadas.map((operacion) => (
-        <div key={operacion.id} className={estilos.fila}>
-          <Aviso tipo="error">
-            No se pudo guardar «{operacion.descripcion}»: {operacion.error}
-          </Aviso>
-          <Boton
-            aiId={`sincronizacion.rechazada-${operacion.id}.entendido`}
-            variante="discreto"
-            onClick={() => {
-              if (operacion.id) void descartarRechazada(proyecto, operacion.id).then(alDescartar)
-            }}
+      {visibles.map((operacion) => {
+        const { que, hacer } = explicarRechazo(operacion)
+        return (
+          <div
+            key={operacion.id}
+            className={estilos.fila}
+            data-ai-id={`sincronizacion.rechazada-${operacion.id}`}
           >
-            Entendido
-          </Boton>
-        </div>
-      ))}
+            <Aviso tipo="error">
+              <strong>{que}</strong> {hacer}
+            </Aviso>
+            {operacion.error && (
+              <details className={estilos.detalle}>
+                <summary>Lo que respondió el sistema</summary>
+                {operacion.error}
+              </details>
+            )}
+            <Boton
+              aiId={`sincronizacion.rechazada-${operacion.id}.entendido`}
+              variante="discreto"
+              onClick={() => {
+                if (operacion.id) void descartarRechazada(proyecto, operacion.id)
+              }}
+            >
+              Entendido
+            </Boton>
+          </div>
+        )
+      })}
+      {ocultas > 0 && (
+        <Boton
+          aiId="sincronizacion.rechazadas.ver-todas"
+          variante="secundario"
+          onClick={() => setVerTodas(true)}
+        >
+          {ocultas === 1 ? 'Ver el otro que no se guardó' : `Ver los otros ${ocultas} que no se guardaron`}
+        </Boton>
+      )}
     </div>
   )
 }

@@ -98,7 +98,15 @@
   display: none;
 }
 
+.franjaRechazos {
+  padding: var(--esp-1) var(--esp-3);
+  border-top: 1px solid var(--color-linea);
+}
+
+/* De lado a lado y el texto puede bajar de línea: nunca se sale de la pantalla */
 .rechazadasBoton {
+  width: 100%;
+  white-space: normal;
   background: var(--color-peligro);
   border-color: var(--color-peligro);
   color: var(--color-superficie);

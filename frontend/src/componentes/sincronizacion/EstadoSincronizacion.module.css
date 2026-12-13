@@ -23,7 +23,13 @@
   flex-wrap: wrap;
 }
 
-.fila > p {
-  flex: 1;
-  min-width: var(--min-boton-fila);
+/* El texto ocupa la fila entera y «Entendido» va debajo: no se aprieta en el teléfono (R6) */
+.fila > p,
+.detalle {
+  flex: 1 1 100%;
+}
+
+.detalle {
+  font-size: var(--tam-nota);
+  color: var(--color-texto-suave);
 }
