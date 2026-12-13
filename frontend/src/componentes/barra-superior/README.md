@@ -28,6 +28,8 @@ tamaño de letra.
 Debajo de la barra aparece el estado de conexión cuando hay cambios por enviar o no hay red
 (`componentes/sincronizacion/EstadoSincronizacion.tsx`).
 
+**Toast de Deshacer (ADR-073).** Tras cobrar, quitar un producto o borrar un gasto, la barra muestra un aviso con el resumen («Cobrado S/ X · cliente») y el botón **Deshacer** durante 10 segundos (`stores/deshacer.ts`, un solo aviso a la vez). Es el canal único de deshacer global: si la operación sigue pendiente en la cola se retracta; si ya salió al servidor, el módulo hace la operación compensadora.
+
 **Aviso del certificado del puesto** (`AvisoCertificado.tsx`, ADR-067): solo para el **dueño** y solo
 cuando el servidor corre en la red del puesto (modo `lan`). Lee `GET /api/salud` al entrar y cada 6 horas;
 si al certificado HTTPS de la laptop le quedan 10 días o menos (o no se puede leer), muestra en palabras
@@ -44,6 +46,7 @@ celulares no pueden entrar. En una sola PC (modo `local`) nunca aparece.
 - `barra.letra-normal`, `barra.letra-grande`, `barra.letra-muygrande` — selector
 - `barra.certificado`, `barra.certificado-texto` — aviso del certificado del puesto (solo dueño). La IA puede
   explicarlo: no es un error de la app, la laptop necesita internet un momento para renovar
+- `barra.deshacer`, `barra.deshacer-texto` — toast de Deshacer (ADR-073). La IA no lo toca por su cuenta; solo explica que el operador puede deshacer durante 10 segundos
 
 Si el usuario pide "letra más grande", la IA puede sugerir el siguiente nivel del selector. El botón Asistente es el
 hogar visual permanente del Companion: mismo color y lugar siempre.

@@ -16,7 +16,8 @@ Las reglas viven en `servicio.py`; `router.py` solo traduce a HTTP.
   foránea: Ventas funciona aunque Inventario no esté cargado.
 - **`items_venta`**: `uuid`, producto, cantidad en texto libre, monto, y opcionalmente `producto_uuid` + `cantidad_num`
   para que Inventario descuente stock.
-- **`pagos`**: `uuid`, pagos de ventas y abonos a cuenta (`venta_id` NULL).
+- **`pagos`**: `uuid`, pagos de ventas y abonos a cuenta (`venta_id` NULL). Desde ADR-073 (migración 0011) un Pago puede quedar **ANULADO**: nunca se borra físicamente; guarda `motivo_anulacion`, `anulado_en` y `anulado_por` (auditoría). Caja y deuda solo cuentan Pagos `VALIDO`.
+- **`ventas`** además lleva `estado_anulacion` (NULL / `anulada`) para marcar una venta cuya cobro fue anulado y volvió a `abierta`.
 
 Reglas clave (ver `.ai-context/01-logica-sistema.md`):
 
@@ -28,6 +29,7 @@ Reglas clave (ver `.ai-context/01-logica-sistema.md`):
 - Agregar o quitar un item publica `venta.item_registrado` / `venta.item_anulado` en `eventos.py`, con el `puesto_uuid`
   de la venta: Inventario descuenta de ese puesto. Si queda negativo, el aviso dice de qué otro puesto traer.
 - Cualquier rol puede vender (ADR-059).
+- **Anulación de cobro (ADR-073):** `anular_cobro` deja el Pago en `ANULADO`, devuelve el stock con eventos `venta.item_anulado`, marca la venta `anulada` y la reabre (`abierta`). Exige motivo y queda registrado quién y cuándo. La idempotencia por uuid ya no trata un Pago `ANULADO` como re-cobro silencioso: re-cobrar requiere un uuid nuevo.
 
 ## Qué acciones permite
 
@@ -37,6 +39,7 @@ Reglas clave (ver `.ai-context/01-logica-sistema.md`):
 | `POST /api/ventas/` | Abrir orden activa o fiado; registrar venta rápida ya cobrada |
 | `POST /api/ventas/{uuid}/items`, `DELETE …/items/{item}` | Agregar o quitar productos |
 | `POST /api/ventas/{uuid}/cobrar`, `/fiar`, `/formalizar` | Cerrar cobrando, a crédito, o completar una venta rápida |
+| `POST /api/ventas/{uuid}/anular_cobro` | Anular el cobro de una venta pagada (cualquier rol autenticado; ADR-073) |
 | `DELETE /api/ventas/{uuid}` | Anular una orden abierta sin productos |
 | `GET/POST/PATCH /api/ventas/clientes…`, `GET /api/ventas/fiados`, `POST /api/ventas/abonos` | Clientes, quién debe, abonos |
 

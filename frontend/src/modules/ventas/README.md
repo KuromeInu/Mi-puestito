@@ -25,10 +25,14 @@ cuando hay red (ADR-032).
 | Agregar / quitar productos                         | **Agregar producto** / **Quitar**                                         |
 | Cerrar la orden                                    | **Cobrar en efectivo**, **Cobrar con Yape o Plin**, **Fiar a un cliente** |
 | Anular una orden vacía                             | **Anular esta orden**                                                     |
+| Deshacer un cobro (10 s)                           | Toast inferior **Deshacer** (ADR-073); sin auto-salto a la siguiente orden |
+| Deshacer quitar un producto (10 s)                 | Toast inferior **Deshacer**                                             |
 | Completar una venta rápida (debe sumar lo cobrado) | **Completar el detalle** → **Guardar el detalle**                         |
 
 Los avisos del servidor (límite de crédito, stock negativo) y las operaciones rechazadas se muestran en palabras, con
 **Entendido**.
+
+**Dinero a prueba de errores (ADR-073).** Al cobrar genera un `uuidCobro` idempotente, muestra el toast «Cobrado S/ X · cliente» con **Deshacer** (10 s, en la barra superior) y **no** salta automáticamente a la siguiente orden. Si el monto alcanza el umbral del dueño (Ajustes, default S/ 100), antes pide una confirmación grande (`ConfirmacionCobro.tsx`) con el foco en «No, corregir». Si el cobro aún está pendiente en la cola, deshacer lo retracta; si ya salió al servidor, deshace con la operación compensadora `POST /anular_cobro`. Quitar un producto también anuncia Deshacer por el mismo canal.
 
 ## Cómo interactúa la IA
 

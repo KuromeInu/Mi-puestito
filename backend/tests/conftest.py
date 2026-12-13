@@ -29,6 +29,9 @@ from seguridad import asegurar_usuarios_iniciales  # noqa: E402
 asegurar_usuarios_iniciales()
 
 import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from main import app  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -90,6 +93,16 @@ def cabeceras_demo(token_demo):
 @pytest.fixture()
 def cabeceras_anita(token_anita):
     return {"Authorization": f"Bearer {token_anita}"}
+
+
+@pytest.fixture()
+def cliente_vende():
+    """Cliente HTTP con sesión de la cuenta de práctica que solo vende (rol «Vende»)."""
+    from seguridad import crear_token
+
+    with TestClient(app) as cliente_http:
+        cliente_http.headers.update({"Authorization": f"Bearer {crear_token('demo', 'demo-vende', 'vendedor')}"})
+        yield cliente_http
 
 
 @pytest.fixture(autouse=True)

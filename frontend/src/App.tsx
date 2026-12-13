@@ -13,6 +13,7 @@ import { Analisis } from './modules/analisis/Analisis'
 import { Inventario } from './modules/inventario/Inventario'
 import { Ventas } from './modules/ventas/Ventas'
 import { Avisos } from './modules/avisos/Avisos'
+import { useAjustes } from './modules/ajustes/almacen'
 import { useAvisos } from './modules/avisos/almacen'
 import { usePerifericos } from './modules/perifericos/almacen'
 import { usePuesto } from './stores/puesto'
@@ -20,6 +21,7 @@ import { Puestos } from './modules/gestion/Puestos'
 import { Ingresos, Salidas, Traslados } from './modules/gestion/Movimientos'
 import { Usuarios } from './modules/usuarios/Usuarios'
 import { EquiposTicket } from './modules/equipos/EquiposTicket'
+import { Ajustes } from './modules/ajustes/Ajustes'
 import { pedir } from './api/cliente'
 import type { CuentaActualCable } from './api/contrato'
 import { iniciarSincronizacion } from './sincronizacion/cola'
@@ -55,6 +57,8 @@ export function App() {
   useEffect(() => {
     if (!autenticado || !proyecto) return
     usePuesto.getState().activar(proyecto)
+    // Ajustes del proyecto (umbral de confirmación, tope de venta rápida): Orden 11 paso 3
+    void useAjustes.getState().iniciar(proyecto)
     // ¿Hay balanza o impresora en este puesto? Decide qué botones se muestran (ADR-057)
     void usePerifericos.getState().cargarEstado()
     return iniciarSincronizacion(proyecto)
@@ -161,6 +165,11 @@ export function App() {
         {pantalla === 'equipos' && (
           <LimiteErrores nombreModulo="Equipos y ticket" idModulo="equipos">
             <EquiposTicket />
+          </LimiteErrores>
+        )}
+        {pantalla === 'ajustes' && (
+          <LimiteErrores nombreModulo="Ajustes" idModulo="ajustes">
+            <Ajustes />
           </LimiteErrores>
         )}
       </div>

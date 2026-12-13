@@ -24,6 +24,7 @@ export type NombreIcono =
   | 'puestos'
   | 'usuarios'
   | 'equipos'
+  | 'ajustes'
 
 const TRAZOS: Record<NombreIcono, string[]> = {
   // Caja registradora: cajón y ranura de billetes
@@ -74,6 +75,8 @@ const TRAZOS: Record<NombreIcono, string[]> = {
   usuarios: ['M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M4 21c0-4 3.6-6 8-6s8 2 8 6'],
   // Impresora de tickets con el papel saliendo
   equipos: ['M6 9V3h12v6', 'M4 9h16v8H4z', 'M7 14h10v7H7z', 'M9 17h6'],
+  // Tres perillas: ajustes
+  ajustes: ['M5 6h6', 'M13 6h6', 'M5 12h14', 'M5 18h4', 'M11 18h8', 'M12 4v4', 'M16 10v4', 'M10 16v4'],
 }
 
 export function Icono({ nombre, tamano = '1.6rem' }: { nombre: NombreIcono; tamano?: string }) {

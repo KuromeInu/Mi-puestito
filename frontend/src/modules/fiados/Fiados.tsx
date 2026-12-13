@@ -33,6 +33,9 @@ export function Fiados() {
   const [error, setError] = useState<string | null>(null)
   const [avisos, setAvisos] = useState<string[]>([])
   const [llenadoPorAsistente, setLlenadoPorAsistente] = useState(false)
+  // Abono mayor que la deuda: la pregunta abierta (Orden 11, paso 2). Guarda el
+  // monto escrito para ofrecer «Dejar a favor» por ese monto exacto
+  const [preguntarPagoTodo, setPreguntarPagoTodo] = useState<{ uuid: string; centimos: number } | null>(null)
   const formularioAsistente = useBorradorAsistente((estado) => estado.formulario)
 
   const cargar = useCallback(async () => {
@@ -75,73 +78,27 @@ export function Fiados() {
 
   const total = clientes.reduce((suma, cliente) => suma + leerClienteConDeuda(cliente).deuda, 0)
 
-  const registrarAbono = (cliente: ClienteConDeudaCable) => {
-    const centimos = leerMontoEscrito(monto)
-    if (!centimos) return setError('Escribe cuánto pagó, por ejemplo 10')
+  // Actualiza la fila cable (deuda en soles, siempre puede ser negativa =
+  // saldo a favor): al guardar solo `deuda` se pierde el saldo en la pantalla
+  const actualizarDeuda = (uuid: string, nuevaDeudaCentimos: number) =>
+    setClientes((actuales) =>
+      actuales.map((c) =>
+        c.uuid === uuid ? { ...c, deuda: aSoles(nuevaDeudaCentimos) } : c,
+      ),
+    )
+
+  const cerrarFormulario = () => {
+    setPreguntarPagoTodo(null)
+    setAbonando(null)
+    setMonto('')
+    setMedio('efectivo')
+    setError(null)
+    setLlenadoPorAsistente(false)
+  }
+
+  // Guarda el abono en la cola offline y refleja la nueva deuda en pantalla
+  const guardarAbono = (cliente: ClienteConDeudaCable, centimos: number, aFavor: boolean) => {
     if (!proyecto) return
-
-    const deuda = leerClienteConDeuda(cliente).deuda
-    const montoExacto = deuda
-
-    // Si el monto supera la deuda y no es un pago "a favor" explícito, bloquear y mostrar opciones
-    if (centimos > deuda) {
-      if (!proyecto) return
-      setError(null)
-      // Se muestra el diálogo de confirmación (paso 2 de la Orden 11)
-      setAbonando(null)
-      setMonto('')
-      setMedio('efectivo')
-      setLlenadoPorAsistente(false)
-      // Disparar el flujo del diálogo: se delega al componente o se muestra un aviso con botones
-      // Por ahora mostramos un aviso con las opciones; la implementación completa
-      // del diálogo modal se hará en un componente dedicado
-      const mensaje = `${cliente.nombre} debe ${formatearCentimos(deuda)}. ¿Pagó todo?`
-      // Por simplicidad, usamos confirm() nativo para el paso "Pagó todo"
-      const pagoTodo = window.confirm(
-        `${mensaje}\n\nPulsa "Aceptar" para pagar exactamente ${formatearCentimos(deuda)} (sin dejar a favor).\nPulsa "Cancelar" para dejar un saldo a favor.`,
-      )
-      if (pagoTodo) {
-        // Pagó todo exactamente: abono por el monto de la deuda
-        void encolar(proyecto, {
-          metodo: 'POST',
-          ruta: '/api/ventas/abonos',
-          descripcion: `Abono de ${cliente.nombre}`,
-          cuerpo: {
-            uuid: crypto.randomUUID(),
-            cliente_uuid: cliente.uuid,
-            monto: aSoles(montoExacto),
-            metodo_pago: medio,
-          },
-        })
-        setClientes((actuales) =>
-          actuales.map((c) =>
-            c.uuid === cliente.uuid ? { ...c, deuda: aSoles(leerClienteConDeuda(c).deuda - montoExacto) } : c,
-          ),
-        )
-      } else {
-        // Dejar a favor: abono por el monto que el usuario escribió (mayor que la deuda) con a_favor: true
-        void encolar(proyecto, {
-          metodo: 'POST',
-          ruta: '/api/ventas/abonos',
-          descripcion: `Abono de ${cliente.nombre}`,
-          cuerpo: {
-            uuid: crypto.randomUUID(),
-            cliente_uuid: cliente.uuid,
-            monto: aSoles(centimos),
-            metodo_pago: medio,
-            a_favor: true,
-          },
-        })
-        setClientes((actuales) =>
-          actuales.map((c) =>
-            c.uuid === cliente.uuid ? { ...c, deuda: aSoles(leerClienteConDeuda(c).deuda - centimos) } : c,
-          ),
-        )
-      }
-      return
-    }
-
-    // Monto ≤ deuda: abono normal
     void encolar(proyecto, {
       metodo: 'POST',
       ruta: '/api/ventas/abonos',
@@ -151,19 +108,31 @@ export function Fiados() {
         cliente_uuid: cliente.uuid,
         monto: aSoles(centimos),
         metodo_pago: medio,
+        ...(aFavor ? { a_favor: true } : {}),
       },
     })
     // Se refleja al instante; el servidor confirma al sincronizar
-    setClientes((actuales) =>
-      actuales.map((c) =>
-        c.uuid === cliente.uuid ? { ...c, deuda: aSoles(leerClienteConDeuda(c).deuda - centimos) } : c,
-      ),
-    )
-    setAbonando(null)
-    setMonto('')
-    setMedio('efectivo')
-    setError(null)
-    setLlenadoPorAsistente(false)
+    actualizarDeuda(cliente.uuid, leerClienteConDeuda(cliente).deuda - centimos)
+    cerrarFormulario()
+  }
+
+  const registrarAbono = (cliente: ClienteConDeudaCable) => {
+    const centimos = leerMontoEscrito(monto)
+    if (!centimos) return setError('Escribe cuánto pagó, por ejemplo 10')
+    if (!proyecto) return
+
+    const deuda = leerClienteConDeuda(cliente).deuda
+    // Abono mayor que la deuda (Orden 11, paso 2): NUNCA se envía así nomás.
+    // El formulario se queda abierto con lo escrito y el operador elige:
+    // «Pagó todo» (exacto, sin dejar a favor), «Dejar a favor» (consciente,
+    // a_favor=true) o corrige el monto. El servidor igual rechaza 422 si llega
+    // sin a_favor: la pantalla es la primera defensa.
+    if (centimos > deuda) {
+      setError(null)
+      setPreguntarPagoTodo({ uuid: cliente.uuid, centimos })
+      return
+    }
+    guardarAbono(cliente, centimos, false)
   }
 
   return (
@@ -236,7 +205,11 @@ export function Fiados() {
                       aiId={`${id}.monto-abono`}
                       etiqueta={`¿Cuánto pagó ${cliente.nombre}?`}
                       valor={monto}
-                      alCambiar={setMonto}
+                      alCambiar={(valor) => {
+                        setMonto(valor)
+                        // Al escribir otro monto, la pregunta anterior ya no aplica
+                        if (preguntarPagoTodo) setPreguntarPagoTodo(null)
+                      }}
                       inputMode="decimal"
                       autoFocus
                       error={error}
@@ -259,27 +232,58 @@ export function Fiados() {
                         </Boton>
                       ))}
                     </div>
-                    <div className={estilos.fila}>
-                      <Boton tipo="submit" aiId={`${id}.guardar-abono`}>
-                        Guardar abono
-                      </Boton>
-                      <Boton
-                        aiId={`${id}.cancelar-abono`}
-                        variante="discreto"
-                        onClick={() => {
-                          setAbonando(null)
-                          setLlenadoPorAsistente(false)
-                        }}
-                      >
-                        Cancelar
-                      </Boton>
-                    </div>
+                    {preguntarPagoTodo?.uuid === cliente.uuid && (
+                      <Aviso tipo="pendiente" aiId={`${id}.abono-mayor-que-deuda`}>
+                        {cliente.nombre} debe{' '}
+                        <Monto centimos={cliente.deuda} tamano="orden" tono="deuda" /> y escribiste{' '}
+                        <Monto centimos={preguntarPagoTodo.centimos} tamano="orden" />.
+                        {cliente.deuda > 0
+                          ? ' Elige una opción: no se guardó nada todavía.'
+                          : ' No tiene deuda: este pago quedará a su favor.'}
+                      </Aviso>
+                    )}
+                    {preguntarPagoTodo?.uuid === cliente.uuid ? (
+                      <div className={estilos.fila}>
+                        {cliente.deuda > 0 && (
+                          <Boton
+                            aiId={`${id}.pago-todo`}
+                            onClick={() => guardarAbono(cable, cliente.deuda, false)}
+                          >
+                            {'Pagó todo (' + formatearCentimos(cliente.deuda) + ')'}
+                          </Boton>
+                        )}
+                        <Boton
+                          aiId={`${id}.dejar-a-favor`}
+                          variante="secundario"
+                          onClick={() => guardarAbono(cable, preguntarPagoTodo.centimos, true)}
+                        >
+                          {'Dejar ' + formatearCentimos(preguntarPagoTodo.centimos - cliente.deuda) + ' a favor'}
+                        </Boton>
+                        <Boton
+                          aiId={`${id}.corregir-monto`}
+                          variante="discreto"
+                          onClick={() => setPreguntarPagoTodo(null)}
+                        >
+                          Corregir el monto
+                        </Boton>
+                      </div>
+                    ) : (
+                      <div className={estilos.fila}>
+                        <Boton tipo="submit" aiId={`${id}.guardar-abono`}>
+                          Guardar abono
+                        </Boton>
+                        <Boton aiId={`${id}.cancelar-abono`} variante="discreto" onClick={cerrarFormulario}>
+                          Cancelar
+                        </Boton>
+                      </div>
+                    )}
                   </form>
                 ) : (
                   <Boton
                     aiId={`${id}.abonar`}
                     variante="secundario"
                     onClick={() => {
+                      setPreguntarPagoTodo(null)
                       setAbonando(cliente.uuid)
                       setMonto('')
                       setMedio('efectivo')

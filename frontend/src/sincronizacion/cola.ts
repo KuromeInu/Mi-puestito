@@ -148,6 +148,31 @@ export async function descartarRechazada(proyecto: string, id: number): Promise<
 }
 
 /**
+ * Retira operaciones aún pendientes que coinciden con el predicado (Deshacer,
+ * Orden 11 paso 4). Devuelve las que SÍ retiró. Si `yaSalieron` es true, la
+ * operación ya se envió al servidor (o está en vuelo): hay que revertirla
+ * con una operación compensadora — para eso existe la fila solo mientras
+ * sigue pendiente en este aparato.
+ */
+export async function retractarPendientes(
+  proyecto: string,
+  coincides: (operacion: Operacion) => boolean,
+): Promise<{ retiradas: Operacion[]; yaSalieron: boolean }> {
+  if (procesando) return { retiradas: [], yaSalieron: true }
+  const base = baseDe(proyecto)
+  const candidatas = await base.operaciones.where('estado').equals('pendiente').toArray()
+  const retiradas = candidatas.filter(coincides)
+  if (retiradas.length === 0) return { retiradas, yaSalieron: true }
+  await base.transaction('rw', base.operaciones, async () => {
+    for (const op of retiradas) {
+      if (op.id !== undefined) await base.operaciones.delete(op.id)
+    }
+  })
+  await actualizarConteos(proyecto)
+  return { retiradas, yaSalieron: false }
+}
+
+/**
  * Reintenta al recuperar la red y cada cierto tiempo. Devuelve la función
  * para detenerlo (al cerrar sesión).
  */

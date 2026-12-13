@@ -51,6 +51,15 @@ class MetodoPago(str, enum.Enum):
     YAPE_PLIN = "yape_plin"
 
 
+class EstadoPago(str, enum.Enum):
+    VALIDO = "valido"
+    ANULADO = "anulado"
+
+
+class EstadoAnulacionVenta(str, enum.Enum):
+    COBRO_ANULADO = "cobro_anulado"
+
+
 class Cliente(Base):
     """Clientes con nombre (necesarios para fiado)."""
 
@@ -104,6 +113,10 @@ class Venta(Base):
     # Puesto donde se vendió (D-58). Es el uuid de una ubicación de Inventario,
     # SIN clave foránea: Ventas funciona aunque Inventario no esté cargado.
     puesto_uuid: Mapped[str | None] = mapped_column(String(36))
+    # Marca de anulación de cobro (Orden 11, paso 4): la venta vuelve a
+    # `abierta` para poder re-cobrarse, pero conserva esta marca con el Pago
+    # anulado enlazado. Nunca borrado físico: auditoría.
+    estado_anulacion: Mapped[EstadoAnulacionVenta | None] = mapped_column(_enum(EstadoAnulacionVenta))
 
     cliente: Mapped[Cliente | None] = relationship(back_populates="ventas")
     # Al borrar una venta se van con ella sus items y sus pagos: si quedaran
@@ -163,6 +176,13 @@ class Pago(Base):
     monto: Mapped[Decimal] = mapped_column(Dinero)
     metodo_pago: Mapped[MetodoPago] = mapped_column(_enum(MetodoPago), default=MetodoPago.EFECTIVO)
     creado_en: Mapped[datetime] = mapped_column(FechaHoraUTC, default=ahora_utc)
+    # Anulación de cobro (Orden 11, paso 4): NUNCA se borra el pago. Queda
+    # marcado ANULADO con motivo obligatorio, hora y autor para auditoría de
+    # caja y deuda derivada (los totales lo excluyen).
+    estado: Mapped[EstadoPago] = mapped_column(_enum(EstadoPago), default=EstadoPago.VALIDO, index=True)
+    motivo_anulacion: Mapped[str | None] = mapped_column(String(500))
+    anulado_en: Mapped[datetime | None] = mapped_column(FechaHoraUTC)
+    anulado_por: Mapped[str | None] = mapped_column(String(120))
 
     venta: Mapped[Venta | None] = relationship(back_populates="pagos")
     cliente: Mapped[Cliente | None] = relationship(back_populates="pagos")

@@ -16,6 +16,7 @@ function orden(numero: number): VentaCable {
     abierta_en: '2026-12-12T10:00:00-05:00',
     cerrada_en: null,
     puesto_uuid: null,
+    estado_anulacion: null,
     items: [],
     deuda_cliente: null,
   }

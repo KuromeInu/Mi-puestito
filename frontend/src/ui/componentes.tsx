@@ -76,7 +76,7 @@ export function Tarjeta({ children, aiId, className }: PropsTarjeta) {
 
 interface PropsCampo extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
-  'onChange' | 'value' | 'id' | 'className'
+  'onChange' | 'value' | 'id' | 'className' | 'disabled'
 > {
   id: string
   aiId: string
@@ -85,9 +85,20 @@ interface PropsCampo extends Omit<
   alCambiar: (valor: string) => void
   ayuda?: string
   error?: string | null
+  deshabilitado?: boolean
 }
 
-export function Campo({ id, aiId, etiqueta, valor, alCambiar, ayuda, error, ...resto }: PropsCampo) {
+export function Campo({
+  id,
+  aiId,
+  etiqueta,
+  valor,
+  alCambiar,
+  ayuda,
+  error,
+  deshabilitado,
+  ...resto
+}: PropsCampo) {
   const idAyuda = ayuda ? `${id}-ayuda` : undefined
   const idError = error ? `${id}-error` : undefined
   return (
@@ -107,6 +118,7 @@ export function Campo({ id, aiId, etiqueta, valor, alCambiar, ayuda, error, ...r
         className={unir(estilos.control, error ? estilos.controlConError : undefined)}
         value={valor}
         onChange={(evento) => alCambiar(evento.target.value)}
+        disabled={deshabilitado}
         aria-invalid={error ? true : undefined}
         aria-describedby={[idAyuda, idError].filter(Boolean).join(' ') || undefined}
       />

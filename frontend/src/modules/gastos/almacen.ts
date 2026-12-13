@@ -10,7 +10,8 @@ import {
   type MedioPago,
 } from '../../api/contrato'
 import { baseDe } from '../../sincronizacion/base-local'
-import { encolar } from '../../sincronizacion/cola'
+import { encolar, retractarPendientes } from '../../sincronizacion/cola'
+import { useDeshacer } from '../../stores/deshacer'
 
 /**
  * Gastos del día, offline-first como Ventas (ADR-032): anotar o borrar cambia la pantalla al
@@ -53,6 +54,8 @@ interface EstadoGastos {
   cargar: () => Promise<void>
   anotar: (gasto: NuevoGasto) => Promise<void>
   anular: (uuid: string) => Promise<void>
+  /** Vuelve un gasto borrado (Orden 11 paso 4): retracta si sigue en cola, si no lo re-anota con su uuid */
+  restaurar: (gasto: GastoCable) => Promise<void>
 }
 
 export const useGastos = create<EstadoGastos>()((set, get) => ({
@@ -132,5 +135,37 @@ export const useGastos = create<EstadoGastos>()((set, get) => ({
       ruta: `/api/gastos/${uuid}`,
       descripcion: `Borrar gasto de ${gasto?.monto ?? ''}`.trim(),
     })
+    if (gasto) {
+      useDeshacer.getState().anunciar(`Borraste un gasto de S/ ${gasto.monto}`, async () => {
+        await get().restaurar(gasto)
+      })
+    }
+  },
+
+  restaurar: async (gasto) => {
+    const { proyecto } = get()
+    if (!proyecto) return
+    const { retiradas } = await retractarPendientes(
+      proyecto,
+      (op) => op.metodo === 'DELETE' && op.ruta === `/api/gastos/${gasto.uuid}`,
+    )
+    if (retiradas.length === 0) {
+      // El borrado ya salió: se re-anota con el mismo uuid (idempotente en el servidor)
+      await encolar(proyecto, {
+        metodo: 'POST',
+        ruta: '/api/gastos',
+        descripcion: `Gasto de ${gasto.monto}`,
+        cuerpo: {
+          uuid: gasto.uuid,
+          monto: gasto.monto,
+          medio: gasto.medio,
+          ambito: gasto.ambito,
+          categoria: gasto.categoria,
+          descripcion: gasto.descripcion ?? undefined,
+        },
+      })
+    }
+    set({ gastos: [...get().gastos, gasto] })
+    await baseDe(proyecto).gastos.put({ ...gasto, dia: diaPeruano() })
   },
 }))

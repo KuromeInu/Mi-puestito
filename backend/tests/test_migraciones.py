@@ -27,7 +27,7 @@ def motor(tmp_path, monkeypatch):
 
 
 def _metadatos():
-    for modulo in ("ventas", "compras", "inventario", "caja", "gastos", "asistente", "avisos"):
+    for modulo in ("ventas", "compras", "inventario", "caja", "gastos", "ajustes", "asistente", "avisos"):
         importlib.import_module(f"modules.{modulo}.models")
     return database.Base.metadata
 
@@ -50,7 +50,7 @@ def test_el_esquema_migrado_coincide_con_los_modelos(motor):
 def test_migrar_dos_veces_no_cambia_nada(motor):
     migrar(motor)
     migrar(motor)
-    assert _revision_actual(motor) == "0009"
+    assert _revision_actual(motor) == "0011"
 
 
 def test_migrar_datos_de_la_demo_1_conserva_items_y_pasa_a_centimos(motor):
@@ -113,7 +113,7 @@ def test_una_base_creada_antes_de_alembic_se_marca_y_se_migra(motor):
 
     migrar(motor)
 
-    assert _revision_actual(motor) == "0009"
+    assert _revision_actual(motor) == "0011"
     assert "productos" in inspect(motor).get_table_names()
 
 
@@ -129,7 +129,7 @@ def test_las_migraciones_se_pueden_revertir(motor):
     assert _revision_actual(motor) == "0001"
     assert "productos" not in inspect(motor).get_table_names()
     migrar(motor)
-    assert _revision_actual(motor) == "0009"
+    assert _revision_actual(motor) == "0011"
 
 
 def test_el_stock_que_ya_habia_queda_en_el_puesto_1(motor):

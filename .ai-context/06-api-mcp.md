@@ -1,6 +1,6 @@
 # 06 · API y MCP
 
-> Contrato HTTP del backend (FastAPI) y estado de MCP. Última revisión: 2026-11-01.
+> Contrato HTTP del backend (FastAPI) y estado de MCP. Última revisión: 2026-12-12 (Orden 11: `anular_cobro` y `ajustes`).
 > Fuente de verdad: `backend/main.py`, `backend/seguridad.py`, `backend/database.py` y `backend/modules/*/router.py`.
 > Esquemas: `frontend/src/api/openapi.json`, exportado por `backend/exportar_openapi.py` y vigilado por
 > `backend/tests/test_contrato.py`. Con el servidor en marcha, el OpenAPI completo está en `/docs` y `/openapi.json`.
@@ -82,7 +82,8 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 | DELETE | `/api/ventas/{uuid}` | – | `204` | Anula una orden abierta por error, solo si aún no tiene productos |
 | POST | `/api/ventas/{uuid}/items` | `ItemEntrada {uuid, nombre_producto, monto, cantidad?, cantidad_num?, producto_uuid?}` | `ResultadoVenta` | Con `producto_uuid`, Inventario descuenta stock por evento. Idempotente |
 | DELETE | `/api/ventas/{uuid}/items/{item_uuid}` | – | `ResultadoVenta` | |
-| POST | `/api/ventas/{uuid}/cobrar` | `CobroEntrada {metodo_pago?}` | `ResultadoVenta` | Cierra como `pagada_cerrada` |
+| POST | `/api/ventas/{uuid}/cobrar` | `CobroEntrada {uuid, metodo_pago?, monto_esperado?}` | `ResultadoVenta` | Cierra como `pagada_cerrada`; `monto_esperado` ≠ total del servidor → `409` (Orden 11). Un Pago `ANULADO` con el mismo uuid ya no cuenta como re-cobro: exige uuid nuevo |
+| POST | `/api/ventas/{uuid}/anular_cobro` | `AnularCobroEntrada {uuid, motivo}` | `AnularCobroSalida {uuid, venta_uuid, monto, metodo_pago, creado_en, anulado_en, motivo, autor}` | Orden 11 paso 4 (ADR-073). Cualquier rol autenticado. El Pago queda `ANULADO` con motivo obligatorio (vacío → `422`), hora y autor; la venta vuelve a `abierta` con `estado_anulacion = cobro_anulado` y el stock regresa por `venta.item_anulado`. Idempotente por uuid del Pago: mismo uuid ya anulado → `200`; uuid distinto sobre cobro ya anulado → `409`; sin cobro vigente → `404` |
 | POST | `/api/ventas/{uuid}/fiar` | `FiarEntrada {cliente_uuid?}` | `ResultadoVenta` | Cierra a crédito; suma a la deuda del cliente |
 | POST | `/api/ventas/{uuid}/formalizar` | – | `ResultadoVenta` | Completa una venta rápida con su detalle; debe cuadrar con lo cobrado |
 | GET | `/api/ventas/clientes` | `buscar?`, `limite`, `desde` | `ClienteSalida[]` | Orden alfabético |
@@ -90,7 +91,7 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 | POST | `/api/ventas/clientes` | `ClienteEntrada {uuid, nombre, telefono?, limite_credito?}` | `ClienteSalida` | Idempotente |
 | PATCH | `/api/ventas/clientes/{uuid}` | `ClienteCambios {nombre?, telefono?, limite_credito?, quitar_limite?}` | `ClienteSalida` | |
 | GET | `/api/ventas/fiados` | – | `ClienteConDeuda[]` | Clientes con deuda, del que más debe al que menos |
-| POST | `/api/ventas/abonos` | `AbonoEntrada {uuid, cliente_uuid, monto, metodo_pago?}` | `AbonoSalida` (incluye `deuda_restante`) | Paga parte o todo un fiado. Idempotente |
+| POST | `/api/ventas/abonos` | `AbonoEntrada {uuid, cliente_uuid, monto, metodo_pago?, a_favor?}` | `AbonoSalida` (incluye `deuda_restante`) | Paga parte o todo un fiado. Idempotente. Orden 11 paso 2: si monto > deuda y `a_favor` es falso → `422`; con `a_favor: true` el exceso queda como saldo a favor (deuda negativa) |
 
 ### Inventario (token · ADR-031 · escrituras [gestor])
 
@@ -232,6 +233,14 @@ Los demás avisos los crean los módulos por el evento `aviso.nuevo` (pérdida, 
 `origen_ref` único que evita duplicados.
 
 `VentaEntrada` y `VentaSalida` suman `puesto_uuid?`: el puesto del celular. Las ventas son de cualquier rol.
+`VentaSalida` suma `estado_anulacion?` (`cobro_anulado` tras anular un cobro; `null` = nunca, Orden 11 paso 4).
+
+### Ajustes del proyecto (token · [dueño] · Orden 11 paso 3, ADR-073)
+
+| Método | Ruta | Entrada | Respuesta | Notas |
+|---|---|---|---|---|
+| GET | `/api/ajustes` | – | `AjustesProyectoSalida {proyecto_uuid, umbral_confirmacion_cobro, tope_venta_rapida}` | Solo dueño. Sin fila creada responde los defaults (S/ 100 y S/ 500) sin crearla |
+| PATCH | `/api/ajustes` | `AjustesProyectoEntrada {umbral_confirmacion_cobro, tope_venta_rapida}` | `AjustesProyectoSalida` | Solo dueño. Valores `>= 0` (el tope 0 lo rechaza la UI, no el servidor) |
 
 ### Equipos del puesto (token, ADR-057)
 

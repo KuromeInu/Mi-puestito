@@ -11,7 +11,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, model_validator
 
-from .models import EstadoVenta, MetodoPago, TipoVenta
+from .models import EstadoAnulacionVenta, EstadoVenta, MetodoPago, TipoVenta
 
 Uuid = Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F-]{36}$")]
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -112,6 +112,13 @@ class FiarEntrada(_Operacion):
     cliente_uuid: Uuid | None = None
 
 
+class AnularCobroEntrada(_Operacion):
+    """Anulación de cobro (Orden 11, paso 4). Motivo obligatorio: el Pago no
+    se borra, queda ANULADO con hora y autor; el stock vuelve por eventos."""
+    uuid: Uuid
+    motivo: Texto
+
+
 class AbonoEntrada(_Operacion):
     uuid: Uuid
     cliente_uuid: Uuid
@@ -145,6 +152,8 @@ class VentaSalida(BaseModel):
     abierta_en: datetime
     cerrada_en: datetime | None
     puesto_uuid: str | None = None
+    # Marca de anulación de cobro (Orden 11, paso 4). NULL = nunca anulada.
+    estado_anulacion: EstadoAnulacionVenta | None = None
     items: list[ItemVentaSalida]
     # Solo fiado: cuánto debe el cliente en total (derivado, nunca guardado)
     deuda_cliente: Decimal | None = None
@@ -166,3 +175,14 @@ class AbonoSalida(BaseModel):
     creado_en: datetime
     deuda_restante: Decimal
     avisos: list[str] = []
+
+
+class AnularCobroSalida(BaseModel):
+    uuid: str
+    venta_uuid: str
+    monto: Decimal
+    metodo_pago: MetodoPago
+    creado_en: datetime
+    anulado_en: datetime | None
+    motivo: str | None
+    autor: str | None

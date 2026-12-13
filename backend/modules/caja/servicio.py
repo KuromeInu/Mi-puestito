@@ -36,13 +36,21 @@ def abrir(sesion: Session, datos: AperturaEntrada) -> AperturaCaja:
 
 
 def _ingresos(sesion: Session, dia: date) -> dict[str, Decimal]:
-    """Ventas cobradas y abonos de fiado del día, por medio de pago (tabla `pagos` de Ventas)."""
-    from modules.ventas.models import Pago
+    """Ventas cobradas y abonos de fiado del día, por medio de pago (tabla `pagos` de Ventas).
+
+    Los Pagos ANULADOS (Orden 11, paso 4) no suman: el dinero deshecho no entra
+    en la caja del día de su cobro original.
+    """
+    from modules.ventas.models import EstadoPago, Pago
 
     desde, hasta = rango_utc_del_dia(dia)
     filas = sesion.execute(
         select(Pago.metodo_pago, func.coalesce(func.sum(Pago.monto), 0))
-        .where(Pago.creado_en >= desde, Pago.creado_en < hasta)
+        .where(
+            Pago.creado_en >= desde,
+            Pago.creado_en < hasta,
+            Pago.estado == EstadoPago.VALIDO,
+        )
         .group_by(Pago.metodo_pago)
     ).all()
     totales = dict.fromkeys(MEDIOS, CERO)

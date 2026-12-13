@@ -62,6 +62,35 @@ function camposDe<T>() {
   ) => campos
 }
 
+// ------------------------------------------------------------------ ajustes del proyecto
+
+/** Ajustes del proyecto tal como viajan por el cable (dinero como texto decimal, ADR-033). */
+export interface AjustesProyectoCable {
+  proyecto_uuid: string
+  umbral_confirmacion_cobro: string
+  tope_venta_rapida: string
+}
+
+/** Lo que el dueño envía para cambiar los ajustes (sin proyecto_uuid: va en la ruta/sesión). */
+export interface AjustesProyectoEntradaCable {
+  umbral_confirmacion_cobro: string
+  tope_venta_rapida: string
+}
+
+export interface AjustesProyecto {
+  proyectoUuid: string
+  umbralConfirmacionCobro: number // céntimos
+  topeVentaRapida: number // céntimos
+}
+
+export function leerAjustes(cable: AjustesProyectoCable): AjustesProyecto {
+  return {
+    proyectoUuid: cable.proyecto_uuid,
+    umbralConfirmacionCobro: aCentimos(cable.umbral_confirmacion_cobro),
+    topeVentaRapida: aCentimos(cable.tope_venta_rapida),
+  }
+}
+
 // ------------------------------------------------------------------ sesión
 
 /** Roles del negocio (ADR-059), de menos a más: cada uno puede lo del anterior */
@@ -194,6 +223,9 @@ export interface ItemVentaCable {
   cantidad_num: string | null
 }
 
+/** Marca de anulación de cobro (Orden 11, paso 4). null = nunca anulada. */
+export type EstadoAnulacionVenta = 'cobro_anulado'
+
 export interface VentaCable {
   uuid: string
   tipo: TipoVenta
@@ -207,6 +239,8 @@ export interface VentaCable {
   cerrada_en: string | null
   /** Puesto donde se vendió (D-58) */
   puesto_uuid: string | null
+  /** Anulación de cobro (Orden 11, paso 4). null = nunca anulada. */
+  estado_anulacion: EstadoAnulacionVenta | null
   items: ItemVentaCable[]
   deuda_cliente: string | null
 }
@@ -233,6 +267,8 @@ export interface Venta {
   montoTotal: number
   metodoPago: MetodoPago | null
   abiertaEn: string
+  /** Anulación de cobro (Orden 11, paso 4). null = nunca anulada. */
+  estadoAnulacion: EstadoAnulacionVenta | null
   items: ItemVenta[]
   deudaCliente: number | null
 }
@@ -248,6 +284,7 @@ export function leerVenta(cable: VentaCable): Venta {
     montoTotal: aCentimos(cable.monto_total),
     metodoPago: cable.metodo_pago,
     abiertaEn: cable.abierta_en,
+    estadoAnulacion: cable.estado_anulacion,
     items: cable.items.map((item) => ({
       uuid: item.uuid,
       nombreProducto: item.nombre_producto,
@@ -309,6 +346,42 @@ export interface AbonoCable {
   creado_en: string
   deuda_restante: string
   avisos: string[]
+}
+
+/** Anulación de cobro (Orden 11, paso 4): el Pago no se borra, queda ANULADO. */
+export interface AnularCobroCable {
+  uuid: string
+  venta_uuid: string
+  monto: string
+  metodo_pago: MetodoPago
+  creado_en: string
+  anulado_en: string | null
+  motivo: string | null
+  autor: string | null
+}
+
+export interface AnularCobro {
+  uuid: string
+  ventaUuid: string
+  monto: number
+  metodoPago: MetodoPago
+  creadoEn: string
+  anuladoEn: string | null
+  motivo: string | null
+  autor: string | null
+}
+
+export function leerAnularCobro(cable: AnularCobroCable): AnularCobro {
+  return {
+    uuid: cable.uuid,
+    ventaUuid: cable.venta_uuid,
+    monto: aCentimos(cable.monto),
+    metodoPago: cable.metodo_pago,
+    creadoEn: cable.creado_en,
+    anuladoEn: cable.anulado_en,
+    motivo: cable.motivo,
+    autor: cable.autor,
+  }
 }
 
 // ------------------------------------------------------------------ salud y red del puesto (ADR-058, ADR-067)
@@ -832,6 +905,7 @@ export const CAMPOS_DEL_CONTRATO = {
     'abierta_en',
     'cerrada_en',
     'puesto_uuid',
+    'estado_anulacion',
     'items',
     'deuda_cliente',
   ]),
@@ -948,5 +1022,24 @@ export const CAMPOS_DEL_CONTRATO = {
     'creado_en',
     'deuda_restante',
     'avisos',
+  ]),
+  AnularCobroSalida: camposDe<AnularCobroCable>()([
+    'uuid',
+    'venta_uuid',
+    'monto',
+    'metodo_pago',
+    'creado_en',
+    'anulado_en',
+    'motivo',
+    'autor',
+  ]),
+  AjustesProyectoSalida: camposDe<AjustesProyectoCable>()([
+    'proyecto_uuid',
+    'umbral_confirmacion_cobro',
+    'tope_venta_rapida',
+  ]),
+  AjustesProyectoEntrada: camposDe<AjustesProyectoEntradaCable>()([
+    'umbral_confirmacion_cobro',
+    'tope_venta_rapida',
   ]),
 } as const

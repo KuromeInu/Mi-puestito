@@ -1,0 +1,13 @@
+/* Ajustes (Orden 11, paso 3). CSS Module. Solo tokens. */
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  max-width: var(--ancho-formulario-corto);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--esp-2);
+}

@@ -53,14 +53,22 @@ describe('dinero en céntimos (ADR-033)', () => {
   })
 })
 
+interface EsquemaOpenAPI {
+  properties: string[]
+  required: string[]
+}
+
 describe('contrato con el backend', () => {
-  const esquemas = openapi as Record<string, { properties: string[]; required: string[] }>
+  // openapi.json es el mapa plano exportado por backend/exportar_openapi.py:
+  // cada clave es un esquema y `properties` ya viene ordenada.
+  const esquemas = openapi as Record<string, EsquemaOpenAPI>
 
   it.each(Object.entries(CAMPOS_DEL_CONTRATO))(
     '%s tiene exactamente los campos del API real',
     (nombre, campos) => {
-      expect(esquemas[nombre], `openapi.json no tiene el esquema ${nombre}`).toBeDefined()
-      expect([...campos].sort()).toEqual(esquemas[nombre].properties)
+      const esquema = esquemas[nombre]
+      expect(esquema, `openapi.json no tiene el esquema ${nombre}`).toBeDefined()
+      expect([...campos].sort()).toEqual([...(esquema?.properties ?? [])].sort())
     },
   )
 

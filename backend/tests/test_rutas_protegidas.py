@@ -32,6 +32,7 @@ CUALQUIER_ROL = {
     ("POST", "/api/ventas/{uuid}/items"): "agregar productos a la orden",
     ("DELETE", "/api/ventas/{uuid}/items/{item_uuid}"): "quitar un producto de la orden",
     ("POST", "/api/ventas/{uuid}/cobrar"): "cobrar",
+    ("POST", "/api/ventas/{uuid}/anular_cobro"): "deshacer un cobro (Deshacer 10 s, Orden 11)",
     ("POST", "/api/ventas/{uuid}/fiar"): "dejar al fiado",
     ("POST", "/api/ventas/{uuid}/formalizar"): "completar el detalle de una venta rápida",
     ("DELETE", "/api/ventas/{uuid}"): "anular una orden abierta y vacía",

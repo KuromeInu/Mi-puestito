@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import {
   aCentimos,
   aSoles,
+  formatearCentimos,
   leerMontoEscrito,
   type ClienteCable,
   type MetodoPago,
   type ProductoCable,
 } from '../../api/contrato'
+import { ConfirmacionCobro, useAjustes } from '../ajustes'
 import { useSesion } from '../../stores/sesion'
 import { Boton, Campo, Nota, Tarjeta } from '../../ui/componentes'
 import {
@@ -263,41 +265,85 @@ export function FormularioVentaRapida({ alTerminar }: { alTerminar: () => void }
   const ventaRapida = useVentas((estado) => estado.ventaRapida)
   const [monto, setMonto] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Confirmación grande y tope de venta rápida (Orden 11, paso 3)
+  const umbral = useAjustes((estado) => estado.umbralConfirmacionCobro)
+  const tope = useAjustes((estado) => estado.topeVentaRapida)
+  const [confirmandoCobro, setConfirmandoCobro] = useState<{
+    metodo: MetodoPago
+    centimos: number
+    botonOrigen: React.RefObject<HTMLButtonElement | null>
+  } | null>(null)
+  const botonCobrarEfectivoRef = useRef<HTMLButtonElement>(null)
+  const botonCobrarYapeRef = useRef<HTMLButtonElement>(null)
 
   const registrar = (metodo: MetodoPago) => {
     const centimos = leerMontoEscrito(monto)
     if (centimos === null || centimos === 0) return setError('Escribe el monto cobrado, por ejemplo 20')
+    if (centimos > tope) {
+      return setError(`El monto supera el tope de ${formatearCentimos(tope)}. Registra una orden normal.`)
+    }
+    if (centimos >= umbral) {
+      const botonOrigen = metodo === 'efectivo' ? botonCobrarEfectivoRef : botonCobrarYapeRef
+      setConfirmandoCobro({ metodo, centimos, botonOrigen })
+      return
+    }
     void ventaRapida(centimos, metodo)
     alTerminar()
   }
 
   return (
-    <Tarjeta aiId="ventas.venta-rapida">
-      <div className={estilos.formulario}>
-        <Campo
-          id="venta-rapida-monto"
-          aiId="ventas.venta-rapida.monto"
-          etiqueta="¿Cuánto cobraste?"
-          ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
-          valor={monto}
-          alCambiar={setMonto}
-          inputMode="decimal"
-          autoFocus
-          error={error}
-        />
-        <div className={estilos.accionesCabecera}>
-          <Boton aiId="ventas.venta-rapida.efectivo" onClick={() => registrar('efectivo')}>
-            Cobré en efectivo
-          </Boton>
-          <Boton aiId="ventas.venta-rapida.yape" variante="secundario" onClick={() => registrar('yape_plin')}>
-            Cobré con Yape o Plin
-          </Boton>
-          <Boton aiId="ventas.venta-rapida.cancelar" variante="discreto" onClick={alTerminar}>
-            Cancelar
-          </Boton>
+    <>
+      <Tarjeta aiId="ventas.venta-rapida">
+        <div className={estilos.formulario}>
+          <Campo
+            id="venta-rapida-monto"
+            aiId="ventas.venta-rapida.monto"
+            etiqueta="¿Cuánto cobraste?"
+            ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
+            valor={monto}
+            alCambiar={setMonto}
+            inputMode="decimal"
+            autoFocus
+            error={error}
+          />
+          <div className={estilos.accionesCabecera}>
+            <Boton
+              referencia={botonCobrarEfectivoRef}
+              aiId="ventas.venta-rapida.efectivo"
+              onClick={() => registrar('efectivo')}
+            >
+              Cobré en efectivo
+            </Boton>
+            <Boton
+              referencia={botonCobrarYapeRef}
+              aiId="ventas.venta-rapida.yape"
+              variante="secundario"
+              onClick={() => registrar('yape_plin')}
+            >
+              Cobré con Yape o Plin
+            </Boton>
+            <Boton aiId="ventas.venta-rapida.cancelar" variante="discreto" onClick={alTerminar}>
+              Cancelar
+            </Boton>
+          </div>
         </div>
-      </div>
-    </Tarjeta>
+      </Tarjeta>
+      {/* Confirmación grande de venta rápida (Orden 11, paso 3) */}
+      <ConfirmacionCobro
+        abierto={confirmandoCobro !== null}
+        centimos={confirmandoCobro?.centimos ?? 0}
+        que="la venta rápida"
+        alConfirmar={() => {
+          if (confirmandoCobro) {
+            void ventaRapida(confirmandoCobro.centimos, confirmandoCobro.metodo)
+            alTerminar()
+          }
+          setConfirmandoCobro(null)
+        }}
+        alCancelar={() => setConfirmandoCobro(null)}
+        botonOrigen={confirmandoCobro?.botonOrigen ?? null}
+      />
+    </>
   )
 }
 

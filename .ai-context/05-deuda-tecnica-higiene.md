@@ -1,6 +1,6 @@
 # 05 · Deuda técnica e higiene del repositorio
 
-> Última revisión: 2026-12-12 (memoria del Asistente y conversación guardada integradas; roles, puestos y gestión de inventario implementados; pendientes D-31 a D-69 del piloto en el puesto) · antes: 2026-12-10 · 2026-11-01.
+> Última revisión: 2026-12-12 (Orden 11 dinero a prueba de errores; antes: memoria del Asistente y conversación guardada integradas; roles, puestos y gestión de inventario implementados; pendientes D-31 a D-69 del piloto en el puesto) · antes: 2026-12-10 · 2026-11-01.
 > Prioridad: **P1** antes de usar el negocio real · **P2** antes de la nube · **P3** mejora continua.
 
 ## 1. Pendientes
@@ -45,6 +45,7 @@
 | D-60 | P3 | No hay preparación de pedidos | — | Módulo `pedidos_externos`, rol `preparador`, lista por estante, pesaje, faltantes; investigar cómo PedidosYa vende por peso | ADR-065 |
 | D-61 | P3 | El 4G puede no bastar con pedidos en línea | Pedidos perdidos | Fibra como principal y el router 4G como respaldo automático; probar desconectando el cable | ADR-063, ADR-065 |
 | D-74 | P3 | `docs/design-system/DESIGN.md` (lo genera el estándar) dice "breakpoints en 768, 1024 y 1440 px" | Contradice ADR-069 | Ajustar la plantilla del estándar en Estudio-Contenido para que no fije cortes de producto | ADR-069 |
+| D-75 | P3 | Falta `docs/03-modulos/Modulo-Ajustes.md` (el módulo existe desde la Orden 11 paso 3) | La bóveda no describe umbral/tope ni la pantalla de Ajustes | Crear el documento con el patrón de `Modulo-Ventas.md`: qué maneja, acciones, defaults y cómo interactúa la IA; enlazarlo desde el índice y la pestaña 01 | ADR-073 |
 | D-32 | P3 | Multi-negocio en la nube | — | Neon, un esquema por negocio | ADR-055 |
 
 **Orden sugerido para el piloto en el puesto (2026-12-10, Staging primero con el proyecto demo):**
@@ -61,6 +62,7 @@
 
 | ID | Fecha | Qué se resolvió | Evidencia |
 |---|---|---|---|
+| O11 | 2026-12-12 | Dinero a prueba de errores (ADR-073): ajustes por proyecto solo dueño (umbral S/ 100, tope S/ 500), confirmación grande al cobrar con foco seguro, anulación de cobro sin borrado físico con auditoría, Deshacer global de 10 s (retractar pendiente o compensar en servidor) y sin auto-salto al cobrar; Fiados bloquea abono > deuda | Migraciones 0010/0011, `tests/test_ajustes.py`, `test_migraciones.py`, `test_rutas_protegidas.py`; frontend: ventas, gastos, barra, fiados, contrato |
 | D-30 | 2026-12-12 | Escanear códigos con la cámara (`BarcodeDetector`) en el buscador de Inventario y al crear un producto (`modules/perifericos/EscanearCodigo.tsx`); sin soporte, el botón no aparece | `EscanearCodigo.test.tsx` (3); falta probar en Android real con HTTPS (D-71) |
 | D-67 | 2026-12-12 | Escanear el QR del puesto/estante y el código del producto en Gestión (salidas y traslados) | `gestion/piezas.test.tsx`; falta prueba en equipo real (D-71) |
 | D-73 | 2026-12-12 | El Asistente usa `<Pantalla>`, los tokens de hoja/ventana/burbuja y `@media` en em (Orden 6) | `src/pruebas/medidas.test.ts` sin pendientes; ESLint sin excepción |

@@ -1,6 +1,6 @@
 # 02 · Arquitectura
 
-> Entornos, dependencias, capa de IA y seguridad. Última revisión: 2026-12-10 (sección 5: piloto en el puesto).
+> Entornos, dependencias, capa de IA y seguridad. Última revisión: 2026-12-12 (Orden 11: módulo ajustes y toast de deshacer).
 > Stack oficial en `AGENTS.md` y `docs/02-arquitectura/Stack-Tecnologico.md`.
 
 ## 1. Entornos: Staging y Producción
@@ -19,7 +19,8 @@ verificado. Las dependencias pesadas (venv, `node_modules`) nunca van en la carp
 ```mermaid
 flowchart TB
     subgraph FE["frontend/ · React 18 + TS + Vite + Zustand + Dexie (PWA)"]
-        App[App.tsx<br/>login · pantallas · LimiteErrores por módulo] --> Barra[BarraSuperior<br/>Menú · Asistente · letra · conexión]
+        App[App.tsx<br/>login · pantallas · LimiteErrores por módulo] --> Barra[BarraSuperior<br/>Menú · Asistente · letra · conexión · toast Deshacer]<br/>Deshacer[stores/deshacer.ts<br/>una sola ranura · 10 s]
+        Barra --> Deshacer
         App --> Menu[componentes/menu-lateral<br/>fijo en pantalla ancha · panel en la angosta]
         App --> Caja[modules/dashboard<br/>accesos grandes + cifras]
         App --> Ven[modules/ventas<br/>almacen.ts optimista]
@@ -31,6 +32,7 @@ flowchart TB
         App --> Ges[modules/gestion<br/>Puestos · Ingresos · Salidas · Traslados]
         App --> Avi[modules/avisos]
         App --> Usu[modules/usuarios<br/>solo dueño]
+        App --> Aju[modules/ajustes<br/>umbral y tope · solo dueño<br/>ConfirmacionCobro]
         App --> Equ[modules/equipos<br/>Equipos y ticket · solo dueño]
         Menu -. zonas según rol .-> Ses[stores/sesion.ts<br/>usuario · rol]
         Caja --> Pue[componentes/puesto<br/>stores/puesto.ts]
@@ -59,6 +61,7 @@ flowchart TB
         MCaja -. lee, no exige .-> MVen & MGas
         Main --> MAna[analisis<br/>solo lectura]
         MAna -. lee, no exige .-> MVen & MGas & MInv
+        Main --> MAju[ajustes<br/>solo dueño]
         Main --> MAsi[asistente]
         Main --> MRes[respaldo<br/>archivo completo]
         Main --> MAvi[avisos<br/>por rol y usuario]

@@ -13,7 +13,7 @@ la gaveta y en el Yape.
 
 Lee, sin importarlos al cargar:
 
-- **Ingresos**: la tabla `pagos` de Ventas (ventas cobradas y abonos de fiado) del día, agrupada por `metodo_pago`.
+- **Ingresos**: la tabla `pagos` de Ventas (ventas cobradas y abonos de fiado) del día, agrupada por `metodo_pago`. Solo cuentan Pagos `VALIDO`: un cobro anulado (ADR-073) deja de sumar.
 - **Egresos**: `gastos.servicio.total_por_medio` (gastos del puesto y del hogar, incluidos los pagos a proveedores).
 
 Si una de las dos partes falla, queda en cero y se nombra en `no_disponibles`: la caja se muestra igual (un módulo

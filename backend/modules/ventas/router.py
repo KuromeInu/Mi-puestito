@@ -11,12 +11,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from database import obtener_sesion, obtener_sesion_escritura
+from seguridad import Cuenta, cuenta_autenticada
 
 from . import servicio
 from .models import Cliente, EstadoVenta, Venta
 from .schemas import (
     AbonoEntrada,
     AbonoSalida,
+    AnularCobroEntrada,
+    AnularCobroSalida,
     ClienteCambios,
     ClienteConDeuda,
     ClienteEntrada,
@@ -252,6 +255,40 @@ def cobrar(
     if era_reintento:
         respuesta.status_code = status.HTTP_200_OK
     return _resultado(sesion, venta)
+
+
+@router.post("/{uuid}/anular_cobro", response_model=AnularCobroSalida)
+def anular_cobro(
+    uuid: str,
+    datos: AnularCobroEntrada,
+    sesion: Session = Depends(obtener_sesion_escritura),
+    cuenta: Cuenta = Depends(cuenta_autenticada),
+):
+    """Anula un cobro ya hecho: el Pago queda ANULADO (nunca borrado), la venta
+    vuelve a ABIERTA, y el stock se devuelve (evento venta.item_anulado por ítem).
+
+    Motivo obligatorio (auditoría de caja y deuda derivada).
+    Idempotente por uuid del Pago: reenviar el mismo anula de nuevo devuelve 200
+    con el motivo original. Un uuid distinto sobre un cobro ya anulado → 409.
+
+    Roles (Orden 11, paso 4): lo usa quien cobra al instante (Deshacer 10 s),
+    así que cualquier rol autenticado puede anular; el nombre de quien anula
+    queda en `anulado_por` vía `cuenta`, para auditoría.
+    """
+    try:
+        pago_anulado = servicio.anular_cobro(sesion, uuid, datos, autor=cuenta.usuario)
+    except servicio.ErrorDeVenta as error:
+        raise _http(error) from error
+    return AnularCobroSalida(
+        uuid=pago_anulado.uuid,
+        venta_uuid=uuid,
+        monto=pago_anulado.monto,
+        metodo_pago=pago_anulado.metodo_pago,
+        creado_en=pago_anulado.creado_en,
+        anulado_en=pago_anulado.anulado_en,
+        motivo=pago_anulado.motivo_anulacion,
+        autor=pago_anulado.anulado_por,
+    )
 
 
 @router.post("/{uuid}/fiar", response_model=ResultadoVenta)

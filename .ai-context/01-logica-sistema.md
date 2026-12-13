@@ -1,9 +1,9 @@
 # 01 · Lógica del sistema
 
-> Flujos transaccionales, inventario, cobro offline y Asistente. Última revisión: 2026-12-12 (memoria del Asistente, §14).
+> Flujos transaccionales, inventario, cobro offline y Asistente. Última revisión: 2026-12-12 (Orden 11: ajustes, confirmación de cobro, anulación y deshacer 10 s).
 > Todo lo descrito aquí está **implementado** salvo lo marcado **[Pendiente]**.
-> Fuente funcional: `docs/03-modulos/Modulo-Ventas.md`, `Modulo-Inventario.md`, `docs/02-arquitectura/Sincronizacion-Offline.md`.
-> Código: `backend/modules/ventas/servicio.py`, `backend/modules/inventario/servicio.py`, `frontend/src/sincronizacion/cola.ts`.
+> Fuente funcional: `docs/03-modulos/Modulo-Ventas.md`, `Modulo-Inventario.md`, `docs/02-arquitectura/Sincronizacion-Offline.md`. (Pendiente crear `Modulo-Ajustes.md`: ver D-75 en la pestaña 05.)
+> Código: `backend/modules/ventas/servicio.py`, `backend/modules/inventario/servicio.py`, `backend/modules/ajustes/servicio.py`, `frontend/src/sincronizacion/cola.ts`, `frontend/src/stores/deshacer.ts`.
 
 ## 1. Ciclo de vida de una venta
 
@@ -18,6 +18,7 @@ stateDiagram-v2
     abierta --> fiada: fiar (suma a la deuda del cliente)
     abierta --> [*]: anular (solo si no tiene items)
     pendiente_formalizar --> pagada_cerrada: formalizar (Σ items = monto cobrado)
+    pagada_cerrada --> abierta: anular_cobro (vuelve a ABIERTA, marca cobro_anulado)
     pagada_cerrada --> [*]
     fiada --> [*]
 ```
@@ -29,11 +30,25 @@ Principios (los hace cumplir `servicio.py`):
 2. **Lo que ocurrió no se rechaza:** una venta o un fiado son hechos físicos. Superar el límite de crédito o dejar el
    stock negativo se guarda igual y devuelve un **aviso** en palabras simples. Solo se rechazan errores de captura
    (formalizar con un detalle que no cuadra) o transiciones imposibles (cobrar una venta ya fiada).
-3. **Deuda derivada:** Σ ventas `fiada` − Σ abonos (`pagos` con `cliente_id` y sin `venta_id`). Negativa = saldo a favor.
+3. **Deuda derivada:** Σ ventas `fiada` − Σ abonos (`pagos` con `cliente_id` y sin `venta_id`, solo `estado == VALIDO`). Negativa = saldo a favor.
 4. **"Vendiste hoy"** = ventas `pagada_cerrada` + `pendiente_formalizar` con `cerrada_en` dentro del día de Lima
    (`fechas.rango_utc_del_dia`). Un fiado no es dinero en caja: no cuenta.
 5. **La hora la pone el dispositivo** (`ocurrido_en`): una venta hecha sin red a las 10:00 cuenta a las 10:00. Si la hora
    es imposible (más de 5 min en el futuro o más de 30 días atrás) se usa la del servidor (`fechas.momento_de_operacion`).
+6. **Confirmación grande al cobrar (Orden 11, paso 3):** si el monto ≥ `umbral_confirmacion_cobro` (default S/ 100), la UI
+   muestra un diálogo modal ("¿Cobraste S/ X?") antes de enviar el cobro. El foco va a "No, corregir" (opción segura).
+   El umbral lo cambia el dueño en Ajustes (`GET/PATCH /api/ajustes`, solo dueño).
+7. **Tope de venta rápida (Orden 11, paso 3):** una venta rápida no puede superar `tope_venta_rapida` (default S/ 500).
+   Si se intenta, la UI avisa y obliga a abrir una orden normal. El tope lo cambia el dueño en Ajustes.
+8. **Anulación de cobro sin borrado físico (Orden 11, paso 4):** `POST /api/ventas/{uuid}/anular_cobro` (cualquier rol
+   autenticado). El `Pago` queda `ANULADO` con motivo obligatorio, hora y autor; la venta vuelve a `abierta` con
+   `estado_anulacion = cobro_anulado`; el stock vuelve por evento `venta.item_anulado` por cada ítem con producto.
+   Caja y deuda excluyen los Pagos `ANULADO`. Idempotente por uuid del Pago.
+9. **Deshacer de 10 segundos (Orden 11, paso 4):** tras cobrar, quitar un producto o borrar un gasto, un toast en la
+   barra superior ofrece «Deshacer (10s)»:
+   - Si la operación sigue **pendiente** en la cola offline → `retractarPendientes()` la retira y el efecto local se revierte.
+   - Si ya salió → operación compensadora en servidor: anular_cobro (cobro) o re-POST con el mismo uuid (ítem/gasto).
+   Limitación: sin conexión, el Deshacer no puede compensar lo que ya salió; el toast avisa si la operación aún no se envió.
 
 ## 2. Cobro offline-first con cola idempotente (ADR-032)
 
@@ -59,7 +74,7 @@ sequenceDiagram
         alt ya estaba cobrada (reintento)
             API-->>IDB: 200, sin crear otro pago → se borra de la cola
         else nueva
-            API->>BD: estado, cerrada_en, Pago(uuid = uuid de la venta)
+            API->>BD: estado, cerrada_en, Pago(uuid = uuidCobro de la operación, Orden 11 paso 4)
             API->>BD: COMMIT
             API-->>IDB: 200 + ResultadoVenta (la verdad del servidor)
         end
@@ -81,10 +96,12 @@ El stock **no es un número que se sobreescribe**: es Σ de `movimientos_inventa
 |---|---|---|
 | Item vendido con `producto_uuid` | `−cantidad_num` | `item_venta` + uuid del item |
 | Item quitado de una orden abierta | `+` lo descontado | `item_venta_anulado` + uuid del item |
+| Cobro anulado (`anular_cobro`, Orden 11 paso 4) | `+cantidad_num` por ítem con producto | `item_venta_anulado` + uuid del ítem |
 | Producto creado con stock inicial | `+stock_inicial` | `stock_inicial` + uuid del producto |
 | Conteo físico | `contado − stock actual` | `ajuste` + uuid del ajuste |
 | Merma / vencido | `−cantidad` | `merma` + uuid |
 | Pedido recibido con cantidad (evento `compra.item_recibido`) | `+cantidad_stock` | `item_compra` + uuid del ítem |
+| Cobro anulado (`anular_cobro`) revierte el ítem | `+cantidad_num` | `item_venta_anulado` + uuid del ítem |
 
 ```mermaid
 flowchart TD
@@ -325,6 +342,7 @@ flowchart LR
 
 - **En caja = inicial + ingresos − egresos**, por separado en efectivo y en Yape. Un fiado no es dinero: no entra hasta
   que se abona. El día es el peruano (`rango_utc_del_dia`); la hora de cada operación la pone el dispositivo.
+- **Cobros anulados no cuentan (Orden 11, paso 4):** un Pago `ANULADO` no suma a la caja del día de su cobro original.
 - **Una apertura por día**: repetirla corrige los saldos (dato maestro, gana la última). Si la caja no se abrió, se
   muestra el formulario "¿Con cuánto empiezas hoy?" y todo cuenta desde cero.
 - **Gastos**: monto, de dónde salió (gaveta o Yape), si es del puesto o de la casa, y su categoría. Separar el puesto de
@@ -372,6 +390,14 @@ importar plurales ni tildes; si no aparece, se dice.
 
 **Abono por medio de pago**: el formulario de Fiados pregunta "Pagó en efectivo / Pagó por Yape o Plin"; antes todo
 abono entraba como efectivo y la caja lo sumaba en la gaveta aunque llegara por Yape.
+
+**Abono mayor que la deuda (Orden 11, paso 2):** si el operador escribe un monto > deuda del cliente, el formulario **no
+envía nada** y muestra un diálogo con tres botones:
+- «Pagó todo»: abona exactamente la deuda (sin `a_favor`), la deuda queda en 0.
+- «Dejar a favor»: abona el monto escrito con `a_favor: true`, la deuda queda negativa (saldo a favor, se descuenta del
+  siguiente fiado).
+- «Corregir el monto»: cierra el diálogo y el operador edita el campo.
+El servidor también rechaza `422` si llega `monto > deuda` sin `a_favor: true` (la UI es la primera defensa).
 
 ## 12. ¿Cómo me va? — Análisis (Fase 7)
 

@@ -1,0 +1,74 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--velo);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--esp-4);
+  z-index: 300;
+  animation: aparecer 0.15s ease-out;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dialogo {
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-l);
+  padding: var(--esp-5);
+  width: 100%;
+  max-width: var(--ancho-formulario-corto);
+  box-shadow: var(--sombra-ventana);
+  animation: subir 0.2s ease-out;
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.titulo {
+  margin: 0 0 var(--esp-3);
+  font-size: var(--tam-seccion);
+  font-weight: 700;
+  color: var(--color-texto);
+  text-align: center;
+}
+
+.subtexto {
+  margin: 0;
+  font-size: var(--tam-nota);
+  color: var(--color-texto-suave);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.subtexto strong {
+  color: var(--color-texto);
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  justify-content: center;
+  margin-top: var(--esp-5);
+}
+
+.botones > * {
+  flex: 1 1 auto;
+}

@@ -9,9 +9,11 @@ import {
   type VentaCable,
 } from '../../api/contrato'
 import { baseDe } from '../../sincronizacion/base-local'
-import { alAplicarOperacion, encolar, useSincronizacion } from '../../sincronizacion/cola'
+import { alAplicarOperacion, encolar, retractarPendientes, useSincronizacion } from '../../sincronizacion/cola'
 import { usePuesto } from '../../stores/puesto'
+import { useDeshacer } from '../../stores/deshacer'
 import { aCantidad, aMilesimas, useInventario } from '../inventario/almacen'
+import type { ItemVentaCable } from '../../api/contrato'
 
 /**
  * Estado del módulo Ventas, offline-first (ADR-032).
@@ -42,8 +44,18 @@ interface EstadoVentas {
   seleccionada: string | null
   clientes: ClienteCable[]
   avisos: string[]
-  /** La última orden cobrada o fiada en este aparato: para «Imprimir ticket» (D-47) */
-  ultimaCerrada: { uuid: string; descripcion: string } | null
+  /**
+   * La última orden cobrada o fiada en este aparato: para «Imprimir ticket» (D-47)
+   * y para el aviso «Cobrado S/ X» con Deshacer (Orden 11). Al cobrar guarda el
+   * uuid de la operación de cobro (R1), el monto y el método.
+   */
+  ultimaCerrada: {
+    uuid: string
+    descripcion: string
+    montoTotal?: number
+    metodoPago?: MetodoPago
+    uuidCobro?: string
+  } | null
   olvidarUltimaCerrada: () => void
   cargando: boolean
   /** true cuando lo mostrado viene del dispositivo y no del servidor */
@@ -67,6 +79,10 @@ interface EstadoVentas {
   cobrar: (venta: string, metodo: MetodoPago) => Promise<void>
   fiar: (venta: string, cliente?: ClienteCable) => Promise<void>
   anular: (venta: string) => Promise<void>
+  /** Deshace un cobro (Orden 11 paso 4): retracta si sigue pendiente, si no lo anula en el servidor */
+  deshacerCobro: (ventaUuid: string, uuidCobro: string) => Promise<void>
+  /** Vuelve un producto quitado (Orden 11 paso 4) */
+  deshacerQuitarItem: (ventaUuid: string, itemUuid: ItemVentaCable) => Promise<void>
   ventaRapida: (centimos: number, metodo: MetodoPago) => Promise<void>
   cargarRapidas: () => Promise<void>
   formalizar: (venta: string) => Promise<void>
@@ -109,9 +125,9 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         : abiertas.filter((v) => v.uuid !== venta.uuid)
     set({
       abiertas: siguiente,
-      seleccionada: siguiente.some((v) => v.uuid === get().seleccionada)
-        ? get().seleccionada
-        : (siguiente[0]?.uuid ?? null),
+      // Si la seleccionada se fue (cobro, fiado), NO saltar sola a la siguiente
+      // (Adición B): queda sin selección hasta que el operador toque otra orden.
+      seleccionada: siguiente.some((v) => v.uuid === get().seleccionada) ? get().seleccionada : null,
     })
     void persistir(siguiente)
   }
@@ -224,6 +240,7 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         abierta_en: new Date().toISOString(),
         cerrada_en: null,
         puesto_uuid: usePuesto.getState().puestoUuid,
+        estado_anulacion: null,
         items: [],
         deuda_cliente: null,
       })
@@ -283,16 +300,102 @@ export const useVentas = create<EstadoVentas>()((set, get) => {
         `/api/ventas/${ventaUuid}/items/${itemUuid}`,
         `Quitar ${item?.nombre_producto ?? 'producto'}`,
       )
+      useDeshacer.getState().anunciar(`Quitaste «${item?.nombre_producto ?? 'producto'}»`, async () => {
+        if (item) await get().deshacerQuitarItem(ventaUuid, item)
+      })
     },
 
     cobrar: async (ventaUuid, metodo) => {
-      // El nombre se toma ANTES de sacar la venta del panel (cambia la posición)
-      const descripcion = `Cobrar ${nombreDe(get().abiertas.find((v) => v.uuid === ventaUuid))}`
+      // El uuid es de la OPERACIÓN de cobro (R1): reenviar el mismo intento
+      // (cola offline, reintentos) es idempotente en el servidor. Un uuid nuevo
+      // sobre una venta ya cobrada exige un Deshacer consciente, no un re-cobro silencioso.
+      const uuidCobro = nuevoUuid()
+      // El nombre y el total se toman ANTES de sacar la venta del panel (cambia la posición)
+      const venta = get().abiertas.find((v) => v.uuid === ventaUuid)
+      const descripcion = `Cobrar ${nombreDe(venta)}`
       cambiarLocal(ventaUuid, (v) => ({ ...v, estado: 'pagada_cerrada', metodo_pago: metodo }))
-      set({ ultimaCerrada: { uuid: ventaUuid, descripcion: descripcion.replace(/^Cobrar /, '') } })
-      await enviar('POST', `/api/ventas/${ventaUuid}/cobrar`, descripcion, {
-        metodo_pago: metodo,
+      set({
+        ultimaCerrada: {
+          uuid: ventaUuid,
+          descripcion: descripcion.replace(/^Cobrar /, ''),
+          // Para el aviso «Cobrado S/ X · cliente» y deshacer (Adición B / Paso 4)
+          montoTotal: venta ? aCentimos(venta.monto_total) : 0,
+          metodoPago: metodo,
+          uuidCobro,
+        },
       })
+      await enviar('POST', `/api/ventas/${ventaUuid}/cobrar`, descripcion, {
+        uuid: uuidCobro,
+        metodo_pago: metodo,
+        monto_esperado: venta?.monto_total,
+      })
+      useDeshacer.getState().anunciar(
+        `Cobrado S/ ${(venta ? aCentimos(venta.monto_total) : 0) / 100} · ${descripcion.replace(/^Cobrar /, '')}`,
+        async () => {
+          await get().deshacerCobro(ventaUuid, uuidCobro)
+        },
+      )
+    },
+
+    deshacerCobro: async (ventaUuid, uuidCobro) => {
+      const { proyecto } = get()
+      if (!proyecto) return
+      const venta = [...get().abiertas, ...get().rapidas].find((v) => v.uuid === ventaUuid)
+      const { retiradas, yaSalieron } = await retractarPendientes(proyecto, (op) => {
+        const cuerpo = op.cuerpo as { uuid?: string } | undefined
+        const rutaCobro = `/api/ventas/${ventaUuid}/cobrar`
+        return op.metodo === 'POST' && op.ruta === rutaCobro && cuerpo?.uuid === uuidCobro
+      })
+      if (retiradas.length > 0) {
+        // Nunca salió: la venta vuelve a su estado, como si nunca se cobrara
+        cambiarLocal(ventaUuid, (v) => ({
+          ...v,
+          estado: 'abierta',
+          metodo_pago: null,
+          cerrada_en: null,
+          estado_anulacion: null,
+        }))
+        set({ seleccionada: ventaUuid, ultimaCerrada: null })
+        return
+      }
+      // Ya sincronizado (o en vuelo): anulación en el servidor (Orden 11, paso 4)
+      await enviar('POST', `/api/ventas/${ventaUuid}/anular_cobro`, 'Deshacer cobro', {
+        uuid: uuidCobro,
+        motivo: 'Deshacer cobro',
+      })
+      cambiarLocal(ventaUuid, (v) => ({ ...v, estado: 'abierta', metodo_pago: null, cerrada_en: null }))
+      set({ seleccionada: ventaUuid, ultimaCerrada: null })
+      const aviso = yaSalieron ? 'Cobro anulado: la orden volvió a estar abierta.' : 'Cobro anulado.'
+      set({ avisos: [...get().avisos, aviso] })
+      void venta
+    },
+
+    deshacerQuitarItem: async (ventaUuid, itemQuitado) => {
+      const { proyecto } = get()
+      if (!proyecto) return
+      const { retiradas } = await retractarPendientes(
+        proyecto,
+        (op) => op.ruta === `/api/ventas/${ventaUuid}/items/${itemQuitado.uuid}` && op.metodo === 'DELETE',
+      )
+      if (retiradas.length === 0) {
+        // El DELETE ya salió: re-agrega con el MISMO uuid (idempotente) para que no se duplique
+        await enviar('POST', `/api/ventas/${ventaUuid}/items`, `Volver a agregar ${itemQuitado.nombre_producto}`, {
+          uuid: itemQuitado.uuid,
+          nombre_producto: itemQuitado.nombre_producto,
+          cantidad: itemQuitado.cantidad ?? undefined,
+          monto: itemQuitado.monto,
+          producto_uuid: itemQuitado.producto_uuid ?? undefined,
+          cantidad_num: itemQuitado.cantidad_num ?? undefined,
+        })
+      }
+      // Lo mismo en pantalla, vivo o retractado: el ítem vuelve (con su uuid original)
+      const ventaActual = get().abiertas.find((v) => v.uuid === ventaUuid)
+      if (ventaActual && !ventaActual.items.some((i) => i.uuid === itemQuitado.uuid)) {
+        cambiarLocal(ventaUuid, (v) => sumarItems({ ...v, items: [...v.items, itemQuitado] }))
+      }
+      if (itemQuitado.producto_uuid && itemQuitado.cantidad_num) {
+        useInventario.getState().ajustarLocal(itemQuitado.producto_uuid, -aMilesimas(itemQuitado.cantidad_num))
+      }
     },
 
     fiar: async (ventaUuid, cliente) => {

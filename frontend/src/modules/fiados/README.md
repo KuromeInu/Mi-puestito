@@ -18,7 +18,7 @@ no se guarda ningún saldo.
 | Registrar lo que pagó un cliente | **Registrar un pago** → **Guardar abono** |
 | Ver el total que te deben        | Card "Te deben en total"                  |
 
-Si alguien paga de más, el servidor avisa que tiene saldo a favor.
+Si alguien paga de más, el servidor avisa que tiene saldo a favor. Desde ADR-073, si el abono supera la deuda, la propia pantalla ofrece **Pagó todo**, **Dejar a favor** y **Corregir** (sin `window.confirm`); nunca se envía un abono mayor que la deuda sin que el operador elija explícitamente.
 
 ## Cómo interactúa la IA
 

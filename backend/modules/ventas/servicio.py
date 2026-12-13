@@ -20,11 +20,22 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 import eventos
-from fechas import momento_de_operacion
+from fechas import ahora_utc, momento_de_operacion
 
-from .models import Cliente, EstadoVenta, ItemVenta, MetodoPago, Pago, TipoVenta, Venta
+from .models import (
+    Cliente,
+    EstadoAnulacionVenta,
+    EstadoPago,
+    EstadoVenta,
+    ItemVenta,
+    MetodoPago,
+    Pago,
+    TipoVenta,
+    Venta,
+)
 from .schemas import (
     AbonoEntrada,
+    AnularCobroEntrada,
     ClienteCambios,
     ClienteEntrada,
     CobroEntrada,
@@ -69,7 +80,11 @@ def buscar_venta(sesion: Session, uuid: str) -> Venta:
 
 
 def deuda_de(sesion: Session, cliente_id: int) -> Decimal:
-    """Σ ventas fiadas − Σ abonos a cuenta. Negativo = saldo a favor."""
+    """Σ ventas fiadas − Σ abonos a cuenta. Negativo = saldo a favor.
+
+    Los Pagos ANULADOS (Orden 11, paso 4) no cuentan: el dinero deshecho no
+    reduce deuda ni aumenta el saldo a favor.
+    """
     fiado = sesion.scalar(
         select(func.coalesce(func.sum(Venta.monto_total), 0)).where(
             Venta.cliente_id == cliente_id, Venta.estado == EstadoVenta.FIADA
@@ -77,7 +92,9 @@ def deuda_de(sesion: Session, cliente_id: int) -> Decimal:
     )
     abonos = sesion.scalar(
         select(func.coalesce(func.sum(Pago.monto), 0)).where(
-            Pago.cliente_id == cliente_id, Pago.venta_id.is_(None)
+            Pago.cliente_id == cliente_id,
+            Pago.venta_id.is_(None),
+            Pago.estado == EstadoPago.VALIDO,
         )
     )
     # SUM hereda el tipo Dinero de la columna: SQLAlchemy ya devuelve soles
@@ -96,7 +113,11 @@ def deudas_por_cliente(sesion: Session) -> dict[int, Decimal]:
     abonos = dict(
         sesion.execute(
             select(Pago.cliente_id, func.sum(Pago.monto))
-            .where(Pago.cliente_id.is_not(None), Pago.venta_id.is_(None))
+            .where(
+                Pago.cliente_id.is_not(None),
+                Pago.venta_id.is_(None),
+                Pago.estado == EstadoPago.VALIDO,
+            )
             .group_by(Pago.cliente_id)
         ).all()
     )
@@ -125,6 +146,7 @@ def a_salida_con_deudas(venta: Venta, deudas: dict[int, Decimal]) -> VentaSalida
         abierta_en=venta.abierta_en,
         cerrada_en=venta.cerrada_en,
         puesto_uuid=venta.puesto_uuid,
+        estado_anulacion=venta.estado_anulacion,
         items=venta.items,
         deuda_cliente=deuda,
     )
@@ -287,9 +309,15 @@ def cobrar(sesion: Session, venta_uuid: str, datos: CobroEntrada) -> Venta:
     """
     venta = buscar_venta(sesion, venta_uuid)
 
-    # Idempotencia por uuid de la operación de cobro
+    # Idempotencia por uuid de la operación de cobro (solo si el Pago sigue VALIDO).
+    # Un Pago ANULADO con el mismo uuid NO es re-cobro silencioso: la venta volvió
+    # a ABIERTA y hace falta un Deshacer consciente con uuid NUEVO (Orden 11, paso 4).
     pago_existente = sesion.scalar(
-        select(Pago).where(Pago.uuid == datos.uuid, Pago.venta_id == venta.id)
+        select(Pago).where(
+            Pago.uuid == datos.uuid,
+            Pago.venta_id == venta.id,
+            Pago.estado == EstadoPago.VALIDO,
+        )
     )
     if pago_existente:
         if pago_existente.metodo_pago != datos.metodo_pago:
@@ -309,7 +337,10 @@ def cobrar(sesion: Session, venta_uuid: str, datos: CobroEntrada) -> Venta:
     if venta.estado == EstadoVenta.PAGADA_CERRADA:
         # Ya se cobró antes con otra operación: rechazo claro
         pago_original = sesion.scalar(
-            select(Pago).where(Pago.venta_id == venta.id).order_by(Pago.creado_en).limit(1)
+            select(Pago)
+            .where(Pago.venta_id == venta.id, Pago.estado == EstadoPago.VALIDO)
+            .order_by(Pago.creado_en)
+            .limit(1)
         )
         medio_original = pago_original.metodo_pago.value if pago_original else 'desconocido'
         monto_original = venta.monto_total
@@ -344,6 +375,90 @@ def cobrar(sesion: Session, venta_uuid: str, datos: CobroEntrada) -> Venta:
         )
     sesion.commit()
     return venta
+
+
+def anular_cobro(
+    sesion: Session, venta_uuid: str, datos: AnularCobroEntrada, autor: str | None = None
+) -> Pago:
+    """Anula el cobro de una venta ya cobrada (Orden 11, paso 4).
+
+    El Pago NUNCA se borra: queda ANULADO con motivo obligatorio, hora y autor.
+    La venta vuelve a ABIERTA (marcada cobro_anulado) y cada ítem con producto
+    devuelve su stock por evento `venta.item_anulado` (mismo patrón que
+    `quitar_item`). Caja y deuda derivada excluyen los Pagos ANULADOS.
+
+    Idempotente por uuid del Pago:
+    - Misma operación (mismo uuid válido) → devuelve el Pago ya anulado (200).
+    - Venta ya cobrada con otro uuid y se intenta anular con otro uuid → 409
+      (hay que anular el cobro vigente, no inventar uno nuevo).
+
+    Limitación honesta: anular un cobro de venta rápida (PENDIENTE_FORMALIZAR)
+    devuelve el monto a una venta sin detalle aún; se excluye de caja como el resto.
+    """
+    venta = buscar_venta(sesion, venta_uuid)
+
+    # Idempotencia: ¿ya anulamos este Pago exacto?
+    pago = sesion.scalar(select(Pago).where(Pago.uuid == datos.uuid, Pago.venta_id == venta.id))
+    if pago is not None:
+        if pago.estado == EstadoPago.ANULADO:
+            return pago  # reintento exacto: no se duplica el stock ni la auditoría
+        # El uuid es el del cobro vigente: sí se puede anular esta vez
+    else:
+        # Busca el cobro VIGENTE de esta venta (válido): ése es el que se anula
+        pago = sesion.scalar(
+            select(Pago)
+            .where(Pago.venta_id == venta.id, Pago.estado == EstadoPago.VALIDO)
+            .order_by(Pago.creado_en.desc())
+            .limit(1)
+        )
+        if pago is None:
+            if venta.estado == EstadoVenta.PAGADA_CERRADA and venta.monto_total == 0:
+                raise ErrorDeVenta("Esta venta no tuvo cobro (monto S/ 0.00): nada que anular.", 422)
+            # Si la venta ya volvió a ABIERTA con marca de anulación, hay un cobro
+            # anulado previo: un uuid distinto no debe "anular" de nuevo en silencio
+            if venta.estado_anulacion == EstadoAnulacionVenta.COBRO_ANULADO:
+                raise ErrorDeVenta(
+                    "Este cobro ya fue anulado. Si quieres cobrar de nuevo, cobra la orden otra vez.",
+                    409,
+                )
+            raise ErrorDeVenta("No encontramos un cobro vigente para anular en esta venta.", 404)
+
+    if pago.estado == EstadoPago.ANULADO:
+        return pago
+
+    # Motivo obligatorio (validado por el esquema también)
+    motivo = datos.motivo.strip()
+    if not motivo:
+        raise ErrorDeVenta("Anular un cobro necesita un motivo.", 422)
+
+    momento = momento_de_operacion(datos.ocurrido_en) if datos.ocurrido_en else ahora_utc()
+    pago.estado = EstadoPago.ANULADO
+    pago.motivo_anulacion = motivo
+    pago.anulado_en = momento
+    pago.anulado_por = autor
+
+    # La venta vuelve a abierta para poder re-cobrarse; la marca queda para la UI
+    venta.estado_anulacion = EstadoAnulacionVenta.COBRO_ANULADO
+    venta.estado = EstadoVenta.ABIERTA
+    venta.cerrada_en = None
+    venta.metodo_pago = None
+
+    # Stock vuelve: un evento por ítem, igual que al quitar un producto
+    for item in list(venta.items):
+        if item.producto_uuid and item.cantidad_num is not None:
+            eventos.publicar(
+                sesion,
+                "venta.item_anulado",
+                item_uuid=item.uuid,
+                producto_uuid=item.producto_uuid,
+                cantidad=item.cantidad_num,
+                nombre_producto=item.nombre_producto,
+                puesto_uuid=venta.puesto_uuid,
+            )
+
+    sesion.commit()
+    sesion.refresh(pago)
+    return pago
 
 
 def fiar(sesion: Session, venta_uuid: str, datos: FiarEntrada) -> tuple[Venta, list[str]]:

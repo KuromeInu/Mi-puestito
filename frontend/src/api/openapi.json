@@ -72,6 +72,28 @@
       "producto"
     ]
   },
+  "AjustesProyectoEntrada": {
+    "required": [
+      "tope_venta_rapida",
+      "umbral_confirmacion_cobro"
+    ],
+    "properties": [
+      "tope_venta_rapida",
+      "umbral_confirmacion_cobro"
+    ]
+  },
+  "AjustesProyectoSalida": {
+    "required": [
+      "proyecto_uuid",
+      "tope_venta_rapida",
+      "umbral_confirmacion_cobro"
+    ],
+    "properties": [
+      "proyecto_uuid",
+      "tope_venta_rapida",
+      "umbral_confirmacion_cobro"
+    ]
+  },
   "AnalisisDelPeriodo": {
     "required": [
       "desde",
@@ -103,6 +125,39 @@
       "resultado_del_negocio",
       "vendido",
       "ventas"
+    ]
+  },
+  "AnularCobroEntrada": {
+    "required": [
+      "motivo",
+      "uuid"
+    ],
+    "properties": [
+      "motivo",
+      "ocurrido_en",
+      "uuid"
+    ]
+  },
+  "AnularCobroSalida": {
+    "required": [
+      "anulado_en",
+      "autor",
+      "creado_en",
+      "metodo_pago",
+      "monto",
+      "motivo",
+      "uuid",
+      "venta_uuid"
+    ],
+    "properties": [
+      "anulado_en",
+      "autor",
+      "creado_en",
+      "metodo_pago",
+      "monto",
+      "motivo",
+      "uuid",
+      "venta_uuid"
     ]
   },
   "AperturaEntrada": {
@@ -1260,6 +1315,7 @@
       "cliente_uuid",
       "deuda_cliente",
       "estado",
+      "estado_anulacion",
       "items",
       "metodo_pago",
       "monto_total",

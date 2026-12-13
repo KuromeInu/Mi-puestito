@@ -6,6 +6,7 @@ import { IndicadorConexion, OperacionesRechazadas } from '../sincronizacion/Esta
 import { AvisoVersionNueva } from './AccionesBarra'
 import { AvisoCertificado } from './AvisoCertificado'
 import { useSincronizacion } from '../../sincronizacion/cola'
+import { useDeshacer } from '../../stores/deshacer'
 import estilos from './BarraSuperior.module.css'
 
 /**
@@ -24,6 +25,7 @@ export function BarraSuperior() {
   const [mostrarRechazadas, setMostrarRechazadas] = useState(false)
   const textoRechazadas =
     rechazadas === 1 ? '1 cosa no se guardó · Ver' : `${rechazadas} cosas no se guardaron · Ver`
+  const deshacer = useDeshacer((estado) => estado.aviso)
 
   return (
     <header className={estilos.barra} data-ai-id="barra">
@@ -64,6 +66,14 @@ export function BarraSuperior() {
       <AvisoCertificado />
       <IndicadorConexion />
       {mostrarRechazadas && <OperacionesRechazadas alDescartar={() => setMostrarRechazadas(false)} />}
+      {deshacer && (
+        <div className={estilos.deshacerToast} data-ai-id="barra.deshacer">
+          <span>{deshacer.texto}</span>
+          <Boton aiId="barra.deshacer.boton" variante="secundario" onClick={() => useDeshacer.getState().deshacer()}>
+            {"Deshacer (" + String(deshacer.segundos) + "s)"}
+          </Boton>
+        </div>
+      )}
     </header>
   )
 }

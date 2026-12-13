@@ -1,7 +1,7 @@
 # 03 · Base de datos
 
-> Modelo entidad-relación y diccionario de datos. Última revisión: 2026-12-10 (esquema propuesto al final).
-> Fuente de verdad del esquema: `backend/modules/*/models.py`; historial en `backend/migraciones/versions/` (0001–0007).
+> Modelo entidad-relación y diccionario de datos. Última revisión: 2026-12-12 (migraciones 0010 y 0011, Orden 11).
+> Fuente de verdad del esquema: `backend/modules/*/models.py`; historial en `backend/migraciones/versions/` (0001–0011).
 > Un archivo SQLite **por proyecto** (`mi_puestito_demo.db`, `mi_puestito_<real>.db`), mismo esquema en cada uno.
 > `backend/tests/test_migraciones.py` falla si un modelo cambia sin su migración.
 
@@ -40,6 +40,7 @@ erDiagram
         enum metodo_pago "efectivo|yape_plin"
         datetime abierta_en "UTC"
         datetime cerrada_en "UTC"
+        enum estado_anulacion "cobro_anulado; NULL = nunca anulada (0011)"
     }
     ITEMS_VENTA {
         int id PK
@@ -59,6 +60,10 @@ erDiagram
         int monto "céntimos, > 0"
         enum metodo_pago
         datetime creado_en "UTC"
+        enum estado "valido|anulado; idx (0011)"
+        string motivo_anulacion "máx. 500; solo si anulado"
+        datetime anulado_en "UTC; solo si anulado"
+        string anulado_por "usuario; solo si anulado"
     }
     PROVEEDORES {
         int id PK
@@ -143,6 +148,14 @@ erDiagram
         string nota
         datetime creado_en "UTC, idx"
     }
+    AJUSTES_PROYECTO {
+        int id PK
+        string proyecto_uuid UK "idx único"
+        int umbral_confirmacion_cobro "céntimos; default 10000"
+        int tope_venta_rapida "céntimos; default 50000"
+        datetime creado_en "UTC"
+        datetime actualizado_en "UTC"
+    }
 ```
 
 ## 2. Fuera de la base de datos
@@ -181,6 +194,13 @@ erDiagram
 | `items_venta.cantidad_num` | INTEGER | sí | — | Milésimas; lo que se descuenta del stock |
 | `pagos.venta_id` / `cliente_id` | INT FK | sí | `ck_pago_tiene_destino` | Pago de venta o abono a cuenta |
 | `pagos.monto` | INTEGER | no | `ck_pago_monto_positivo` | Céntimos |
+| `pagos.estado` | VARCHAR enum | no | `ix_pagos_estado` | `valido` \| `anulado` (migración 0011). Solo `valido` suma a caja y a deuda |
+| `pagos.motivo_anulacion` | VARCHAR(500) | sí | — | Obligatorio al anular (Orden 11, paso 4) |
+| `pagos.anulado_en` | DATETIME UTC | sí | — | Hora de la anulación |
+| `pagos.anulado_por` | VARCHAR(120) | sí | — | Usuario que anuló (auditoría) |
+| `ventas.estado_anulacion` | VARCHAR enum | sí | — | `cobro_anulado` si un cobro fue anulado; NULL = nunca |
+| `ajustes_proyecto.umbral_confirmacion_cobro` | INTEGER | no | — | Céntimos; default 10000 (S/ 100). ≥ ese monto pide confirmación grande (paso 3) |
+| `ajustes_proyecto.tope_venta_rapida` | INTEGER | no | — | Céntimos; default 50000 (S/ 500). Tope de la venta rápida (paso 3) |
 | `proveedores.ruc` | VARCHAR(11) | sí | `uq_proveedores_ruc` | Evita duplicados al autorregistrarse |
 | `alias_proveedores.uuid` | VARCHAR(36) | no | PK | Otro uuid del mismo proveedor; `buscar_proveedor` lo resuelve (D-25) |
 | `ordenes_compra.(estado, fecha_estimada_llegada)` | enum + DATE | — | `ix_ordenes_estado_llegada` | "Mañana necesitas en caja" |
@@ -354,3 +374,13 @@ erDiagram
 
 Fuera de la base: `usuarios.json` suma `rol` (implementado; sin `rol` = dueño); propuesto: `perifericos.json` (puertos y protocolos de balanza e impresoras, modo de
 la XP-365B en la fase 1); certificado TLS y token de la API del DNS en la carpeta de datos (ignorados por git).
+
+## Ajustes del proyecto y anulación de cobro (migraciones 0010 y 0011, Orden 11)
+
+| Migración | Qué hace | Notas |
+|---|---|---|
+| 0010 `ajustes_del_proyecto` | Crea `ajustes_proyecto` (`proyecto_uuid` único, `umbral_confirmacion_cobro` default 10000, `tope_venta_rapida` default 50000, `creado_en`, `actualizado_en`) | Una fila por proyecto. Sin fila, el servicio responde los defaults sin crear nada (paso 3) |
+| 0011 `anulacion_cobro` | `pagos.estado` enum (`valido`/`anulado`, default `valido`) + índice `ix_pagos_estado`; `pagos.motivo_anulacion`, `anulado_en`, `anulado_por`; `ventas.estado_anulacion` enum nullable | Los enums se declaran con los mismos nombres que los modelos (`native_enum=False`) para que `compare_metadata` no marque `modify_type`. Downgrade completo |
+
+Sin cambios en IndexedDB: el Deshacer (paso 4) vive en memoria (`stores/deshacer.ts`) y la retractación de pendientes
+usa la cola existente (`retractarPendientes` en `sincronizacion/cola.ts`).
