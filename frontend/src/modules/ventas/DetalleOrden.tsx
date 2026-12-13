@@ -183,8 +183,9 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
               )}
             </div>
             <div className={estilos.cobroPrincipal}>
+              {/* De quién es el total, siempre junto a él: con letra grande la pestaña queda tapada (O10-1b) */}
               <span className={estilos.totalCobro} data-ai-id={`${id}.total-cobro`}>
-                Total{' '}
+                <span className={estilos.aQuienCobrar}>{`Cobrar a ${nombre}`}</span>
                 <Monto centimos={venta.montoTotal} tamano="grande" tono={esFiado ? 'deuda' : 'pendiente'} />
               </span>
               <span className={estilos.botonPrincipal}>

@@ -51,8 +51,10 @@ describe('DetalleOrden: cobrar siempre a la vista (Orden 5, P1)', () => {
     expect(zona.getAttribute('data-ai-id')).toBe('ventas.orden-orden-prueba.zona-cobro')
     // Hija de la Pantalla, no de la orden: así el sticky vale para toda la pantalla
     expect(zona.parentElement?.getAttribute('data-ai-id')).toBe('ventas')
-    expect(zona.textContent).toContain('Total')
-    expect(zona.textContent).toContain('12.00')
+    // De quién es el total, junto a él: la pestaña puede quedar tapada con letra grande (O10-1b)
+    const total = zona.querySelector('[data-ai-id="ventas.orden-orden-prueba.total-cobro"]')
+    expect(total?.textContent).toContain('Cobrar a Mesa 1')
+    expect(total?.textContent).toContain('12.00')
     // «Cobrar en efectivo» es lo último: si falta alto, lo que se corta es lo de arriba
     const botones = [...zona.querySelectorAll('button')].map((boton) => boton.textContent)
     expect(botones.at(-1)).toBe('Cobrar en efectivo')
@@ -79,5 +81,15 @@ describe('DetalleOrden: cobrar siempre a la vista (Orden 5, P1)', () => {
     const regla = /\.zonaCobro\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(regla).toMatch(/position:\s*sticky/)
     expect(regla).toMatch(/bottom:\s*var\(--hueco-inferior\)/)
+  })
+
+  it('en el teléfono la zona se achica y con letra Muy grande o Extra grande deja de ser fija (O10-1b)', () => {
+    const css = readFileSync(join(__dirname, 'Ventas.module.css'), 'utf8')
+    const telefono = css.slice(css.lastIndexOf('@container pantalla (max-width: 28rem)'))
+    expect(telefono).toMatch(/\.otrosCobros\s*\{[^}]*flex-wrap:\s*wrap/)
+    for (const letra of ['muygrande', 'extragrande']) {
+      expect(telefono).toContain(`:global(html[data-letra='${letra}']) .zonaCobro`)
+    }
+    expect(telefono).toMatch(/\.zonaCobro\s*\{\s*position:\s*static/)
   })
 })

@@ -247,6 +247,8 @@
 /* Lo principal al final, junto al borde de abajo: el total y «Cobrar en efectivo» */
 .cobroPrincipal {
   flex: 1 1 var(--min-boton-fila);
+  /* Sin esto el nombre largo en una línea estira la fila más allá de la pantalla */
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -255,11 +257,20 @@
 
 .totalCobro {
   flex: 1 1 auto;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
+  justify-content: space-between;
   gap: var(--esp-2);
   font-size: var(--tam-subtitulo);
   font-weight: 600;
+}
+
+/* «Cobrar a Restaurante Doña Carmen»: el nombre entero, aunque baje de línea; el monto nunca se parte */
+.aQuienCobrar {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .botonPrincipal {
@@ -341,4 +352,67 @@
   justify-content: space-between;
   gap: var(--esp-2);
   overflow-wrap: anywhere;
+}
+
+/* Teléfono (O10-1b): la zona fija de cobro no pasa de ~35 % del alto. Yape y Fiar van lado a
+   lado y los botones son más bajos; con letra Muy grande o Extra grande la zona deja de ser
+   fija (iría más de la mitad de la pantalla) y queda al final de la orden, como un bloque más. */
+@container pantalla (max-width: 28rem) {
+  .zonaCobro .cobro {
+    gap: var(--esp-1);
+    padding: var(--esp-1) var(--esp-2);
+  }
+
+  /* Yape y Fiar lado a lado si caben (con letra muy grande bajan solos, uno por fila) */
+  .otrosCobros {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .otrosCobros > button {
+    flex: 1 1 8rem;
+  }
+
+  /* Con letra Normal o Grande la zona sigue fija: Yape y Fiar comparten fila (el texto baja
+     dentro del botón) para que la zona no pase de ~35 % del alto */
+  :global(html:not([data-letra='muygrande']):not([data-letra='extragrande'])) .otrosCobros {
+    flex-wrap: nowrap;
+  }
+
+  :global(html:not([data-letra='muygrande']):not([data-letra='extragrande'])) .otrosCobros > button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .cobroPrincipal {
+    flex-basis: 100%;
+    gap: var(--esp-1);
+  }
+
+  .totalCobro,
+  .botonPrincipal {
+    flex-basis: 100%;
+  }
+
+  .totalCobro {
+    gap: 0 var(--esp-2);
+    line-height: 1.2;
+  }
+
+  .aQuienCobrar {
+    font-size: var(--tam-nota);
+  }
+
+  .zonaCobro button {
+    min-height: var(--tactil-barra);
+    padding: var(--esp-1);
+    font-size: var(--tam-nota);
+    line-height: 1.15;
+  }
+
+  :global(html[data-letra='muygrande']) .zonaCobro,
+  :global(html[data-letra='extragrande']) .zonaCobro {
+    position: static;
+  }
 }
