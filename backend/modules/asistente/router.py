@@ -309,6 +309,10 @@ async def preguntar_endpoint(
         items, para = borrador.desde_lo_dicho(dicho_reciente_primero, _nombres_de_productos(sesion))
         if items:
             texto = TEXTO_SI_SOLO_HUBO_BORRADOR
+    # Nunca formato interno a la vista, ni «toca Nueva orden y agrega…» con la orden ya llenada
+    texto = borrador.sin_formato_interno(
+        texto, con_orden_llenada=bool(items), si_queda_vacio=TEXTO_SI_SOLO_HUBO_BORRADOR if items else texto
+    )
     # Nunca "revisa la orden" si no hay orden llenada: el operador la buscaría y no estaría
     sin_orden_a_la_vista = not items and not formulario and not datos.orden_llenada_pendiente
     if sin_orden_a_la_vista and borrador.HABLA_DE_UNA_ORDEN_LLENADA.search(texto):

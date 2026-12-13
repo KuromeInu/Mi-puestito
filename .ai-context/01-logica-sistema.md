@@ -240,6 +240,10 @@ en una fila que se desliza y
   quitan solo esas frases y llega el resto; si no queda nada útil, «No te entendí bien…» sin llevar a la Caja.
   «No tengo esa cifra» y el botón a la Caja quedan para cuando sí preguntó una cifra. La guía del modelo
   describe Productos (cómo crear uno), Ingresos, Salidas sin venta, Traslados y Puestos y estantes.
+- **Nunca formato interno a la vista** (Auditora O11-6c): de la respuesta se quitan las frases con `VENTA:`, `PARA:`,
+  `<nombre>`, las que quedan colgando en «:» o con comillas sin cerrar, y, con la orden ya llenada, los pasos para
+  llenarla a mano («toca Nueva orden y agrega…»). Con orden llenada siempre queda la frase de «Guardar orden»
+  (`borrador.sin_formato_interno`).
 - **Crear o mover no es vender** (Auditora O10-6b): si el operador habla de crear, registrar o agregar un producto,
   de un producto nuevo, del inventario, del stock, de traslados o de mover mercadería, nunca se llena una orden de
   venta, ni desde la línea `VENTA:` del modelo ni desde sus palabras (`borrador.no_es_venta`).

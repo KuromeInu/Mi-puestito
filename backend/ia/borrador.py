@@ -202,6 +202,38 @@ _NO_ES_VENTA = re.compile(
 )
 
 
+# Formato interno que nunca debe ver el operador (Auditora O11-6c: «avísame y agrego "PARA: <nombre>"»)
+_FORMATO_INTERNO = re.compile(
+    r"\b(?:VENTA|PARA|ABONO|GASTO|MERMA|ACCION|RECORDAR)\s*:|<[a-z ]+>", re.IGNORECASE
+)
+# Con la orden ya llenada, instrucciones para llenarla a mano confunden: «toca "Nueva orden" y agrega…»
+_LLENALA_A_MANO = re.compile(
+    r"\bnueva\s+orden\b|\bagr[eé]g(?:a|o)(?:lo|la|los|las)?\b|\bbusca\s+el\s+producto\b", re.IGNORECASE
+)
+
+
+def sin_formato_interno(texto: str, con_orden_llenada: bool, si_queda_vacio: str) -> str:
+    """Quita las frases con el formato interno (VENTA:, PARA:, <nombre>) y las que quedaron colgando
+    en «:» porque se les quitó la línea de abajo. Con la orden ya llenada, quita también las
+    instrucciones para llenarla a mano. Si no queda nada útil, devuelve `si_queda_vacio`."""
+    frases = re.split(r"(?<=[.!?])\s+|\n+", texto)
+    quedan = []
+    for frase in frases:
+        limpia = frase.strip()
+        # Vacía, con formato interno, colgando en «:» o con comillas sin cerrar (se le quitó un trozo)
+        comillas_abiertas = limpia.count('"') % 2 == 1 or limpia.count("«") != limpia.count("»")
+        if not limpia or _FORMATO_INTERNO.search(limpia) or limpia.endswith(":") or comillas_abiertas:
+            continue
+        if con_orden_llenada and _LLENALA_A_MANO.search(limpia):
+            continue
+        quedan.append(limpia)
+    resultado = " ".join(quedan).strip()
+    if con_orden_llenada and "Guardar orden" not in resultado:
+        # La frase de siempre: dónde está la orden y qué tocar
+        return si_queda_vacio
+    return resultado if len(resultado) >= 12 else si_queda_vacio
+
+
 def no_es_venta(texto: str) -> bool:
     """True si el operador habla de crear o mover mercadería: nunca se le llena una orden de venta."""
     return bool(_NO_ES_VENTA.search(texto))

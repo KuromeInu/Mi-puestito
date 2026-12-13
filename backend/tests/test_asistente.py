@@ -1506,3 +1506,25 @@ def test_vender_sigue_llenando_la_orden(cliente, cabeceras_demo, modelo):
     modelo["respuesta"] = "Dime qué productos lleva."
     datos = preguntar(cliente, cabeceras_demo, "registra la venta de medio kilo de arroz costeño").json()
     assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+
+
+def test_con_la_orden_llenada_no_se_ve_formato_interno_ni_pasos_a_mano(cliente, cabeceras_demo, modelo):
+    # Auditora O11-6c: «toca "Nueva orden" y agrega…», «La línea quedaría así:» vacío y «PARA: <nombre>»
+    modelo["respuesta"] = (
+        "Claro. En Ventas toca \"Nueva orden\" y agrega el arroz. La línea quedaría así:\n"
+        "VENTA: 0.5 x Arroz Costeño\n"
+        "Si es para alguien, avísame y agrego \"PARA: <nombre>\"."
+    )
+    datos = preguntar(cliente, cabeceras_demo, "registra la venta de medio kilo de arroz costeño").json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+    texto = datos["respuesta"]
+    assert "PARA" not in texto and "<" not in texto and "Nueva orden" not in texto
+    assert not texto.rstrip().endswith(":")
+    assert "Guardar orden" in texto
+
+
+def test_sin_orden_el_texto_util_se_conserva():
+    from ia import borrador
+
+    texto = "Para crear un producto ve a Productos y toca «Nuevo producto»."
+    assert borrador.sin_formato_interno(texto, con_orden_llenada=False, si_queda_vacio="x") == texto
