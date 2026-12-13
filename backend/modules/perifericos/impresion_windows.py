@@ -186,6 +186,8 @@ def codificar_qr(texto: str) -> list[list[bool]]:
 
 _PS_IMPRIMIR = r"""
 $ErrorActionPreference = 'Stop'
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Drawing
 $raw = [Console]::In.ReadToEnd()
 $cfg = ConvertFrom-Json $raw
@@ -201,28 +203,38 @@ $dibujarTicket = {
     param($g, $t, $ox, $oy)
     $w = [float]($t.ancho_mm * $mmToUnit)
     $cols = [int]$t.columnas
-    $fontPt = if ($cols -ge 48) { 7.8 } else { 8.0 }
+    $padX = [float](3.0 * $mmToUnit)
+    $maxW = [float]($w - 2 * $padX)
+    $sfL = New-Object System.Drawing.StringFormat([System.Drawing.StringFormat]::GenericTypographic)
+    $sfL.Alignment = [System.Drawing.StringAlignment]::Near
+    $sfL.FormatFlags = [System.Drawing.StringFormatFlags]::NoWrap
+    $sfC = New-Object System.Drawing.StringFormat([System.Drawing.StringFormat]::GenericTypographic)
+    $sfC.Alignment = [System.Drawing.StringAlignment]::Center
+    $sfC.FormatFlags = [System.Drawing.StringFormatFlags]::NoWrap
+    $fontPt = 8.0
+    while ($fontPt -gt 4.8) {
+        $fTest = New-Object System.Drawing.Font('Consolas', $fontPt, [System.Drawing.FontStyle]::Regular)
+        $med = $g.MeasureString(('W' * $cols), $fTest, 10000, $sfL).Width
+        $fTest.Dispose()
+        if ($med -le ($maxW * 0.96)) { break }
+        $fontPt -= 0.25
+    }
     $fNorm = New-Object System.Drawing.Font('Consolas', $fontPt, [System.Drawing.FontStyle]::Regular)
     $fBold = New-Object System.Drawing.Font('Consolas', $fontPt, [System.Drawing.FontStyle]::Bold)
-    $fTit = New-Object System.Drawing.Font('Consolas', ($fontPt + 2.5), [System.Drawing.FontStyle]::Bold)
+    $fTit = New-Object System.Drawing.Font('Consolas', ($fontPt + 1.8), [System.Drawing.FontStyle]::Bold)
     $penDash = New-Object System.Drawing.Pen([System.Drawing.Color]::Gray, 0.8)
     $penDash.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
-    $padX = [float](3.0 * $mmToUnit)
     $y = [float]($oy + 4.0 * $mmToUnit)
-    $sfL = New-Object System.Drawing.StringFormat
-    $sfL.Alignment = [System.Drawing.StringAlignment]::Near
-    $sfC = New-Object System.Drawing.StringFormat
-    $sfC.Alignment = [System.Drawing.StringAlignment]::Center
     foreach ($r in $t.renglones) {
         $f = $fNorm
         $sf = $sfL
         if ($r.estilo -eq 'titulo') { $f = $fTit; $sf = $sfC }
         elseif ($r.estilo -eq 'centro') { $sf = $sfC }
         elseif ($r.estilo -eq 'negrita') { $f = $fBold }
-        $rect = New-Object System.Drawing.RectangleF(($ox + $padX), $y, ($w - 2 * $padX), 40.0)
+        $rect = New-Object System.Drawing.RectangleF(($ox + $padX), $y, $maxW, 40.0)
         $txt = if ([string]::IsNullOrEmpty($r.texto)) { ' ' } else { [string]$r.texto }
         $g.DrawString($txt, $f, [System.Drawing.Brushes]::Black, $rect, $sf)
-        $h = $f.GetHeight($g) * 1.12
+        $h = $f.GetHeight($g) * 1.15
         $y += [float]$h
     }
     $totalH = [float]($y - $oy + 4.0 * $mmToUnit)
@@ -304,9 +316,9 @@ def _ejecutar_powershell(payload: dict) -> str:
 
     proc = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _PS_IMPRIMIR],
-        input=json.dumps(payload, ensure_ascii=False),
+        input=json.dumps(payload, ensure_ascii=True),
         text=True,
-        encoding="utf-8",
+        encoding="ascii",
         capture_output=True,
         timeout=30,
         check=False,
