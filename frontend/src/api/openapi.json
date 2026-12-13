@@ -319,6 +319,19 @@
       "uuid"
     ]
   },
+  "CompletarPendienteEntrada": {
+    "required": [
+      "cantidad"
+    ],
+    "properties": [
+      "cantidad",
+      "cantidad_regalo",
+      "nota",
+      "producto_uuid",
+      "ubicacion_uuid",
+      "vence_el"
+    ]
+  },
   "CuentaActual": {
     "required": [
       "rol",
@@ -858,6 +871,31 @@
       "uuid"
     ]
   },
+  "PendienteInventariarSalida": {
+    "required": [
+      "nombre_producto",
+      "orden_uuid",
+      "proveedor_nombre",
+      "recibido_en",
+      "uuid"
+    ],
+    "properties": [
+      "cantidad_pedida",
+      "cantidad_sugerida",
+      "codigo_barras",
+      "destino_uuid",
+      "en_negativo",
+      "nombre_producto",
+      "orden_uuid",
+      "producto_uuid",
+      "proveedor_nombre",
+      "recibido_en",
+      "stock_actual",
+      "unidad",
+      "uuid",
+      "vence_el"
+    ]
+  },
   "Pendientes": {
     "required": [
       "sin_leer"
@@ -1156,6 +1194,7 @@
       "motivo_proyeccion",
       "ordenes_activas",
       "pedidos_por_llegar",
+      "pendientes_inventariar",
       "productos_por_vencer",
       "proyeccion_manana",
       "secciones_no_disponibles",
@@ -1200,6 +1239,30 @@
       "nombre",
       "puesto_uuid",
       "stock"
+    ]
+  },
+  "SugerenciaNegativoSalida": {
+    "required": [
+      "estado_pedido",
+      "mensaje",
+      "producto_nombre",
+      "producto_uuid",
+      "proveedor",
+      "stock_actual",
+      "unidad"
+    ],
+    "properties": [
+      "cantidad_pedida",
+      "estado_pedido",
+      "fecha_pedido",
+      "mensaje",
+      "orden_uuid",
+      "pendiente_uuid",
+      "producto_nombre",
+      "producto_uuid",
+      "proveedor",
+      "stock_actual",
+      "unidad"
     ]
   },
   "TicketEntrada": {

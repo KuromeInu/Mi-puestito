@@ -27,6 +27,7 @@ from .models import MovimientoInventario, NivelUbicacion, Producto, Traslado, Ub
 from .schemas import (
     AjusteEntrada,
     AjusteSalida,
+    CompletarPendienteEntrada,
     Descuadre,
     IngresoEntrada,
     ItemTrasladoSalida,
@@ -34,12 +35,14 @@ from .schemas import (
     LoteStock,
     MermaEntrada,
     MovimientoSalida,
+    PendienteInventariarSalida,
     ProductoCambios,
     ProductoConEstado,
     ProductoEntrada,
     ProductoSalida,
     ProductoWebSalida,
     StockEnPuesto,
+    SugerenciaNegativoSalida,
     TrasladoEntrada,
     TrasladoSalida,
     UbicacionCambios,
@@ -404,6 +407,53 @@ def descuadres(sesion: Session = Depends(obtener_sesion)):
     """Productos con stock negativo: se vendió más de lo registrado. Toca contar."""
     consulta = select(Producto).where(Producto.stock_actual < 0).order_by(Producto.nombre)
     return _con_estados(sesion, list(sesion.scalars(consulta).all()))
+
+
+@router.get("/pendientes", response_model=list[PendienteInventariarSalida])
+def listar_pendientes(
+    sesion: Session = Depends(obtener_sesion),
+    _cuenta: Cuenta = Depends(cuenta_autenticada),
+):
+    """Mercadería recibida en Compras que falta ubicar o inventariar en un stand."""
+    return servicio.listar_pendientes_inventariar(sesion)
+
+
+@router.post("/pendientes/{uuid}/completar", response_model=ProductoConEstado)
+def completar_pendiente(
+    uuid: str,
+    datos: CompletarPendienteEntrada,
+    sesion: Session = Depends(obtener_sesion_escritura),
+    cuenta: Cuenta = Depends(solo_gestor),
+):
+    """Regulariza un pendiente de inventariar, sumando cantidad + regalo opcional al stand."""
+    try:
+        return _uno(
+            sesion, servicio.completar_pendiente_inventariar(sesion, uuid, datos, cuenta.usuario)
+        )
+    except servicio.ErrorDeInventario as error:
+        raise _http(error) from error
+
+
+@router.post("/pendientes/{uuid}/descartar", status_code=status.HTTP_204_NO_CONTENT)
+def descartar_pendiente(
+    uuid: str,
+    sesion: Session = Depends(obtener_sesion_escritura),
+    _cuenta: Cuenta = Depends(solo_gestor),
+):
+    """Descarta un pendiente si no se va a controlar su stock en inventario."""
+    try:
+        servicio.descartar_pendiente_inventariar(sesion, uuid)
+    except servicio.ErrorDeInventario as error:
+        raise _http(error) from error
+
+
+@router.get("/sugerencias-negativos", response_model=list[SugerenciaNegativoSalida])
+def sugerencias_negativos(
+    sesion: Session = Depends(obtener_sesion),
+    _cuenta: Cuenta = Depends(cuenta_autenticada),
+):
+    """Sugiere asociar productos en negativo con recepciones o pedidos cercanos del proveedor."""
+    return servicio.sugerencias_negativos(sesion)
 
 
 @router.get("/conciliacion", response_model=list[Descuadre])

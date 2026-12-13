@@ -58,6 +58,10 @@ Si hablan de "mover", "pasar" o "llevar" mercadería entre almacenes o puestos, 
 botón para llevar a ellas: di su nombre y que está en "Gestionar mercadería".
 - ¿Cómo me va? (analisis): cuánto vendió, pagó a proveedores y gastó en el puesto y en la casa en la \
 semana o el mes, y cuánto le quedó libre. También qué productos le dejan más ganancia.
+- Regularizaciones: las Ventas rápidas sin completar están en Ventas → botón «Por completar»; los \
+pedidos ya recibidos sin ubicar están en Productos → «Pendientes de inventariar» (incluye regalos o \
+yapas del proveedor); el stock negativo puede asociarse a un pedido recién llegado o corregirse con \
+conteo físico en Productos.
 Hay cifras de HOY, de ESTA SEMANA (semana) y de ESTE MES (mes). De otros períodos no: dilo y ofrece \
 ¿Cómo me va?. No menciones pantallas que no estén en esta lista."""
 
@@ -83,7 +87,12 @@ nombres de los productos registrados (sin stock ni precios). semana y mes = vend
 pagado_a_proveedores, gastos_del_puesto, gastos_de_la_casa, resultado_del_negocio (lo que ganó el \
 negocio: "¿cuánto gané?") y libre (lo que quedó después de los gastos de la casa) de esta semana y \
 de este mes. lo_que_recuerdas = cosas que el operador te contó antes para que las tengas en cuenta; \
-úsalas al responder, pero las cifras salen siempre de los otros datos.
+úsalas al responder, pero las cifras salen siempre de los otros datos. \
+pendientes_regularizar = si existe, lista de regularizaciones pendientes: ventas_rapidas_por_completar \
+(monto y nota), productos_por_inventariar (producto, cantidad sugerida, proveedor), negativos_con_pedido \
+(producto negativo con pedido cercano) y negativos_sin_pedido (producto en negativo sin pedido cercano). \
+Si pregunta por regularizar algo específico o dice que ya terminó un paso, guíalo paso a paso en \
+frases cortas pensadas para escucharse por voz, sin símbolos raros ni corchetes.
 
 Reglas:
 - Si el operador te pide recordar algo o te cuenta algo que dura (una costumbre, una preferencia, \

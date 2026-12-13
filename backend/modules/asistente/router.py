@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 import seguridad
 from database import obtener_sesion, obtener_sesion_escritura
 from fechas import dia_peruano
-from ia import borrador, configuracion, formularios, llave_local, memoria, registro, voz
+from ia import borrador, configuracion, formularios, llave_local, memoria, registro, regularizacion, voz
 from ia.acciones import (
     accion_por_tema,
     corregir_destino,
@@ -191,6 +191,76 @@ def _lo_que_recuerda(sesion: Session) -> list[str]:
         return []
 
 
+def _pendientes_de_regularizar(sesion: Session, es_gestor: bool) -> dict:
+    """Reúne lo pendiente de regularizar (ventas rápidas, recepciones y stock negativo)."""
+    from sqlalchemy import select
+
+    resultado: dict = {}
+    try:
+        from modules.ventas.models import EstadoVenta, Venta
+
+        rapidas = sesion.scalars(
+            select(Venta)
+            .where(Venta.estado == EstadoVenta.PENDIENTE_FORMALIZAR)
+            .order_by(Venta.abierta_en.desc())
+            .limit(10)
+        ).all()
+        if rapidas:
+            resultado["ventas_rapidas_por_completar"] = [
+                {"monto": str(v.monto_total), "nota": v.nombre_orden} for v in rapidas
+            ]
+    except Exception:  # noqa: BLE001 — sin Ventas, sigue con Inventario
+        sesion.rollback()
+
+    if not es_gestor:
+        return resultado
+
+    try:
+        from modules.inventario import servicio as inv_servicio
+        from modules.inventario.models import Producto
+
+        por_inv = inv_servicio.listar_pendientes_inventariar(sesion)
+        if por_inv:
+            resultado["productos_por_inventariar"] = [
+                {
+                    "nombre": p.nombre_producto,
+                    "cantidad_sugerida": str(p.cantidad_sugerida) if p.cantidad_sugerida else None,
+                    "proveedor": p.proveedor_nombre,
+                    "en_negativo": p.en_negativo,
+                }
+                for p in por_inv[:10]
+            ]
+
+        sugerencias = inv_servicio.sugerencias_negativos(sesion)
+        if sugerencias:
+            resultado["negativos_con_pedido"] = [
+                {
+                    "producto": s.producto_nombre,
+                    "stock": str(s.stock_actual),
+                    "proveedor": s.proveedor,
+                    "estado_pedido": s.estado_pedido,
+                    "cantidad_pedida": str(s.cantidad_pedida) if s.cantidad_pedida else None,
+                }
+                for s in sugerencias[:10]
+            ]
+
+        con_sugerencia = {s.producto_uuid for s in sugerencias}
+        negativos = sesion.scalars(
+            select(Producto).where(Producto.stock_actual < 0).order_by(Producto.nombre)
+        ).all()
+        sin_pedido = [
+            {"producto": p.nombre, "stock": str(p.stock_actual)}
+            for p in negativos
+            if p.uuid not in con_sugerencia
+        ]
+        if sin_pedido:
+            resultado["negativos_sin_pedido"] = sin_pedido[:10]
+    except Exception:  # noqa: BLE001 — sin Inventario, devuelve solo ventas rápidas
+        sesion.rollback()
+
+    return resultado
+
+
 @router.post("/preguntar", response_model=RespuestaSalida)
 async def preguntar_endpoint(
     datos: PreguntaEntrada,
@@ -219,9 +289,22 @@ async def preguntar_endpoint(
             id_respuesta=str(uuid4()),
             modelo="regla",
         )
+    pendientes_reg = _pendientes_de_regularizar(sesion, cuenta.puede("gestor"))
+    if regularizacion.pide_regularizar(datos.mensaje):
+        texto_reg, acciones_reg = regularizacion.construir_resumen_voz(
+            pendientes_reg, cuenta.puede("gestor")
+        )
+        return RespuestaSalida(
+            respuesta=texto_reg,
+            acciones=solo_las_del_rol(acciones_reg, cuenta.rol),
+            id_respuesta=str(uuid4()),
+            modelo="regla",
+        )
     # El Asistente responde con el mismo resumen que ve el operador: no inventa cifras
     resumen = _resumen_del_proyecto(sesion, ve_resultados=cuenta.puede("dueno"))
     resumen["rol_del_operador"] = seguridad.NOMBRE_ROL[cuenta.rol]
+    if pendientes_reg:
+        resumen["pendientes_regularizar"] = pendientes_reg
     if datos.pantalla_actual:
         resumen["pantalla_actual"] = datos.pantalla_actual
     if datos.orden_llenada_pendiente:

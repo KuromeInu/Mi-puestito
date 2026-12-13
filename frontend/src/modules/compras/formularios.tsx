@@ -674,7 +674,7 @@ export function ChecklistRecepcion({
                   id={`stock-${item.uuid}`}
                   aiId={`compras.stock-${item.uuid}`}
                   etiqueta={`¿Cuántos ${UNIDADES[enStock.unidad] ?? ''} entran al stock de ${enStock.nombre}?`}
-                  ayuda="Si lo dejas vacío, el stock no cambia."
+                  ayuda="Si lo dejas vacío, quedará en «Pendientes de inventariar» para ubicarlo luego en su stand."
                   valor={marca.cantidadStock}
                   alCambiar={(valor) => cambiar(item.uuid, { cantidadStock: valor })}
                   inputMode="decimal"

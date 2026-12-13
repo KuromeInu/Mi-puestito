@@ -11,21 +11,25 @@ nunca leyendo el valor en Python para escribirlo después: así dos ventas
 simultáneas no se pisan aunque la base no fuera SQLite con BEGIN IMMEDIATE.
 """
 
-from datetime import date, timezone
+import re
+import unicodedata
+from datetime import date, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 import eventos
-from fechas import ZONA_PERU, dia_peruano, momento_de_operacion, rango_utc_del_dia
+from fechas import ZONA_PERU, ahora_utc, dia_peruano, momento_de_operacion, rango_utc_del_dia
 
 from .models import (
+    CausaIngreso,
     CausaSalida,
     ItemTraslado,
     MotivoMovimiento,
     MovimientoInventario,
     NivelUbicacion,
+    PendienteInventariar,
     Producto,
     Traslado,
     Ubicacion,
@@ -33,11 +37,14 @@ from .models import (
 )
 from .schemas import (
     AjusteEntrada,
+    CompletarPendienteEntrada,
     IngresoEntrada,
     KardexFilaSalida,
     MermaEntrada,
+    PendienteInventariarSalida,
     ProductoCambios,
     ProductoEntrada,
+    SugerenciaNegativoSalida,
     TrasladoEntrada,
     UbicacionCambios,
     UbicacionEntrada,
@@ -789,19 +796,85 @@ def _aviso_falta_en_puesto(
     return [f"La venta se guardó. {texto}"]
 
 
-def al_recibir_compra(sesion: Session, datos: dict) -> list[str]:
-    """Suscriptor de "compra.item_recibido": suma al stock lo que llegó.
+def _normalizar_nombre(texto: str) -> str:
+    sin_tildes = "".join(
+        c for c in unicodedata.normalize("NFKD", texto or "") if not unicodedata.combining(c)
+    )
+    return " ".join(re.sub(r"[^a-z0-9ñ]+", " ", sin_tildes.lower()).split())
 
-    Compras habla por nombre (el nombre del producto es único en el sistema). Sin
-    cantidad no se mueve nada: "2 packs" no dice cuántas unidades son, y no se adivina.
-    """
-    if not datos.get("cantidad"):
-        return []
+
+def _cantidad_sugerida_de(texto: str | None) -> str | None:
+    if not texto:
+        return None
+    hallado = re.search(r"(\d+(?:[.,]\d{1,3})?)", texto)
+    if not hallado:
+        return None
+    valor = Decimal(hallado.group(1).replace(",", "."))
+    if valor <= 0:
+        return None
+    return f"{valor.normalize():f}"
+
+
+def _registrar_pendiente_compra(
+    sesion: Session, datos: dict, producto: Producto | None
+) -> PendienteInventariar:
+    item_uuid = str(datos["item_uuid"])
+    existente = sesion.scalar(
+        select(PendienteInventariar).where(PendienteInventariar.origen_ref == item_uuid)
+    )
+    if existente is not None:
+        return existente
+    proveedor = str(datos.get("proveedor") or "Proveedor")
+    orden_uuid = str(datos.get("orden_uuid") or item_uuid)
+    nombre = str(datos["nombre_producto"])
+    monto_bruto = datos.get("monto")
+    pendiente = PendienteInventariar(
+        origen_ref=item_uuid,
+        orden_uuid=orden_uuid,
+        proveedor_nombre=proveedor,
+        producto_id=producto.id if producto else None,
+        nombre_producto=nombre,
+        cantidad_pedida=datos.get("cantidad_pedida"),
+        monto=Decimal(str(monto_bruto)) if monto_bruto is not None else None,
+        destino_uuid=datos.get("destino_uuid"),
+        vence_el=datos.get("vence_el"),
+        recibido_en=momento_de_operacion(datos.get("ocurrido_en")),
+    )
+    sesion.add(pendiente)
+    sesion.flush()
+    puesto_uuid = None
+    if datos.get("destino_uuid"):
+        destino = sesion.scalar(select(Ubicacion).where(Ubicacion.uuid == datos["destino_uuid"]))
+        if destino is not None:
+            puesto_uuid = uuid_del_puesto(destino)
+    eventos.publicar(
+        sesion,
+        "aviso.nuevo",
+        tipo="pendiente_inventariar",
+        para_rol="gestor",
+        autor=datos.get("registrado_por"),
+        puesto_uuid=puesto_uuid,
+        origen_ref=f"pendiente_inv:{item_uuid}",
+        mensaje=f"Llegó pedido de {proveedor}: falta inventariar {nombre} en su stand.",
+        ocurrido_en=datos.get("ocurrido_en"),
+    )
+    return pendiente
+
+
+def al_recibir_compra(sesion: Session, datos: dict) -> list[str]:
+    """Suscriptor de "compra.item_recibido": suma al stock lo que llegó o deja pendiente de ubicar."""
     producto = sesion.scalar(
         select(Producto).where(func.lower(Producto.nombre) == datos["nombre_producto"].lower())
     )
+    if not datos.get("cantidad"):
+        _registrar_pendiente_compra(sesion, datos, producto)
+        return []
     if producto is None:
-        return [f"«{datos['nombre_producto']}» no está en el inventario: no se sumó al stock."]
+        _registrar_pendiente_compra(sesion, datos, None)
+        return [
+            f"«{datos['nombre_producto']}» no está en el inventario: "
+            "quedó en pendientes de inventariar para crearlo y ubicarlo."
+        ]
     destino = None
     if datos.get("destino_uuid"):
         destino = sesion.scalar(select(Ubicacion).where(Ubicacion.uuid == datos["destino_uuid"]))
@@ -815,6 +888,224 @@ def al_recibir_compra(sesion: Session, datos: dict) -> list[str]:
         actualizar_costo_y_vencimiento(producto, datos)
         _sincronizar_vencimiento(sesion, producto)
     return []
+
+
+def listar_pendientes_inventariar(sesion: Session) -> list[PendienteInventariarSalida]:
+    """Mercadería ya recibida en Compras que falta ubicar en un stand."""
+    pendientes = sesion.scalars(
+        select(PendienteInventariar)
+        .options(selectinload(PendienteInventariar.producto))
+        .where(
+            PendienteInventariar.completado_en.is_(None),
+            PendienteInventariar.descartado.is_(False),
+        )
+        .order_by(PendienteInventariar.recibido_en.desc(), PendienteInventariar.id.desc())
+    ).all()
+    productos = list(sesion.scalars(select(Producto)).all())
+    por_nombre = {_normalizar_nombre(p.nombre): p for p in productos}
+    salida: list[PendienteInventariarSalida] = []
+    for item in pendientes:
+        prod = item.producto or por_nombre.get(_normalizar_nombre(item.nombre_producto))
+        salida.append(
+            PendienteInventariarSalida(
+                uuid=item.uuid,
+                orden_uuid=item.orden_uuid,
+                proveedor_nombre=item.proveedor_nombre,
+                producto_uuid=prod.uuid if prod else None,
+                nombre_producto=item.nombre_producto,
+                unidad=prod.unidad if prod else None,
+                codigo_barras=prod.codigo_barras if prod else None,
+                cantidad_pedida=item.cantidad_pedida,
+                cantidad_sugerida=_cantidad_sugerida_de(item.cantidad_pedida),
+                destino_uuid=item.destino_uuid,
+                vence_el=item.vence_el,
+                stock_actual=prod.stock_actual if prod else None,
+                en_negativo=bool(prod and prod.stock_actual < 0),
+                recibido_en=item.recibido_en,
+            )
+        )
+    return salida
+
+
+def completar_pendiente_inventariar(
+    sesion: Session,
+    uuid: str,
+    datos: CompletarPendienteEntrada,
+    registrado_por: str | None = None,
+) -> Producto:
+    """Regulariza un pendiente de compra: ubica cantidad + regalo opcional en su stand."""
+    pendiente = sesion.scalar(select(PendienteInventariar).where(PendienteInventariar.uuid == uuid))
+    if pendiente is None:
+        raise ErrorDeInventario("No encontramos ese pendiente de inventariar.", 404)
+    producto = None
+    if datos.producto_uuid:
+        producto = buscar_producto(sesion, datos.producto_uuid)
+    elif pendiente.producto_id:
+        producto = sesion.get(Producto, pendiente.producto_id)
+    if producto is None:
+        producto = sesion.scalar(
+            select(Producto).where(func.lower(Producto.nombre) == pendiente.nombre_producto.lower())
+        )
+    if producto is None:
+        raise ErrorDeInventario(
+            f"Crea primero «{pendiente.nombre_producto}» en Productos antes de ubicarlo.", 409
+        )
+    if pendiente.completado_en is not None:
+        return producto
+
+    ubicacion = ubicacion_o_principal(sesion, datos.ubicacion_uuid or pendiente.destino_uuid)
+    vence = datos.vence_el or pendiente.vence_el
+    nota = datos.nota or f"Pedido de {pendiente.proveedor_nombre}"
+    _, es_nuevo = registrar_movimiento(
+        sesion,
+        producto,
+        datos.cantidad,
+        MotivoMovimiento.COMPRA,
+        "pendiente_compra",
+        pendiente.uuid,
+        nota,
+        ubicacion=ubicacion,
+        registrado_por=registrado_por,
+        vence_el=vence,
+    )
+    if es_nuevo and pendiente.monto is not None and datos.cantidad > 0:
+        producto.costo_ultimo = (pendiente.monto / datos.cantidad).quantize(Decimal("0.01"))
+    if datos.cantidad_regalo and datos.cantidad_regalo > 0:
+        registrar_movimiento(
+            sesion,
+            producto,
+            datos.cantidad_regalo,
+            MotivoMovimiento.INGRESO,
+            "pendiente_regalo",
+            pendiente.uuid,
+            f"Regalo / yapa de {pendiente.proveedor_nombre}",
+            ubicacion=ubicacion,
+            causa=CausaIngreso.BONIFICACION.value,
+            registrado_por=registrado_por,
+            vence_el=vence,
+        )
+    if vence is not None:
+        producto.tiene_vencimiento = True
+    _sincronizar_vencimiento(sesion, producto)
+    pendiente.producto_id = producto.id
+    pendiente.completado_en = ahora_utc()
+    sesion.commit()
+    return producto
+
+
+def descartar_pendiente_inventariar(sesion: Session, uuid: str) -> None:
+    pendiente = sesion.scalar(select(PendienteInventariar).where(PendienteInventariar.uuid == uuid))
+    if pendiente is None:
+        raise ErrorDeInventario("No encontramos ese pendiente de inventariar.", 404)
+    if not pendiente.descartado:
+        pendiente.descartado = True
+        sesion.commit()
+
+
+def sugerencias_negativos(sesion: Session) -> list[SugerenciaNegativoSalida]:
+    """Cruza productos con stock negativo contra recepciones pendientes y pedidos cercanos."""
+    negativos = list(
+        sesion.scalars(select(Producto).where(Producto.stock_actual < 0).order_by(Producto.nombre)).all()
+    )
+    if not negativos:
+        return []
+
+    pendientes = listar_pendientes_inventariar(sesion)
+    ordenes_cercanas = []
+    try:
+        from modules.compras.models import EstadoOrdenCompra, OrdenCompra
+
+        hoy = dia_peruano()
+        desde_dia = hoy - timedelta(days=3)
+        hasta_dia = hoy + timedelta(days=1)
+        ordenes_cercanas = list(
+            sesion.scalars(
+                select(OrdenCompra)
+                .options(selectinload(OrdenCompra.proveedor), selectinload(OrdenCompra.items))
+                .where(
+                    OrdenCompra.estado.in_([
+                        EstadoOrdenCompra.PENDIENTE,
+                        EstadoOrdenCompra.EN_CAMINO,
+                        EstadoOrdenCompra.RECIBIDA,
+                    ]),
+                    (
+                        OrdenCompra.fecha_estimada_llegada.between(desde_dia, hasta_dia)
+                        | OrdenCompra.fecha_estimada_llegada.is_(None)
+                    ),
+                )
+                .order_by(OrdenCompra.creado_en.desc())
+            ).all()
+        )
+    except Exception:  # noqa: BLE001 — sin Compras, igual sugiere desde pendientes
+        ordenes_cercanas = []
+
+    sugerencias: list[SugerenciaNegativoSalida] = []
+    for prod in negativos:
+        clave = _normalizar_nombre(prod.nombre)
+        pend = next(
+            (
+                p
+                for p in pendientes
+                if p.producto_uuid == prod.uuid
+                or _normalizar_nombre(p.nombre_producto) == clave
+                or clave in _normalizar_nombre(p.nombre_producto)
+                or _normalizar_nombre(p.nombre_producto) in clave
+            ),
+            None,
+        )
+        if pend is not None:
+            pedido_txt = f" ({pend.cantidad_pedida})" if pend.cantidad_pedida else ""
+            sugerencias.append(
+                SugerenciaNegativoSalida(
+                    producto_uuid=prod.uuid,
+                    producto_nombre=prod.nombre,
+                    unidad=prod.unidad,
+                    stock_actual=prod.stock_actual,
+                    pendiente_uuid=pend.uuid,
+                    orden_uuid=pend.orden_uuid,
+                    proveedor=pend.proveedor_nombre,
+                    cantidad_pedida=pend.cantidad_pedida,
+                    estado_pedido="pendiente_inventariar",
+                    fecha_pedido=pend.recibido_en.date(),
+                    mensaje=(
+                        f"Hay stock negativo ({cantidad_legible(prod, prod.stock_actual)}) y llegó un "
+                        f"pedido de {pend.proveedor_nombre}{pedido_txt} pendiente de ubicar. "
+                        "Asócialo aquí (y anota si vino regalo o yapa)."
+                    ),
+                )
+            )
+            continue
+
+        coincidencia = None
+        for orden in ordenes_cercanas:
+            for item in orden.items:
+                nombre_it = _normalizar_nombre(item.nombre_producto)
+                if nombre_it == clave or clave in nombre_it or nombre_it in clave:
+                    coincidencia = (orden, item)
+                    break
+            if coincidencia is not None:
+                break
+        if coincidencia is not None:
+            orden, item = coincidencia
+            pedido_txt = f" ({item.cantidad})" if item.cantidad else ""
+            sugerencias.append(
+                SugerenciaNegativoSalida(
+                    producto_uuid=prod.uuid,
+                    producto_nombre=prod.nombre,
+                    unidad=prod.unidad,
+                    stock_actual=prod.stock_actual,
+                    orden_uuid=orden.uuid,
+                    proveedor=orden.proveedor.nombre,
+                    cantidad_pedida=item.cantidad,
+                    estado_pedido=orden.estado.value,
+                    fecha_pedido=orden.fecha_estimada_llegada,
+                    mensaje=(
+                        f"¿Llegó este pedido de {orden.proveedor.nombre}{pedido_txt}? "
+                        "Recíbelo en Compras para cubrir el negativo (y agrega si trajo regalo)."
+                    ),
+                )
+            )
+    return sugerencias
 
 
 def actualizar_costo_y_vencimiento(producto: Producto, datos: dict) -> None:

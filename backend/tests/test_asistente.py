@@ -1655,3 +1655,89 @@ def test_creo_que_en_frase_comun_no_dispara_creacion_de_producto(cliente, cabece
     datos = preguntar(cliente, cabeceras_demo, "hola creo que no me escuchas").json()
     assert datos["borrador"] is None
     assert datos["formulario"] is None
+
+
+def test_pregunta_regularizar_responde_por_voz_y_respeta_rol(
+    cliente, cabeceras_demo, cliente_vende, modelo
+):
+    from uuid import uuid4
+
+    modelo["respuesta"] = "No debería llamarse"
+
+    # Crear pendiente de inventariar y venta rápida pendiente en demo
+    prov = cliente.post(
+        "/api/compras/proveedores",
+        headers=cabeceras_demo,
+        json={"uuid": str(uuid4()), "nombre": "Distribuidora Alba"},
+    ).json()
+    orden = cliente.post(
+        "/api/compras/ordenes",
+        headers=cabeceras_demo,
+        json={
+            "uuid": str(uuid4()),
+            "proveedor_uuid": prov["uuid"],
+            "items": [
+                {
+                    "uuid": str(uuid4()),
+                    "nombre_producto": "Fideos Don Vittorio",
+                    "cantidad": "12 bolsas",
+                    "monto": "36.00",
+                }
+            ],
+        },
+    ).json()["orden"]
+    cliente.post(
+        f"/api/compras/ordenes/{orden['uuid']}/recepcion",
+        headers=cabeceras_demo,
+        json={"items": [{"item_uuid": orden["items"][0]["uuid"], "estado": "recibido"}]},
+    )
+    cliente.post(
+        "/api/ventas/rapida",
+        headers=cabeceras_demo,
+        json={"uuid": str(uuid4()), "monto_total": "14.50", "metodo_pago": "efectivo"},
+    )
+
+    dueno = preguntar(cliente, cabeceras_demo, "¿Qué tengo pendiente de regularizar?").json()
+    assert dueno["modelo"] == "regla"
+    assert "Fideos Don Vittorio" in dueno["respuesta"]
+    assert "Distribuidora Alba" in dueno["respuesta"]
+    assert re.search(r"ventas?\s+r[aá]pidas?", dueno["respuesta"])
+    assert dueno["acciones"][0]["apartado"] == "inventario.pendientes"
+
+    vende = cliente_vende.post(
+        "/api/asistente/preguntar",
+        json={"mensaje": "¿Qué tengo pendiente de regularizar?"},
+    ).json()
+    assert vende["modelo"] == "regla"
+    assert "Fideos Don Vittorio" not in vende["respuesta"]
+    assert re.search(r"ventas?\s+r[aá]pidas?", vende["respuesta"])
+    assert all(a["pantalla"] == "ventas" for a in vende["acciones"])
+
+
+def test_seudonimizar_resumen_oculta_proveedores_en_pendientes_regularizar():
+    from ia.privacidad import seudonimizar_resumen
+
+    resumen = {
+        "ordenes_activas": [],
+        "pedidos_por_llegar": [],
+        "pendientes_regularizar": {
+            "productos_por_inventariar": [
+                {"nombre": "Arroz", "cantidad_sugerida": "10", "proveedor": "Molino Norte", "en_negativo": False}
+            ],
+            "negativos_con_pedido": [
+                {
+                    "producto": "Leche",
+                    "stock": "-2.000",
+                    "proveedor": "Gloria SAC",
+                    "estado_pedido": "pendiente",
+                    "cantidad_pedida": "12",
+                }
+            ],
+        },
+    }
+    copia, alias = seudonimizar_resumen(resumen)
+    serializado = json.dumps(copia, ensure_ascii=False)
+    assert "Molino Norte" not in serializado
+    assert "Gloria SAC" not in serializado
+    assert alias.reidentificar(copia["pendientes_regularizar"]["productos_por_inventariar"][0]["proveedor"]) == "Molino Norte"
+    assert alias.reidentificar(copia["pendientes_regularizar"]["negativos_con_pedido"][0]["proveedor"]) == "Gloria SAC"

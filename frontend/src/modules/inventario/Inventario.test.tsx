@@ -264,4 +264,121 @@ describe('Inventario: cámara junto al nombre y creación asistida', () => {
     expect(fila).toContain('P1-E01')
     expect(fila).toContain('Operario: rosa')
   })
+
+  it('muestra pendientes de inventariar, sugerencia de negativo y completa con regalo o yapa', async () => {
+    const postSpy = vi.spyOn(cliente, 'pedir').mockImplementation(async (metodo, ruta, cuerpo) => {
+      if (metodo === 'GET' && ruta.startsWith('/api/inventario/ubicaciones')) {
+        return [
+          {
+            uuid: 'u-p1',
+            codigo: 'MP-UB-0001',
+            corto: 'P1',
+            nombre: 'Puesto 1',
+            nivel: 'puesto',
+            padre_uuid: null,
+            puesto_uuid: 'u-p1',
+            vende: true,
+            almacena: true,
+            activa: true,
+          },
+        ]
+      }
+      if (metodo === 'GET' && ruta === '/api/inventario/pendientes') {
+        return [
+          {
+            uuid: 'pend-1',
+            orden_uuid: 'ord-1',
+            proveedor_nombre: 'Gloria Distribuidora',
+            producto_uuid: 'prod-neg',
+            nombre_producto: 'Leche Gloria',
+            unidad: 'unidad',
+            codigo_barras: null,
+            cantidad_pedida: '10 unidades',
+            cantidad_sugerida: '10',
+            destino_uuid: 'u-p1',
+            vence_el: null,
+            stock_actual: '-2.000',
+            en_negativo: true,
+            recibido_en: '2026-12-13T10:00:00Z',
+          },
+        ]
+      }
+      if (metodo === 'GET' && ruta === '/api/inventario/sugerencias-negativos') {
+        return [
+          {
+            producto_uuid: 'prod-neg',
+            producto_nombre: 'Leche Gloria',
+            unidad: 'unidad',
+            stock_actual: '-2.000',
+            pendiente_uuid: 'pend-1',
+            orden_uuid: 'ord-1',
+            proveedor: 'Gloria Distribuidora',
+            cantidad_pedida: '10 unidades',
+            estado_pedido: 'pendiente_inventariar',
+            fecha_pedido: '2026-12-13',
+            mensaje: 'Hay stock negativo (-2) y llegó un pedido de Gloria Distribuidora pendiente de ubicar.',
+          },
+        ]
+      }
+      if (metodo === 'POST' && ruta === '/api/inventario/pendientes/pend-1/completar') {
+        return { ...(cuerpo as object), stock_actual: '10.000' }
+      }
+      return []
+    })
+
+    useInventario.setState({
+      cargar: vi.fn().mockResolvedValue(undefined),
+      productos: [
+        {
+          uuid: 'prod-neg',
+          nombre: 'Leche Gloria',
+          unidad: 'unidad',
+          precio_venta: '4.50',
+          stock_actual: '-2.000',
+          stock_minimo: '3.000',
+          codigo_barras: null,
+          tiene_vencimiento: false,
+          foto: null,
+          costo_ultimo: null,
+          vence_el: null,
+          bajo_minimo: true,
+          descuadre: true,
+          vence_pronto: false,
+          vencido: false,
+          stock_por_puesto: [],
+          lotes: [],
+        },
+      ],
+    } as never)
+
+    render(<Inventario />)
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-ai-id="inventario.pendientes"]')).not.toBeNull()
+      expect(document.querySelector('[data-ai-id="inventario.sugerencia-negativo-prod-neg"]')).not.toBeNull()
+    })
+
+    const botonAsociar = document.querySelector('[data-ai-id="inventario.asociar-negativo-prod-neg"]')
+    expect(botonAsociar).not.toBeNull()
+    if (!botonAsociar) return
+    fireEvent.click(botonAsociar)
+    await waitFor(() => {
+      expect(document.querySelector('[data-ai-id="inventario.inv-regalo"]')).not.toBeNull()
+    })
+
+    fireEvent.change(screen.getByLabelText(/regalo o yapa/i), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar inventariado' }))
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith(
+        'POST',
+        '/api/inventario/pendientes/pend-1/completar',
+        expect.objectContaining({
+          producto_uuid: 'prod-neg',
+          cantidad: '10',
+          cantidad_regalo: '2',
+        }),
+      )
+    })
+  })
 })

@@ -67,8 +67,8 @@ def _seccion_ventas(sesion: Session, hoy: date) -> dict:
 
 
 def _seccion_inventario(sesion: Session, hoy: date) -> dict:
-    """Lo que hay que vender o rematar antes de que venza (D-22). Sin Inventario, se omite."""
-    from modules.inventario.models import Producto
+    """Lo que hay que vender o rematar antes de que venza (D-22) y lo pendiente de inventariar."""
+    from modules.inventario.models import PendienteInventariar, Producto
     from modules.inventario.router import DIAS_AVISO_VENCE
 
     cuantos = sesion.scalar(
@@ -78,7 +78,18 @@ def _seccion_inventario(sesion: Session, hoy: date) -> dict:
             Producto.stock_actual > 0,
         )
     )
-    return {"productos_por_vencer": cuantos or 0}
+    pendientes = sesion.scalar(
+        select(func.count())
+        .select_from(PendienteInventariar)
+        .where(
+            PendienteInventariar.completado_en.is_(None),
+            PendienteInventariar.descartado.is_(False),
+        )
+    )
+    return {
+        "productos_por_vencer": cuantos or 0,
+        "pendientes_inventariar": pendientes or 0,
+    }
 
 
 def _seccion_compras(sesion: Session, hoy: date) -> dict:
@@ -131,6 +142,7 @@ def calcular_resumen(sesion: Session, hoy: date) -> ResumenDashboard:
         "motivo_proyeccion": "Aún no hay pedidos por llegar",
         "pedidos_por_llegar": [],
         "productos_por_vencer": 0,
+        "pendientes_inventariar": 0,
     }
     no_disponibles = []
     for nombre, seccion in (

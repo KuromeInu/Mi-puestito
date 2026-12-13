@@ -110,6 +110,17 @@ def seudonimizar_resumen(resumen: dict) -> tuple[dict, Seudonimos]:
             {**cliente, "nombre": alias.cliente(cliente["nombre"])}
             for cliente in resumen["clientes_que_deben"]
         ]
+    if "pendientes_regularizar" in resumen and isinstance(resumen["pendientes_regularizar"], dict):
+        reg = dict(resumen["pendientes_regularizar"])
+        for clave in ("productos_por_inventariar", "negativos_con_pedido"):
+            if isinstance(reg.get(clave), list):
+                reg[clave] = [
+                    {**item, "proveedor": alias.proveedor(item["proveedor"])}
+                    if item.get("proveedor")
+                    else dict(item)
+                    for item in reg[clave]
+                ]
+        copia["pendientes_regularizar"] = reg
     motivo = resumen.get("motivo_proyeccion", "")
     copia["motivo_proyeccion"] = alias.ocultar_en_texto(motivo)
     return copia, alias

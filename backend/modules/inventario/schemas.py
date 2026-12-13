@@ -277,3 +277,43 @@ class KardexFilaSalida(BaseModel):
 class Descuadre(BaseModel):
     producto: ProductoSalida
     stock_segun_movimientos: Decimal
+
+
+class PendienteInventariarSalida(BaseModel):
+    uuid: str
+    orden_uuid: str
+    proveedor_nombre: str
+    producto_uuid: str | None = None
+    nombre_producto: str
+    unidad: Unidad | None = None
+    codigo_barras: str | None = None
+    cantidad_pedida: str | None = None
+    cantidad_sugerida: str | None = None
+    destino_uuid: str | None = None
+    vence_el: date | None = None
+    stock_actual: Decimal | None = None
+    en_negativo: bool = False
+    recibido_en: datetime
+
+
+class CompletarPendienteEntrada(BaseModel):
+    cantidad: CantidadPositiva
+    cantidad_regalo: CantidadNoNegativa | None = None
+    ubicacion_uuid: Uuid | None = None
+    vence_el: date | None = None
+    producto_uuid: Uuid | None = None
+    nota: Annotated[str, StringConstraints(max_length=200)] | None = None
+
+
+class SugerenciaNegativoSalida(BaseModel):
+    producto_uuid: str
+    producto_nombre: str
+    unidad: Unidad
+    stock_actual: Decimal
+    pendiente_uuid: str | None = None
+    orden_uuid: str | None = None
+    proveedor: str
+    cantidad_pedida: str | None = None
+    estado_pedido: str
+    fecha_pedido: date | None = None
+    mensaje: str

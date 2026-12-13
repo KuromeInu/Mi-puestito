@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { SinConexion, pedir } from '../../api/cliente'
 import {
   aCentimos,
@@ -6,12 +6,15 @@ import {
   leerMontoEscrito,
   type CausaSalida,
   type MovimientoCable,
+  type PendienteInventariarCable,
   type ProductoCable,
   type ProductoWebCable,
+  type SugerenciaNegativoCable,
   type Unidad,
 } from '../../api/contrato'
 import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { useSesion } from '../../stores/sesion'
+import { useNavegacion } from '../../stores/navegacion'
 import { usePuesto } from '../../stores/puesto'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { useDictado } from '../../componentes/asistente/dictado'
@@ -636,11 +639,17 @@ function AccionProducto({
 function TarjetaProducto({
   producto,
   merma,
+  sugerenciaNegativo,
   alInventariar,
+  alAsociarPendiente,
+  alIrACompras,
 }: {
   producto: ProductoCable
   merma?: { cantidad: string; nota: string; version: number } | null
+  sugerenciaNegativo?: SugerenciaNegativoCable | null
   alInventariar: (producto: ProductoCable) => void
+  alAsociarPendiente?: (pendienteUuid: string) => void
+  alIrACompras?: () => void
 }) {
   const [accion, setAccion] = useState<Accion | null>(merma ? 'merma' : null)
   useEffect(() => {
@@ -719,6 +728,36 @@ function TarjetaProducto({
       {producto.descuadre && (
         <Aviso tipo="error">El sistema dice que hay menos de cero. Cuenta cuánto hay de verdad.</Aviso>
       )}
+      {sugerenciaNegativo && (
+        <div className={estilos.guardado}>
+          <Aviso tipo="pendiente" aiId={`inventario.sugerencia-negativo-${producto.uuid}`}>
+            {sugerenciaNegativo.mensaje}
+          </Aviso>
+          {sugerenciaNegativo.pendiente_uuid && alAsociarPendiente ? (
+            <Boton
+              aiId={`inventario.asociar-negativo-${producto.uuid}`}
+              variante="secundario"
+              onClick={() => {
+                if (sugerenciaNegativo.pendiente_uuid) {
+                  alAsociarPendiente(sugerenciaNegativo.pendiente_uuid)
+                }
+              }}
+            >
+              Asociar y ubicar en stand
+            </Boton>
+          ) : (
+            alIrACompras && (
+              <Boton
+                aiId={`inventario.ir-compras-${producto.uuid}`}
+                variante="secundario"
+                onClick={alIrACompras}
+              >
+                Ir a Compras
+              </Boton>
+            )
+          )}
+        </div>
+      )}
       {producto.vencido && producto.vence_el && (
         <Aviso tipo="error" aiId={`inventario.vencido-${producto.uuid}`}>
           {`Venció el ${fechaCorta(producto.vence_el)}: retíralo y anótalo como merma, o corrige la fecha si ya no queda.`}
@@ -788,6 +827,7 @@ function TarjetaProducto({
 
 export function Inventario() {
   const proyecto = useSesion((estado) => estado.proyecto)
+  const irA = useNavegacion((estado) => estado.irA)
   const productos = useInventario((estado) => estado.productos)
   const desdeDispositivo = useInventario((estado) => estado.desdeDispositivo)
   const iniciar = useInventario((estado) => estado.iniciar)
@@ -797,6 +837,9 @@ export function Inventario() {
   const [creando, setCreando] = useState(false)
   const [viendoKardex, setViendoKardex] = useState(false)
   const [inventariando, setInventariando] = useState<ProductoCable | null>(null)
+  const [pendienteActivo, setPendienteActivo] = useState<PendienteInventariarCable | null>(null)
+  const [pendientes, setPendientes] = useState<PendienteInventariarCable[]>([])
+  const [sugerenciasNegativos, setSugerenciasNegativos] = useState<SugerenciaNegativoCable[]>([])
   const [recienCreado, setRecienCreado] = useState<ProductoCable | null>(null)
   const [productoLlenado, setProductoLlenado] = useState<ProductoLlenado | null>(null)
   const formularioAsistente = useBorradorAsistente((estado) => estado.formulario)
@@ -853,9 +896,71 @@ export function Inventario() {
     void senalar(`inventario.producto-${producto.uuid}`)
   }, [proyecto, productos, formularioAsistente])
 
+  const cargarRegularizaciones = useCallback(async () => {
+    if (!proyecto) return
+    await Promise.all([
+      pedir<PendienteInventariarCable[]>('GET', '/api/inventario/pendientes')
+        .then((lista) =>
+          setPendientes(
+            Array.isArray(lista) ? lista.filter((item) => typeof item?.nombre_producto === 'string') : [],
+          ),
+        )
+        .catch(() => {}),
+      pedir<SugerenciaNegativoCable[]>('GET', '/api/inventario/sugerencias-negativos')
+        .then((lista) =>
+          setSugerenciasNegativos(
+            Array.isArray(lista)
+              ? lista.filter(
+                  (item) => typeof item?.producto_uuid === 'string' && typeof item?.mensaje === 'string',
+                )
+              : [],
+          ),
+        )
+        .catch(() => {}),
+    ])
+  }, [proyecto])
+
   useEffect(() => {
     if (proyecto) void iniciar(proyecto)
   }, [proyecto, iniciar])
+
+  useEffect(() => {
+    void cargarRegularizaciones()
+  }, [cargarRegularizaciones, productos.length])
+
+  const productoDePendiente = (p: PendienteInventariarCable): ProductoCable | null => {
+    if (p.producto_uuid) {
+      const porUuid = productos.find((prod) => prod.uuid === p.producto_uuid)
+      if (porUuid) return porUuid
+    }
+    return p.nombre_producto ? (productoPorNombre(productos, p.nombre_producto) ?? null) : null
+  }
+
+  const abrirPendiente = (p: PendienteInventariarCable) => {
+    const prod = productoDePendiente(p)
+    if (prod) {
+      setPendienteActivo(p)
+      setInventariando(prod)
+      setRecienCreado(null)
+      return
+    }
+    setProductoLlenado({
+      codigo: '',
+      nombre: p.nombre_producto,
+      unidad: 'unidad',
+      precio: '',
+      stock: '',
+      minimo: '',
+      vence: Boolean(p.vence_el),
+      version: Date.now(),
+    })
+    setCreando(true)
+  }
+
+  const omitirPendiente = async (p: PendienteInventariarCable) => {
+    await pedir('POST', `/api/inventario/pendientes/${p.uuid}/descartar`).catch(() => {})
+    await cargarRegularizaciones()
+  }
 
   const texto = busqueda.trim().toLowerCase()
   // Por nombre o por código de barras: un lector USB o Bluetooth "escribe" el código (D-22)
@@ -916,7 +1021,15 @@ export function Inventario() {
         </div>
       )}
       {inventariando && (
-        <InventariarEnStand producto={inventariando} alTerminar={() => setInventariando(null)} />
+        <InventariarEnStand
+          producto={inventariando}
+          pendiente={pendienteActivo}
+          alCompletar={() => void cargarRegularizaciones()}
+          alTerminar={() => {
+            setInventariando(null)
+            setPendienteActivo(null)
+          }}
+        />
       )}
       {viendoKardex ? (
         <>
@@ -954,6 +1067,60 @@ export function Inventario() {
                 Kardex diario
               </Boton>
             </div>
+          )}
+
+          {pendientes.length > 0 && (
+            <Tarjeta aiId="inventario.pendientes" className={estilos.tarjeta}>
+              <TituloSeccion>{`Pendientes de inventariar (${pendientes.length})`}</TituloSeccion>
+              <Nota>
+                Mercadería recibida en Compras que aún falta ubicar en su stand. Si vino regalo o yapa,
+                anótalo ahí.
+              </Nota>
+              {pendientes.map((p) => {
+                const prod = productoDePendiente(p)
+                return (
+                  <div key={p.uuid} className={estilos.guardado}>
+                    <div>
+                      <div className={estilos.nombre}>{p.nombre_producto}</div>
+                      <Nota>
+                        {`De ${p.proveedor_nombre}${p.cantidad_pedida ? ` · ${p.cantidad_pedida}` : ''}`}
+                      </Nota>
+                      {p.en_negativo && (
+                        <Aviso tipo="pendiente">
+                          Este producto está en negativo: al ubicarlo puedes cubrir ese faltante.
+                        </Aviso>
+                      )}
+                    </div>
+                    <div className={estilos.acciones}>
+                      {prod ? (
+                        <Boton
+                          aiId={`inventario.ubicar-pendiente-${p.uuid}`}
+                          variante="secundario"
+                          onClick={() => abrirPendiente(p)}
+                        >
+                          Ubicar en stand
+                        </Boton>
+                      ) : (
+                        <Boton
+                          aiId={`inventario.crear-pendiente-${p.uuid}`}
+                          variante="secundario"
+                          onClick={() => abrirPendiente(p)}
+                        >
+                          Crear producto
+                        </Boton>
+                      )}
+                      <Boton
+                        aiId={`inventario.descartar-pendiente-${p.uuid}`}
+                        variante="discreto"
+                        onClick={() => void omitirPendiente(p)}
+                      >
+                        Omitir
+                      </Boton>
+                    </div>
+                  </div>
+                )
+              })}
+            </Tarjeta>
           )}
 
           {productos.length === 0 ? (
@@ -995,17 +1162,31 @@ export function Inventario() {
                 </div>
               </Tarjeta>
               {visibles.length === 0 && <Nota>Ningún producto coincide.</Nota>}
-              {visibles.map((producto) => (
-                <TarjetaProducto
-                  key={producto.uuid}
-                  producto={producto}
-                  merma={mermaLlenada?.uuid === producto.uuid ? mermaLlenada : null}
-                  alInventariar={(prod) => {
-                    setInventariando(prod)
-                    setRecienCreado(null)
-                  }}
-                />
-              ))}
+              {visibles.map((producto) => {
+                const sug = sugerenciasNegativos.find((s) => s.producto_uuid === producto.uuid) ?? null
+                return (
+                  <TarjetaProducto
+                    key={producto.uuid}
+                    producto={producto}
+                    merma={mermaLlenada?.uuid === producto.uuid ? mermaLlenada : null}
+                    sugerenciaNegativo={sug}
+                    alInventariar={(prod) => {
+                      setPendienteActivo(null)
+                      setInventariando(prod)
+                      setRecienCreado(null)
+                    }}
+                    alAsociarPendiente={(pendUuid) => {
+                      const hallado = pendientes.find((p) => p.uuid === pendUuid)
+                      if (hallado) {
+                        setPendienteActivo(hallado)
+                        setInventariando(producto)
+                        setRecienCreado(null)
+                      }
+                    }}
+                    alIrACompras={() => irA('compras')}
+                  />
+                )
+              })}
             </>
           )}
         </>

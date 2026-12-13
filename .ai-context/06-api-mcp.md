@@ -113,6 +113,10 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 | POST | `/api/inventario/ubicaciones` | `UbicacionEntrada {uuid, nivel (puesto\|estante), nombre, padre_uuid?, vende?, almacena?}` | `UbicacionSalida` | Estante [gestor]; puesto [dueño]. Nombre repetido entre hermanos activos → `409` |
 | PATCH | `/api/inventario/ubicaciones/{uuid}` | `UbicacionCambios {nombre?, vende?, almacena?, activa?}` | `UbicacionSalida` | `vende`, `almacena` y `activa` de un puesto [dueño]; desactivar con stock → `409`; quedarse sin puesto que vende → `409` |
 | GET | `/api/inventario/descuadres` | – | `ProductoConEstado[]` | Stock negativo: se vendió más de lo registrado |
+| GET | `/api/inventario/pendientes` | – | `PendienteInventariarSalida[]` | Mercadería recibida en Compras pendiente de ubicar en stand (`cantidad_sugerida`, `en_negativo`) |
+| POST | `/api/inventario/pendientes/{uuid}/completar` | `CompletarPendienteEntrada {cantidad, cantidad_regalo?, ubicacion_uuid?, vence_el?, producto_uuid?, nota?}` | `ProductoConEstado` | Ubica en stand (`COMPRA`) y suma regalo/yapa opcional (`INGRESO` con causa `bonificacion`) |
+| POST | `/api/inventario/pendientes/{uuid}/descartar` | – | `204` | Omite un pendiente de la lista (idempotente) |
+| GET | `/api/inventario/sugerencias-negativos` | – | `SugerenciaNegativoSalida[]` | Productos en stock negativo cruzados con recepciones pendientes o pedidos cercanos |
 | GET | `/api/inventario/conciliacion` | – | `Descuadre[]` | Control interno: debe estar siempre vacío (stock = Σ movimientos) |
 
 ### Compras (token · ADR-045 · [gestor])

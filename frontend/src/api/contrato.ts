@@ -159,6 +159,7 @@ export interface ResumenDashboardCable {
   ventas_rapidas_pendientes: number
   pedidos_por_llegar: PedidoPorLlegarCable[]
   productos_por_vencer: number
+  pendientes_inventariar?: number
   secciones_no_disponibles: string[]
 }
 
@@ -180,6 +181,8 @@ export interface ResumenCaja {
   pedidosPorLlegar: { uuid: string; proveedor: string; fechaEstimada: Date; monto: number }[]
   /** Productos con stock que vencen esta semana o ya vencieron (D-22) */
   productosPorVencer: number
+  /** Mercadería recibida en Compras pendiente de ubicar en stand */
+  pendientesInventariar: number
   seccionesNoDisponibles: string[]
 }
 
@@ -211,6 +214,7 @@ export function leerResumen(cable: ResumenDashboardCable): ResumenCaja {
       monto: aCentimos(pedido.monto),
     })),
     productosPorVencer: cable.productos_por_vencer,
+    pendientesInventariar: cable.pendientes_inventariar ?? 0,
     seccionesNoDisponibles: cable.secciones_no_disponibles,
   }
 }
@@ -716,6 +720,46 @@ export interface TrasladoCable {
   avisos: string[]
 }
 
+export interface PendienteInventariarCable {
+  uuid: string
+  orden_uuid: string
+  proveedor_nombre: string
+  producto_uuid: string | null
+  nombre_producto: string
+  unidad: Unidad | null
+  codigo_barras: string | null
+  cantidad_pedida: string | null
+  cantidad_sugerida: string | null
+  destino_uuid: string | null
+  vence_el: string | null
+  stock_actual: string | null
+  en_negativo: boolean
+  recibido_en: string
+}
+
+export interface CompletarPendienteEntradaCable {
+  cantidad: string
+  cantidad_regalo?: string | null
+  ubicacion_uuid?: string | null
+  vence_el?: string | null
+  producto_uuid?: string | null
+  nota?: string | null
+}
+
+export interface SugerenciaNegativoCable {
+  producto_uuid: string
+  producto_nombre: string
+  unidad: Unidad
+  stock_actual: string
+  pendiente_uuid: string | null
+  orden_uuid: string | null
+  proveedor: string
+  cantidad_pedida: string | null
+  estado_pedido: string
+  fecha_pedido: string | null
+  mensaje: string
+}
+
 // ------------------------------------------------------------------ avisos
 
 export interface AvisoCable {
@@ -984,6 +1028,7 @@ export const CAMPOS_DEL_CONTRATO = {
     'ventas_rapidas_pendientes',
     'pedidos_por_llegar',
     'productos_por_vencer',
+    'pendientes_inventariar',
     'secciones_no_disponibles',
   ]),
   OrdenActivaResumen: camposDe<OrdenActivaResumenCable>()([
@@ -1122,6 +1167,43 @@ export const CAMPOS_DEL_CONTRATO = {
     'ubicacion_corto',
     'ubicacion_nombre',
     'puesto_nombre',
+  ]),
+  PendienteInventariarSalida: camposDe<PendienteInventariarCable>()([
+    'uuid',
+    'orden_uuid',
+    'proveedor_nombre',
+    'producto_uuid',
+    'nombre_producto',
+    'unidad',
+    'codigo_barras',
+    'cantidad_pedida',
+    'cantidad_sugerida',
+    'destino_uuid',
+    'vence_el',
+    'stock_actual',
+    'en_negativo',
+    'recibido_en',
+  ]),
+  CompletarPendienteEntrada: camposDe<CompletarPendienteEntradaCable>()([
+    'cantidad',
+    'cantidad_regalo',
+    'ubicacion_uuid',
+    'vence_el',
+    'producto_uuid',
+    'nota',
+  ]),
+  SugerenciaNegativoSalida: camposDe<SugerenciaNegativoCable>()([
+    'producto_uuid',
+    'producto_nombre',
+    'unidad',
+    'stock_actual',
+    'pendiente_uuid',
+    'orden_uuid',
+    'proveedor',
+    'cantidad_pedida',
+    'estado_pedido',
+    'fecha_pedido',
+    'mensaje',
   ]),
   ProductoFrecuente: camposDe<ProductoFrecuenteCable>()(['nombre_producto', 'cantidad', 'monto', 'veces']),
   ClienteSalida: camposDe<ClienteCable>()(['uuid', 'nombre', 'telefono', 'limite_credito', 'creado_en']),

@@ -198,3 +198,26 @@ class ItemTraslado(Base):
 
     traslado: Mapped[Traslado] = relationship(back_populates="items")
     producto: Mapped[Producto] = relationship()
+
+
+class PendienteInventariar(Base):
+    """Mercadería recibida en Compras que falta ubicar o inventariar en su stand."""
+
+    __tablename__ = "pendientes_inventariar"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[str] = mapped_column(String(36), unique=True, default=lambda: str(uuid4()))
+    origen_ref: Mapped[str] = mapped_column(String(36), unique=True)
+    orden_uuid: Mapped[str] = mapped_column(String(36), index=True)
+    proveedor_nombre: Mapped[str] = mapped_column(String(120))
+    producto_id: Mapped[int | None] = mapped_column(ForeignKey("productos.id"), index=True)
+    nombre_producto: Mapped[str] = mapped_column(String(120))
+    cantidad_pedida: Mapped[str | None] = mapped_column(String(60))
+    monto: Mapped[Decimal | None] = mapped_column(Dinero)
+    destino_uuid: Mapped[str | None] = mapped_column(String(36))
+    vence_el: Mapped[date | None] = mapped_column(Date, default=None)
+    recibido_en: Mapped[datetime] = mapped_column(FechaHoraUTC, default=ahora_utc, index=True)
+    completado_en: Mapped[datetime | None] = mapped_column(FechaHoraUTC, default=None)
+    descartado: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    producto: Mapped["Producto | None"] = relationship()

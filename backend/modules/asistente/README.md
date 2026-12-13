@@ -11,9 +11,11 @@ Una tabla: `memorias_asistente` (`models.py`, `recuerdos.py`): lo que el operado
 pregunta:
 
 1. Calcula el resumen de caja del proyecto del token (`modules/dashboard/servicio.py`, importado de forma perezosa: si
-   falla, responde sin cifras).
-2. Da alias a todos los clientes y proveedores y seudonimiza resumen, recuerdos (`lo_que_recuerdas`), pregunta e
-   historial (`ia/privacidad.py`, ADR-034): el modelo ve "Cliente 1", nunca un nombre.
+   falla, responde sin cifras) y reúne `pendientes_regularizar` (ventas rápidas por completar, recepciones por
+   inventariar y sugerencias para stock negativo, filtrados según el rol del operador). Ante preguntas de regularización,
+   `ia/regularizacion.py` responde de forma determinística paso a paso por voz sin llamar al modelo.
+2. Da alias a todos los clientes y proveedores y seudonimiza resumen, `pendientes_regularizar`, recuerdos (`lo_que_recuerdas`), pregunta e
+   historial (`ia/privacidad.py`, ADR-034): el modelo ve "Cliente 1" o "Proveedor 1", nunca un nombre.
 3. Pregunta al modelo (`ia/servicio.py`), en el orden verificado de `ia/configuracion.py` (ADR-036).
 4. Convierte las líneas `ACCION: ir_a <pantalla>` en botones de lista blanca (`ia/acciones.py`, ADR-037).
 5. Si el registro está activo, guarda el intercambio seudonimizado para un futuro fine-tuning (`ia/registro.py`, ADR-038).

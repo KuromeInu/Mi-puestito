@@ -193,6 +193,7 @@ const PREGUNTAS_SUGERIDAS = [
   '¿Quién me debe más?',
   '¿Qué pedidos llegan mañana?',
   '¿Cómo registro una venta?',
+  '¿Qué tengo pendiente de regularizar?',
 ]
 
 /** Si el Asistente puede responder, y si la llave se puede guardar desde aquí (D-14). */

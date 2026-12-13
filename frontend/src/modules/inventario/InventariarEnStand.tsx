@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { pedir } from '../../api/cliente'
-import type { ProductoCable, UbicacionCable } from '../../api/contrato'
+import type {
+  CompletarPendienteEntradaCable,
+  PendienteInventariarCable,
+  ProductoCable,
+  UbicacionCable,
+} from '../../api/contrato'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
 import { aCantidad, formatearCantidad, leerCantidadEscrita, useInventario } from './almacen'
@@ -15,31 +20,53 @@ import estilos from './Inventario.module.css'
  */
 export function InventariarEnStand({
   producto,
+  pendiente = null,
+  alCompletar,
   alTerminar,
 }: {
   producto: ProductoCable
+  pendiente?: PendienteInventariarCable | null
+  alCompletar?: (producto: ProductoCable) => void
   alTerminar: () => void
 }) {
   const ingreso = useInventario((estado) => estado.ingreso)
+  const cargar = useInventario((estado) => estado.cargar)
   const [lugares, setLugares] = useState<UbicacionCable[]>([])
-  const [ubicacionUuid, setUbicacionUuid] = useState<string>('')
-  const [cantidadTexto, setCantidadTexto] = useState('')
+  const [ubicacionUuid, setUbicacionUuid] = useState<string>(pendiente?.destino_uuid ?? '')
+  const [cantidadTexto, setCantidadTexto] = useState(pendiente?.cantidad_sugerida ?? '')
+  const [regaloTexto, setRegaloTexto] = useState('')
   const [escaneados, setEscaneados] = useState(0)
-  const [venceEl, setVenceEl] = useState('')
+  const [venceEl, setVenceEl] = useState(pendiente?.vence_el ?? '')
   const [nota, setNota] = useState('')
+  const [guardando, setGuardando] = useState(false)
   const [avisoCodigo, setAvisoCodigo] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
+
+  useEffect(() => {
+    setUbicacionUuid(pendiente?.destino_uuid ?? '')
+    setCantidadTexto(pendiente?.cantidad_sugerida ?? '')
+    setVenceEl(pendiente?.vence_el ?? '')
+    setRegaloTexto('')
+    setEscaneados(0)
+    setError(null)
+  }, [
+    pendiente?.uuid,
+    pendiente?.destino_uuid,
+    pendiente?.cantidad_sugerida,
+    pendiente?.vence_el,
+    producto.uuid,
+  ])
 
   useEffect(() => {
     pedir<UbicacionCable[]>('GET', '/api/inventario/ubicaciones')
       .then((lista) => {
         const activos = lista.filter((u) => u.activa)
         setLugares(activos)
-        if (activos.length === 1) setUbicacionUuid(activos[0].uuid)
+        if (!pendiente?.destino_uuid && activos.length === 1) setUbicacionUuid(activos[0].uuid)
       })
       .catch(() => setLugares([]))
-  }, [])
+  }, [pendiente?.destino_uuid])
 
   const nombreLugar = (lugar: UbicacionCable): string => {
     if (lugar.nivel === 'puesto') return `${lugar.corto} · ${lugar.nombre}`
@@ -73,7 +100,7 @@ export function InventariarEnStand({
     setEscaneados((n) => n + 1)
   }
 
-  const guardar = (evento: FormEvent) => {
+  const guardar = async (evento: FormEvent) => {
     evento.preventDefault()
     setError(null)
     if (lugares.length > 0 && !ubicacionUuid) {
@@ -81,6 +108,38 @@ export function InventariarEnStand({
     }
     const milesimas = leerCantidadEscrita(cantidadTexto)
     if (!milesimas) return setError('Escribe o escanea cuántas unidades entran a este stand.')
+    if (pendiente) {
+      const regaloLimpio = regaloTexto.trim()
+      const regaloMilesimas = regaloLimpio ? leerCantidadEscrita(regaloLimpio) : 0
+      if (regaloLimpio && !regaloMilesimas) {
+        return setError('Escribe una cantidad válida de regalo o déjalo vacío.')
+      }
+      setGuardando(true)
+      try {
+        const cuerpo: CompletarPendienteEntradaCable = {
+          cantidad: aCantidad(milesimas),
+          cantidad_regalo: regaloMilesimas ? aCantidad(regaloMilesimas) : null,
+          ubicacion_uuid: ubicacionUuid || null,
+          vence_el: venceEl || null,
+          producto_uuid: producto.uuid,
+          nota: nota.trim() || null,
+        }
+        const actualizado = await pedir<ProductoCable>(
+          'POST',
+          `/api/inventario/pendientes/${pendiente.uuid}/completar`,
+          cuerpo,
+        )
+        await cargar().catch(() => {})
+        setHecho(`Regularizado: ${formatearCantidad(milesimas, producto.unidad)} de ${producto.nombre}.`)
+        alCompletar?.(actualizado)
+        alTerminar()
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo completar el pendiente.')
+      } finally {
+        setGuardando(false)
+      }
+      return
+    }
     void ingreso(
       producto.uuid,
       milesimas,
@@ -99,7 +158,14 @@ export function InventariarEnStand({
   return (
     <Tarjeta aiId="inventario.inventariar-tarjeta" className={estilos.tarjeta}>
       <form className={estilos.formulario} onSubmit={guardar} data-ai-id="inventario.inventariar-form">
-        <TituloSeccion>{`Inventariar: ${producto.nombre}`}</TituloSeccion>
+        <TituloSeccion>
+          {pendiente
+            ? `Ubicar compra: ${producto.nombre} (${pendiente.proveedor_nombre})`
+            : `Inventariar: ${producto.nombre}`}
+        </TituloSeccion>
+        {pendiente?.cantidad_pedida && (
+          <Nota>{`Pedido registrado: ${pendiente.cantidad_pedida}. Confirma cuánto ingresas y agrega si vino regalo.`}</Nota>
+        )}
         {error && <Aviso tipo="error">{error}</Aviso>}
         {avisoCodigo && <Aviso tipo="pendiente">{avisoCodigo}</Aviso>}
         {hecho && <Aviso tipo="exito">{hecho}</Aviso>}
@@ -172,6 +238,17 @@ export function InventariarEnStand({
               alCambiar={setVenceEl}
             />
           </div>
+          {pendiente && (
+            <Campo
+              id="inv-regalo"
+              aiId="inventario.inv-regalo"
+              etiqueta="¿Vino regalo o yapa del proveedor?"
+              ayuda="Opcional: se registra aparte como bonificación sin costo"
+              valor={regaloTexto}
+              alCambiar={setRegaloTexto}
+              inputMode="decimal"
+            />
+          )}
           <Campo
             id="inv-nota"
             aiId="inventario.inv-nota"
@@ -184,8 +261,8 @@ export function InventariarEnStand({
         </div>
 
         <div className={estilos.acciones}>
-          <Boton aiId="inventario.inv-guardar" tipo="submit">
-            Guardar inventariado
+          <Boton aiId="inventario.inv-guardar" tipo="submit" deshabilitado={guardando}>
+            {guardando ? 'Guardando…' : 'Guardar inventariado'}
           </Boton>
           <Boton aiId="inventario.inv-cancelar" variante="discreto" onClick={alTerminar}>
             Cancelar

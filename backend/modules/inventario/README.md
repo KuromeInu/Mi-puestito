@@ -19,6 +19,8 @@ transacción que la venta, dentro de un SAVEPOINT (si falla, la venta se guarda 
 - **`traslados`** e **`items_traslado`** (D-57): de dónde a dónde, quién y qué productos. Cada item genera dos
   movimientos `traslado` con el mismo `origen_ref` (el uuid del item): `traslado_salida` (−) en el origen y
   `traslado_entrada` (+) en el destino. Suman cero: el total no cambia.
+- **`pendientes_inventariar`**: recepciones de Compras que llegaron sin cantidad en stock (o de un producto que aún
+  no existía) y esperan ubicarse en su stand. Al completarlos, admiten `cantidad_regalo` (bonificación/yapa sin costo).
 
 Reglas clave:
 
@@ -59,6 +61,10 @@ Reglas clave:
 | `GET /api/inventario/ubicaciones/codigo/{codigo}` | Lo que dice un QR |
 | `POST /api/inventario/ubicaciones`, `PATCH …/{uuid}` | Crear o cambiar un puesto (dueño) o un estante (gestor) |
 | `GET /api/inventario/descuadres`, `/conciliacion` | Stock negativo; control interno (siempre vacío) |
+| `GET /api/inventario/pendientes` | Recepciones pendientes de ubicar en stand (`cantidad_sugerida`, `en_negativo`) |
+| `POST /api/inventario/pendientes/{uuid}/completar` | Ubica en stand (`COMPRA`) y suma regalo/yapa opcional (`INGRESO`, causa `bonificacion`) |
+| `POST /api/inventario/pendientes/{uuid}/descartar` | Omite un pendiente de la lista (idempotente) |
+| `GET /api/inventario/sugerencias-negativos` | Cruza stock negativo contra recepciones pendientes y pedidos cercanos de Compras |
 
 **Permisos** (ADR-059): consultar, cualquier rol. Productos, conteos, ingresos, salidas, traslados y estantes: gestor o
 dueño. Crear puestos y cambiar sus interruptores (`vende`, `almacena`, `activa`): solo el dueño. Quien solo vende recibe
@@ -69,8 +75,8 @@ dueño. Crear puestos y cambiar sus interruptores (`vende`, `almacena`, `activa`
 Tiene pantalla (`frontend/src/modules/inventario/`) y el Asistente puede ofrecer el botón "Ir a Inventario", pero el
 stock aún no entra en su contexto: ante "¿cuánto arroz me queda?" dice que no lo sabe. Nunca hace un ajuste por su cuenta.
 Suscriptores: `venta.item_registrado` (descuenta del `puesto_uuid` de la venta), `venta.item_anulado` (devuelve al mismo
-lugar de donde salió) y `compra.item_recibido` (solo con cantidad; entra en `destino_uuid` o en el primer puesto que
-almacena). Publica `aviso.nuevo` (traslado, traer de otro puesto, pérdida): si el módulo Avisos no está, no pasa nada.
+lugar de donde salió) y `compra.item_recibido` (con cantidad entra directo en `destino_uuid` o el primer puesto que
+almacena; sin cantidad o con producto inexistente registra un `PendienteInventariar` para ubicar luego). Publica `aviso.nuevo` (traslado, traer de otro puesto, pérdida): si el módulo Avisos no está, no pasa nada.
 
 ## Costo, vencimiento y código (D-22)
 

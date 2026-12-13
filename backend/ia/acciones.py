@@ -65,6 +65,7 @@ APARTADOS = {
     "gastos.anotar": ("gastos", "el botón Anotar un gasto"),
     "inventario.buscar": ("inventario", "el buscador de productos"),
     "inventario.solo-poco": ("inventario", "el botón de lo que se está acabando"),
+    "inventario.pendientes": ("inventario", "los pendientes de inventariar"),
 }
 
 MAX_ACCIONES = 2

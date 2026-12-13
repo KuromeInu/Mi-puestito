@@ -253,6 +253,22 @@ function ContenidoCaja({ resumen }: { resumen: ResumenCaja }) {
           )}
         </div>
       )}
+      {resumen.pendientesInventariar > 0 && puedeVerProductos && (
+        <div className={estilos.filaAviso}>
+          <Aviso tipo="pendiente" aiId="dashboard.pendientes-inventariar">
+            {resumen.pendientesInventariar === 1
+              ? 'Un producto recibido espera ubicarse en su stand.'
+              : `${resumen.pendientesInventariar} productos recibidos esperan ubicarse en su stand.`}
+          </Aviso>
+          <Boton
+            aiId="dashboard.ir-pendientes-inventariar"
+            variante="secundario"
+            onClick={() => irA('inventario')}
+          >
+            Ubicar en Productos
+          </Boton>
+        </div>
+      )}
 
       <TituloSeccion>Órdenes abiertas ahora</TituloSeccion>
       {resumen.ordenesActivas.length === 0 ? (

@@ -428,3 +428,106 @@ def test_kardex_diario_cruza_fecha_hora_stand_usuario_y_dimension(api):
     assert venta_fila["ubicacion_nombre"] == ubicacion["nombre"]
     assert venta_fila["usuario"] is not None
     assert len(venta_fila["hora"]) == 8  # HH:MM:SS
+
+
+def test_recepcion_sin_cantidad_crea_pendiente_y_completa_con_regalo(api):
+    leche = crear_producto(api, nombre="Leche Gloria", unidad="unidad", stock="2")
+    ubicacion = api.get("/api/inventario/ubicaciones").json()[0]
+    prov = api.post(
+        "/api/compras/proveedores",
+        json={"uuid": nuevo(), "nombre": "Gloria Distribuidora"},
+    ).json()
+    orden = api.post(
+        "/api/compras/ordenes",
+        json={
+            "uuid": nuevo(),
+            "proveedor_uuid": prov["uuid"],
+            "items": [
+                {
+                    "uuid": nuevo(),
+                    "nombre_producto": "Leche Gloria",
+                    "cantidad": "10 unidades",
+                    "monto": "40.00",
+                }
+            ],
+        },
+    ).json()["orden"]
+
+    rec = api.post(
+        f"/api/compras/ordenes/{orden['uuid']}/recepcion",
+        json={"items": [{"item_uuid": orden["items"][0]["uuid"], "estado": "recibido"}]},
+    )
+    assert rec.status_code == 200
+
+    resumen = api.get("/api/dashboard/resumen").json()
+    assert resumen["pendientes_inventariar"] == 1
+
+    pendientes = api.get("/api/inventario/pendientes").json()
+    assert len(pendientes) == 1
+    assert pendientes[0]["nombre_producto"] == "Leche Gloria"
+    assert pendientes[0]["cantidad_sugerida"] == "10"
+
+    comp = api.post(
+        f"/api/inventario/pendientes/{pendientes[0]['uuid']}/completar",
+        json={
+            "cantidad": "10",
+            "cantidad_regalo": "2",
+            "ubicacion_uuid": ubicacion["uuid"],
+        },
+    )
+    assert comp.status_code == 200
+    assert comp.json()["stock_actual"] == "14.000"
+    assert comp.json()["costo_ultimo"] == "4.00"  # 40.00 ÷ 10 pagadas, el regalo no diluye costo
+    assert api.get("/api/inventario/pendientes").json() == []
+    assert api.get("/api/dashboard/resumen").json()["pendientes_inventariar"] == 0
+
+    movs = api.get(f"/api/inventario/productos/{leche}/movimientos").json()
+    assert any(m["motivo"] == "compra" and m["delta"] == "10.000" for m in movs)
+    assert any(
+        m["motivo"] == "ingreso" and m["causa"] == "bonificacion" and m["delta"] == "2.000"
+        for m in movs
+    )
+
+
+def test_sugerencias_negativos_cruza_pendiente_y_pedido_cercano(api):
+    from fechas import dia_peruano
+
+    arroz = crear_producto(api, nombre="Arroz Extra", unidad="kg", stock="0")
+    vender(api, arroz, "3")
+    prov = api.post(
+        "/api/compras/proveedores",
+        json={"uuid": nuevo(), "nombre": "Molino Sur"},
+    ).json()
+    orden = api.post(
+        "/api/compras/ordenes",
+        json={
+            "uuid": nuevo(),
+            "proveedor_uuid": prov["uuid"],
+            "fecha_estimada_llegada": dia_peruano().isoformat(),
+            "items": [
+                {
+                    "uuid": nuevo(),
+                    "nombre_producto": "Arroz Extra",
+                    "cantidad": "25 kg",
+                    "monto": "80.00",
+                }
+            ],
+        },
+    ).json()["orden"]
+
+    sug_orden = api.get("/api/inventario/sugerencias-negativos").json()
+    assert len(sug_orden) == 1
+    assert sug_orden[0]["producto_uuid"] == arroz
+    assert sug_orden[0]["estado_pedido"] == "pendiente"
+    assert sug_orden[0]["pendiente_uuid"] is None
+
+    rec = api.post(
+        f"/api/compras/ordenes/{orden['uuid']}/recepcion",
+        json={"items": [{"item_uuid": orden["items"][0]["uuid"], "estado": "recibido"}]},
+    )
+    assert rec.status_code == 200
+
+    sug_pend = api.get("/api/inventario/sugerencias-negativos").json()
+    assert len(sug_pend) == 1
+    assert sug_pend[0]["estado_pedido"] == "pendiente_inventariar"
+    assert sug_pend[0]["pendiente_uuid"] is not None
