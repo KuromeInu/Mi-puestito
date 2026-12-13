@@ -17,6 +17,18 @@ palabras ("La balanza no respondió…") y la venta sigue.
 
 El peso llena la cantidad como sugerencia: se puede corregir. Si la balanza todavía se movía, se pide volver a pesar.
 
+## Escanear un producto (`EscanearProducto`)
+
+Donde se elige o se escribe un producto hay un botón para escanear su código de barras con la cámara: Ventas (Producto),
+Compras (Nuevo pedido, «Escanear lo que llegó» y «¿Qué llegó en su lugar?»), Inventario y Gestión. Busca el código en
+`codigo_barras` y entrega ese producto; en Ventas queda elegido con su precio. Si ningún producto lo tiene dice «No tengo
+ese código (…). ¿Lo creas en Productos?» y el botón **Crear en Productos** lleva a Inventario, donde el código se escanea
+al crear el producto y queda guardado. El lector USB «escribe» el código en el campo Producto de Ventas: con Enter elige
+ese producto. El botón de cámara solo aparece donde el navegador trae lector (`BarcodeDetector`, D-30).
+
+`data-ai-id`: `<prefijo>.producto.escanear`, `compras.item-escanear`, `compras.recepcion-escanear`,
+`compras.sustituto-escanear-<uuid>`; el aviso `<id>-no-existe` y su botón `<id>-crear`.
+
 ## Cómo debe interactuar la IA
 
 Puede señalar estos botones y explicar qué hacer si un equipo no responde. Nunca pesa ni imprime por su cuenta.

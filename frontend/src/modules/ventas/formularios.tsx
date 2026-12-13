@@ -21,6 +21,7 @@ import {
   useInventario,
 } from '../inventario/almacen'
 import { kilosParaEscribir, usePerifericos } from '../perifericos/almacen'
+import { EscanearProducto, buscarPorCodigo } from '../perifericos/EscanearProducto'
 import { ordenarMasVendidos, useVentas } from './almacen'
 import estilos from './Ventas.module.css'
 
@@ -187,6 +188,9 @@ export function FormularioProducto({
 
   const enviar = (evento: React.FormEvent) => {
     evento.preventDefault()
+    // El lector USB «escribe» el código en Producto y pulsa Enter: se elige ese producto
+    const porCodigo = elegido ? undefined : buscarPorCodigo(productos, nombre)
+    if (porCodigo) return elegir(porCodigo)
     const centimos = leerMontoEscrito(monto)
     if (!nombre.trim()) return setError('Escribe qué producto vendiste.')
     let producto: { uuid: string; milesimas: number } | undefined
@@ -242,6 +246,11 @@ export function FormularioProducto({
             referencia={campoProducto}
           />
           <BotonDictado aiId={`${prefijo}.producto.hablar`} alEscuchar={setNombre} alTerminar={setNombre} />
+          <EscanearProducto
+            aiId={`${prefijo}.producto.escanear`}
+            productos={productos}
+            alEncontrar={elegir}
+          />
         </div>
       )}
       {visibles.length > 0 && (

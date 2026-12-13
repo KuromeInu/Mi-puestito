@@ -12,6 +12,9 @@ import {
 } from '../../api/contrato'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { usePuesto } from '../../stores/puesto'
+import { useSesion } from '../../stores/sesion'
+import { useInventario } from '../inventario/almacen'
+import { EscanearProducto } from '../perifericos/EscanearProducto'
 import { diaPeruano, useCompras, type EntradaRecepcion, type ItemNuevo } from './almacen'
 import estilos from './Compras.module.css'
 import { Pantalla } from '../../ui/Pantalla'
@@ -191,6 +194,14 @@ export function NuevoPedido({ alTerminar }: { alTerminar: () => void }) {
   const [monto, setMonto] = useState('')
   const [fecha, setFecha] = useState(diaPeruano(1))
   const [error, setError] = useState<string | null>(null)
+  // Para reconocer el código escaneado (lo guardado en el dispositivo vale sin red)
+  const proyecto = useSesion((estado) => estado.proyecto)
+  const productosInventario = useInventario((estado) => estado.productos)
+  const proyectoInventario = useInventario((estado) => estado.proyecto)
+  const iniciarInventario = useInventario((estado) => estado.iniciar)
+  useEffect(() => {
+    if (proyecto && proyectoInventario !== proyecto) void iniciarInventario(proyecto).catch(() => {})
+  }, [proyecto, proyectoInventario, iniciarInventario])
 
   useEffect(() => {
     if (!proveedor) return
@@ -282,6 +293,11 @@ export function NuevoPedido({ alTerminar }: { alTerminar: () => void }) {
                 etiqueta="Producto"
                 valor={nombre}
                 alCambiar={setNombre}
+              />
+              <EscanearProducto
+                aiId="compras.item-escanear"
+                productos={productosInventario}
+                alEncontrar={(producto) => setNombre(producto.nombre)}
               />
               <Campo
                 id="item-cantidad"
@@ -387,6 +403,7 @@ export function NuevoPedido({ alTerminar }: { alTerminar: () => void }) {
 interface ProductoInventario {
   nombre: string
   unidad: string
+  codigo_barras: string | null
 }
 
 interface Marca {
@@ -415,6 +432,7 @@ export function ChecklistRecepcion({
   const [lugares, setLugares] = useState<UbicacionCable[]>([])
   const [destino, setDestino] = useState<string | null>(usePuesto.getState().puestoUuid)
   const [error, setError] = useState<string | null>(null)
+  const [escaneado, setEscaneado] = useState<string | null>(null)
 
   // Lo ya confirmado en una llegada anterior no se vuelve a preguntar
   const porConfirmar = orden.items.filter((item) => item.estado_recepcion === 'pendiente')
@@ -511,6 +529,26 @@ export function ChecklistRecepcion({
         </fieldset>
       )}
 
+      <div className={estilos.bloque} data-ai-id="compras.recepcion-escaneo">
+        <EscanearProducto
+          aiId="compras.recepcion-escanear"
+          etiqueta="Escanear lo que llegó"
+          productos={enInventario}
+          alEncontrar={(producto) => {
+            const item = porConfirmar.find(
+              (i) => i.nombre_producto.trim().toLowerCase() === producto.nombre.trim().toLowerCase(),
+            )
+            if (item) cambiar(item.uuid, { estado: 'recibido' })
+            setEscaneado(
+              item
+                ? `${producto.nombre}: marcado como «Llegó».`
+                : `${producto.nombre} no está en este pedido. Si llegó en lugar de otro, marca ese otro como «Cambió».`,
+            )
+          }}
+        />
+        {escaneado && <Nota>{escaneado}</Nota>}
+      </div>
+
       {porConfirmar.map((item) => {
         const marca = marcaDe(item.uuid)
         const nombreFinal = marca.estado === 'cambiado' ? marca.sustituto : item.nombre_producto
@@ -576,6 +614,11 @@ export function ChecklistRecepcion({
                   etiqueta="¿Qué llegó en su lugar?"
                   valor={marca.sustituto}
                   alCambiar={(valor) => cambiar(item.uuid, { sustituto: valor })}
+                />
+                <EscanearProducto
+                  aiId={`compras.sustituto-escanear-${item.uuid}`}
+                  productos={enInventario}
+                  alEncontrar={(producto) => cambiar(item.uuid, { sustituto: producto.nombre })}
                 />
                 <Campo
                   id={`monto-sustituto-${item.uuid}`}

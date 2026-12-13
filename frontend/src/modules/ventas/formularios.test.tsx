@@ -256,3 +256,28 @@ describe('FormularioProducto: foco con teclado (Orden 15, N6)', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Producto'))
   })
 })
+
+describe('FormularioProducto: código de barras (pedido del owner)', () => {
+  beforeEach(() => {
+    const conCodigo = { ...producto('Arroz Costeño', 'u-arroz', '4.20'), codigo_barras: '7750885012345' }
+    useInventario.setState({
+      proyecto: 'demo',
+      productos: [conCodigo, ...CATALOGO.filter((p) => p.uuid !== 'u-arroz')],
+      desdeDispositivo: true,
+    })
+    useVentas.setState({ proyecto: 'demo', usoProductos: {} })
+  })
+
+  afterEach(cleanup)
+
+  it('el lector USB escribe el código en «Producto» y con Enter elige ese producto con su precio', () => {
+    const alAgregar = vi.fn()
+    render(<FormularioProducto prefijo="orden-1" alAgregar={alAgregar} />)
+    const campo = screen.getByLabelText('Producto')
+    fireEvent.change(campo, { target: { value: '7750885012345' } })
+    fireEvent.submit(campo.closest('form') as HTMLFormElement)
+    expect(alAgregar).not.toHaveBeenCalled()
+    expect(screen.getByText('Arroz Costeño')).toBeDefined()
+    expect(screen.getByText(/quedan 10 kg/)).toBeDefined()
+  })
+})
