@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Boton, Nota } from '../../ui/componentes'
 import { Icono } from '../../ui/iconos'
-import { activarFlashPorDefecto, type ControlFlash } from './linterna'
+import {
+  activarFlashPorDefecto,
+  configurarOpticaEscaneo,
+  type ControlFlash,
+  type ControlOptica,
+} from './linterna'
 import estilos from './EscanearCodigo.module.css'
 
 /**
@@ -42,6 +47,7 @@ export function EscanearCodigo({
   etiqueta = 'Escanear con la cámara',
   mantenerAbierto = false,
   resumenContinuo,
+  mostrarTexto = false,
 }: {
   aiId: string
   /** El código leído, sin espacios a los lados */
@@ -51,6 +57,8 @@ export function EscanearCodigo({
   mantenerAbierto?: boolean
   /** Conteo o mensaje en vivo visible mientras `mantenerAbierto` está activo */
   resumenContinuo?: string
+  /** True cuando el botón vive en una fila de acciones con texto visible junto al ícono */
+  mostrarTexto?: boolean
 }) {
   const [abierto, setAbierto] = useState(false)
   if (!escanerSoportado()) return null
@@ -58,13 +66,14 @@ export function EscanearCodigo({
     <>
       <button
         type="button"
-        className={estilos.botonIcono}
+        className={mostrarTexto ? `${estilos.botonIcono} ${estilos.botonTexto}` : estilos.botonIcono}
         data-ai-id={aiId}
         aria-label={etiqueta}
         title={etiqueta}
         onClick={() => setAbierto(true)}
       >
         <Icono nombre="codigoBarras" tamano="1.6rem" />
+        {mostrarTexto && <span>{etiqueta}</span>}
       </button>
       {abierto && (
         <VisorCamara
@@ -101,6 +110,9 @@ function VisorCamara({
   const [aviso, setAviso] = useState<string | null>(null)
   const [controlFlash, setControlFlash] = useState<ControlFlash | null>(null)
   const [flashActivo, setFlashActivo] = useState(false)
+  const [controlOptica, setControlOptica] = useState<ControlOptica | null>(null)
+  const [zoomActivo, setZoomActivo] = useState(false)
+  const [enfoqueCerca, setEnfoqueCerca] = useState(false)
   const llamadas = useRef({ alEncontrar })
   llamadas.current = { alEncontrar }
   const ultimoCodigo = useRef<{ codigo: string; instante: number }>({ codigo: '', instante: 0 })
@@ -110,6 +122,8 @@ function VisorCamara({
     let reloj: ReturnType<typeof setTimeout> | null = null
     let detenerZxing: (() => void) | null = null
     let activo = true
+    let cuadro = 0
+    const canvasRoi = document.createElement('canvas')
     const Detector = detectorDelNavegador()
     const detector = Detector ? new Detector({ formats: FORMATOS }) : null
 
@@ -132,8 +146,21 @@ function VisorCamara({
       llamadas.current.alEncontrar(limpio)
     }
 
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    const abrirCamara = async (): Promise<MediaStream> => {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        })
+      } catch {
+        return navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        })
+      }
+    }
+
+    abrirCamara()
       .then(async (abierto) => {
         flujo = abierto
         if (!activo || !video.current) {
@@ -144,16 +171,38 @@ function VisorCamara({
         elementoVideo.srcObject = abierto
         await elementoVideo.play().catch(() => {})
         const control = await activarFlashPorDefecto(abierto)
+        const optica = await configurarOpticaEscaneo(abierto)
         if (activo) {
           setControlFlash(control)
           setFlashActivo(control.flashActivo)
+          setControlOptica(optica)
+          setZoomActivo(optica.zoomActivo)
         }
 
         if (detector) {
           const buscar = async () => {
             if (!activo || !video.current) return
             try {
-              const [hallado] = await detector.detect(video.current)
+              const v = video.current
+              let fuente: HTMLVideoElement | HTMLCanvasElement = v
+              // En 2 de cada 3 cuadros recorta al centro (ignora textos distractores alrededor del barcode)
+              if (cuadro % 3 !== 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+                const rw = Math.round(v.videoWidth * 0.78)
+                const rh = Math.round(v.videoHeight * 0.48)
+                const rx = Math.round((v.videoWidth - rw) / 2)
+                const ry = Math.round((v.videoHeight - rh) / 2)
+                if (canvasRoi.width !== rw || canvasRoi.height !== rh) {
+                  canvasRoi.width = rw
+                  canvasRoi.height = rh
+                }
+                const ctx = canvasRoi.getContext('2d')
+                if (ctx) {
+                  ctx.drawImage(v, rx, ry, rw, rh, 0, 0, rw, rh)
+                  fuente = canvasRoi
+                }
+              }
+              cuadro += 1
+              const [hallado] = await detector.detect(fuente as HTMLVideoElement)
               if (hallado?.rawValue.trim()) {
                 entregar(hallado.rawValue)
                 if (!mantenerAbierto) return
@@ -197,6 +246,22 @@ function VisorCamara({
     setFlashActivo(siguiente ? aplicado : false)
   }
 
+  const alternarZoom = async () => {
+    if (!controlOptica) return
+    setZoomActivo(await controlOptica.alternarZoom())
+  }
+
+  const alternarMacro = async () => {
+    if (!controlOptica) return
+    if (enfoqueCerca) {
+      await controlOptica.reenfocar()
+      setEnfoqueCerca(false)
+    } else {
+      const aplicado = await controlOptica.alternarEnfoqueCerca()
+      setEnfoqueCerca(aplicado)
+    }
+  }
+
   return (
     <div className={estilos.fondo}>
       <div
@@ -214,13 +279,40 @@ function VisorCamara({
             {aviso}
           </p>
         ) : (
-          <video ref={video} className={estilos.video} muted playsInline aria-label="Lo que ve la cámara" />
+          <div className={estilos.marcoVideo} onClick={() => void controlOptica?.reenfocar()}>
+            <video ref={video} className={estilos.video} muted playsInline aria-label="Lo que ve la cámara" />
+            <div className={estilos.guiaEscaneo} aria-hidden="true" />
+          </div>
+        )}
+        {!aviso && (
+          <Nota>
+            Centra el código dentro del recuadro (a unos 15–20 cm). Toca la imagen si se ve borroso.
+          </Nota>
         )}
         {resumenContinuo && <Nota>{resumenContinuo}</Nota>}
         <div className={estilos.accionesVisor}>
           {controlFlash?.soportaFlash && !aviso && (
             <Boton aiId={`${aiId}-flash`} variante="secundario" onClick={() => void alternarFlash()}>
               {flashActivo ? 'Apagar flash' : 'Encender flash'}
+            </Boton>
+          )}
+          {controlOptica?.soportaZoom && !aviso && (
+            <Boton aiId={`${aiId}-zoom`} variante="secundario" onClick={() => void alternarZoom()}>
+              {zoomActivo ? 'Zoom 1×' : 'Zoom 2×'}
+            </Boton>
+          )}
+          {controlOptica?.soportaEnfoque && !aviso && (
+            <Boton
+              aiId={`${aiId}-reenfocar`}
+              variante="secundario"
+              onClick={() => void controlOptica.reenfocar()}
+            >
+              Reenfocar
+            </Boton>
+          )}
+          {controlOptica?.soportaMacro && !aviso && (
+            <Boton aiId={`${aiId}-macro`} variante="secundario" onClick={() => void alternarMacro()}>
+              {enfoqueCerca ? 'Autoenfoque' : 'Enfoque cerca'}
             </Boton>
           )}
           <button

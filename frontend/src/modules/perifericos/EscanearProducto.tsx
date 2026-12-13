@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavegacion } from '../../stores/navegacion'
+import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Boton, Nota } from '../../ui/componentes'
 import { EscanearCodigo } from './EscanearCodigo'
 
@@ -35,6 +36,8 @@ export function EscanearProducto<P extends ConCodigo>({
   alEncontrar: (producto: P) => void
   etiqueta?: string
 }) {
+  const rol = useSesion((estado) => estado.rol)
+  const puedeCrear = rol === null || rolAlcanza(rol, 'gestor')
   const [noExiste, setNoExiste] = useState<string | null>(null)
   return (
     <>
@@ -49,14 +52,20 @@ export function EscanearProducto<P extends ConCodigo>({
       />
       {noExiste && (
         <div data-ai-id={`${aiId}-no-existe`}>
-          <Nota>{`No tengo ese código (${noExiste}). ¿Lo creas en Productos?`}</Nota>
-          <Boton
-            aiId={`${aiId}-crear`}
-            variante="discreto"
-            onClick={() => useNavegacion.getState().irA('inventario')}
-          >
-            Crear en Productos
-          </Boton>
+          <Nota>
+            {puedeCrear
+              ? `No tengo ese código (${noExiste}). ¿Lo creas en Productos?`
+              : `No tengo ese código (${noExiste}). Pídele al encargado que lo registre en Productos.`}
+          </Nota>
+          {puedeCrear && (
+            <Boton
+              aiId={`${aiId}-crear`}
+              variante="discreto"
+              onClick={() => useNavegacion.getState().irA('inventario')}
+            >
+              Crear en Productos
+            </Boton>
+          )}
         </div>
       )}
     </>

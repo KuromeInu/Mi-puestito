@@ -60,4 +60,15 @@ describe('probar micrófono y cámara (owner, 2026-12-12)', () => {
     expect(aviso.textContent).toMatch(/servidor/i)
     expect(aviso.textContent).not.toMatch(/Ajustes del teléfono|Configuración de sitios/)
   })
+
+  it('pone Probar el micrófono, Probar la cámara y Calibrar enfoque con código en una fila', () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true,
+    })
+    render(<ProbarPermisos />)
+    const fila = screen.getByRole('button', { name: 'Probar el micrófono' }).parentElement
+    expect(fila?.contains(screen.getByRole('button', { name: 'Probar la cámara' }))).toBe(true)
+    expect(fila?.contains(screen.getByRole('button', { name: 'Calibrar enfoque con código' }))).toBe(true)
+  })
 })

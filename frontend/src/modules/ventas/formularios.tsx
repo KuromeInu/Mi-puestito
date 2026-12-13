@@ -9,10 +9,9 @@ import {
   type ProductoCable,
 } from '../../api/contrato'
 import { ConfirmacionCobro, useAjustes } from '../ajustes'
-import { useDictado } from '../../componentes/asistente/dictado'
 import { useCorregir } from '../../stores/corregir'
 import { useSesion } from '../../stores/sesion'
-import { Aviso, Boton, Campo, Nota, Tarjeta } from '../../ui/componentes'
+import { Boton, Campo, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
 import { useConsultaVentana } from '../../ui/useConsultaVentana'
 import {
   aMilesimas,
@@ -40,44 +39,6 @@ const MAX_SUGERENCIAS = 4
  */
 export const CON_TECLADO = '(pointer: fine)'
 const MAX_MAS_VENDIDOS = 6
-
-/** Botón «Hablar» reutilizando el dictado del navegador (solo aparece si el navegador lo soporta). */
-function BotonDictado({
-  aiId,
-  alEscuchar,
-  alTerminar,
-}: {
-  aiId: string
-  alEscuchar: (texto: string) => void
-  alTerminar: (texto: string) => void
-}) {
-  const dictado = useDictado({ alEscuchar, alTerminar })
-  if (!dictado.soportado) return null
-
-  return (
-    <div className={estilos.dictado}>
-      <Boton
-        aiId={aiId}
-        variante="secundario"
-        deshabilitado={dictado.pidiendoPermiso}
-        presionado={dictado.escuchando}
-        onClick={dictado.escuchando ? dictado.detener : dictado.empezar}
-      >
-        {dictado.escuchando
-          ? 'Dejar de escuchar'
-          : dictado.pidiendoPermiso
-            ? 'Abriendo micrófono…'
-            : 'Hablar'}
-      </Boton>
-      {dictado.escuchando && <Nota>{dictado.oyendo ? 'Te oigo…' : 'Te escucho… habla ahora'}</Nota>}
-      {dictado.aviso && (
-        <Aviso tipo="pendiente" aiId={`${aiId}.aviso`}>
-          {dictado.aviso}
-        </Aviso>
-      )}
-    </div>
-  )
-}
 
 /**
  * Producto vendido. Si coincide con uno del inventario, se puede elegir: entonces la
@@ -314,49 +275,66 @@ export function FormularioProducto({
         </div>
       )}
       <div className={estilos.filaCampos}>
-        <Campo
-          id={`${prefijo}-cantidad`}
-          aiId={`${prefijo}.cantidad`}
-          etiqueta={elegido ? `¿Cuántos ${unidadEnPlural(elegido.unidad)}?` : 'Cantidad (opcional)'}
-          ayuda={elegido ? 'Se descuenta del inventario' : 'Por ejemplo: 2 kg'}
-          valor={cantidad}
-          alCambiar={cambiarCantidad}
-          autoComplete="off"
-          inputMode={elegido ? 'decimal' : undefined}
-          maxLength={60}
-        />
-        <div className={estilos.campoConDictado}>
-          <Campo
-            id={`${prefijo}-monto`}
-            aiId={`${prefijo}.monto`}
-            etiqueta="Monto en soles"
-            ayuda={
-              elegido?.precio_venta
-                ? 'Calculado con el precio; puedes cambiarlo'
-                : 'Lo que cobras por este producto'
-            }
-            valor={monto}
-            alCambiar={(valor) => {
-              setMonto(valor)
-              setMontoEscrito(true)
-            }}
-            inputMode="decimal"
-            autoComplete="off"
-            error={error}
-          />
-          <BotonDictado
-            aiId={`${prefijo}.monto.hablar`}
-            alEscuchar={(valor) => {
-              setMonto(valor)
-              setMontoEscrito(true)
-            }}
-            alTerminar={(valor) => {
-              const centimos = leerMontoEscrito(valor)
-              setMonto(centimos !== null ? aSoles(centimos) : valor)
-              setMontoEscrito(true)
-            }}
-          />
-        </div>
+        {elegido ? (
+          <>
+            <Campo
+              id={`${prefijo}-cantidad`}
+              aiId={`${prefijo}.cantidad`}
+              etiqueta={`¿Cuántos ${unidadEnPlural(elegido.unidad)}?`}
+              ayuda="Se descuenta del inventario"
+              valor={cantidad}
+              alCambiar={cambiarCantidad}
+              autoComplete="off"
+              inputMode="decimal"
+              maxLength={60}
+            />
+            <Campo
+              id={`${prefijo}-monto`}
+              aiId={`${prefijo}.monto`}
+              etiqueta="Monto en soles"
+              ayuda={
+                elegido.precio_venta
+                  ? 'Calculado con el precio; puedes cambiarlo'
+                  : 'Lo que cobras por este producto'
+              }
+              valor={monto}
+              alCambiar={(valor) => {
+                setMonto(valor)
+                setMontoEscrito(true)
+              }}
+              inputMode="decimal"
+              autoComplete="off"
+              error={error}
+            />
+          </>
+        ) : (
+          <>
+            <Campo
+              id={`${prefijo}-monto`}
+              aiId={`${prefijo}.monto`}
+              etiqueta="Monto en soles"
+              ayuda="Lo que cobras por este producto (obligatorio)"
+              valor={monto}
+              alCambiar={(valor) => {
+                setMonto(valor)
+                setMontoEscrito(true)
+              }}
+              inputMode="decimal"
+              autoComplete="off"
+              error={error}
+            />
+            <Campo
+              id={`${prefijo}-cantidad`}
+              aiId={`${prefijo}.cantidad`}
+              etiqueta="Cantidad (opcional)"
+              ayuda="Por ejemplo: 2 kg"
+              valor={cantidad}
+              alCambiar={cambiarCantidad}
+              autoComplete="off"
+              maxLength={60}
+            />
+          </>
+        )}
       </div>
       {hayBalanza && (!elegido || elegido.unidad === 'kg') && (
         <div className={estilos.sugerencias}>
@@ -391,6 +369,7 @@ export function FormularioNuevaOrden({ alTerminar }: { alTerminar: () => void })
           alTerminar()
         }}
       >
+        <TituloSeccion>Nueva orden</TituloSeccion>
         <Campo
           id="nueva-orden-nombre"
           aiId="ventas.nueva-orden.nombre"
@@ -414,10 +393,17 @@ export function FormularioNuevaOrden({ alTerminar }: { alTerminar: () => void })
   )
 }
 
-export function FormularioVentaRapida({ alTerminar }: { alTerminar: () => void }) {
+export function FormularioVentaRapida({
+  alTerminar,
+  alAbrirOrdenNormal,
+}: {
+  alTerminar: () => void
+  alAbrirOrdenNormal?: () => void
+}) {
   const ventaRapida = useVentas((estado) => estado.ventaRapida)
   const [monto, setMonto] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [superaTope, setSuperaTope] = useState(false)
   // Confirmación grande y tope de venta rápida (Orden 11, paso 3)
   const umbral = useAjustes((estado) => estado.umbralConfirmacionCobro)
   const tope = useAjustes((estado) => estado.topeVentaRapida)
@@ -430,9 +416,11 @@ export function FormularioVentaRapida({ alTerminar }: { alTerminar: () => void }
   const botonCobrarYapeRef = useRef<HTMLButtonElement>(null)
 
   const registrar = (metodo: MetodoPago) => {
+    setSuperaTope(false)
     const centimos = leerMontoEscrito(monto)
     if (centimos === null || centimos === 0) return setError('Escribe el monto cobrado, por ejemplo 20')
     if (centimos > tope) {
+      setSuperaTope(true)
       return setError(`El monto supera el tope de ${formatearCentimos(tope)}. Registra una orden normal.`)
     }
     if (centimos >= umbral) {
@@ -448,27 +436,26 @@ export function FormularioVentaRapida({ alTerminar }: { alTerminar: () => void }
     <>
       <Tarjeta aiId="ventas.venta-rapida">
         <div className={estilos.formulario}>
-          <div className={estilos.campoConDictado}>
-            <Campo
-              id="venta-rapida-monto"
-              aiId="ventas.venta-rapida.monto"
-              etiqueta="¿Cuánto cobraste?"
-              ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
-              valor={monto}
-              alCambiar={setMonto}
-              inputMode="decimal"
-              autoFocus
-              error={error}
-            />
-            <BotonDictado
-              aiId="ventas.venta-rapida.monto.hablar"
-              alEscuchar={setMonto}
-              alTerminar={(valor) => {
-                const centimos = leerMontoEscrito(valor)
-                setMonto(centimos !== null ? aSoles(centimos) : valor)
-              }}
-            />
-          </div>
+          <TituloSeccion>Venta rápida</TituloSeccion>
+          <Campo
+            id="venta-rapida-monto"
+            aiId="ventas.venta-rapida.monto"
+            etiqueta="¿Cuánto cobraste?"
+            ayuda="Solo el monto. El detalle lo completas después, cuando tengas un momento."
+            valor={monto}
+            alCambiar={(valor) => {
+              setMonto(valor)
+              setSuperaTope(false)
+            }}
+            inputMode="decimal"
+            autoFocus
+            error={error}
+          />
+          {superaTope && alAbrirOrdenNormal && (
+            <Boton aiId="ventas.venta-rapida.ir-orden" variante="secundario" onClick={alAbrirOrdenNormal}>
+              Abrir una orden normal
+            </Boton>
+          )}
           <div className={estilos.accionesCabecera}>
             <Boton
               referencia={botonCobrarEfectivoRef}
@@ -514,9 +501,11 @@ export function FormularioVentaRapida({ alTerminar }: { alTerminar: () => void }
 export function SelectorCliente({
   alElegir,
   alCancelar,
+  titulo = 'Elegir cliente para fiar',
 }: {
   alElegir: (cliente: ClienteCable) => void
   alCancelar: () => void
+  titulo?: string
 }) {
   const clientes = useVentas((estado) => estado.clientes)
   const buscarClientes = useVentas((estado) => estado.buscarClientes)
@@ -533,24 +522,18 @@ export function SelectorCliente({
   return (
     <Tarjeta aiId="ventas.selector-cliente">
       <div className={estilos.formulario}>
-        <div className={estilos.campoConDictado}>
-          <Campo
-            id="selector-cliente-nombre"
-            aiId="ventas.selector-cliente.buscar"
-            etiqueta="¿A quién le fías?"
-            ayuda="Escribe parte del nombre"
-            valor={buscado}
-            alCambiar={setBuscado}
-            autoFocus
-            autoComplete="off"
-            maxLength={120}
-          />
-          <BotonDictado
-            aiId="ventas.selector-cliente.buscar.hablar"
-            alEscuchar={setBuscado}
-            alTerminar={setBuscado}
-          />
-        </div>
+        <TituloSeccion>{titulo}</TituloSeccion>
+        <Campo
+          id="selector-cliente-nombre"
+          aiId="ventas.selector-cliente.buscar"
+          etiqueta="¿A quién le fías?"
+          ayuda="Escribe parte del nombre"
+          valor={buscado}
+          alCambiar={setBuscado}
+          autoFocus
+          autoComplete="off"
+          maxLength={120}
+        />
         <ul className={estilos.resultados} aria-label="Clientes encontrados">
           {clientes.map((cliente) => (
             <li key={cliente.uuid}>
@@ -569,6 +552,7 @@ export function SelectorCliente({
 
         {registrando ? (
           <>
+            <Nota>Se registrará al cliente con el nombre escrito arriba en «¿A quién le fías?».</Nota>
             <Campo
               id="selector-cliente-telefono"
               aiId="ventas.selector-cliente.telefono"
@@ -578,13 +562,24 @@ export function SelectorCliente({
               inputMode="tel"
               maxLength={20}
             />
-            <Boton
-              aiId="ventas.selector-cliente.guardar"
-              deshabilitado={!buscado.trim()}
-              onClick={() => void crearCliente(buscado.trim(), telefono.trim()).then(alElegir)}
-            >
-              {buscado.trim() ? `Registrar a ${buscado.trim()}` : 'Escribe el nombre para registrarlo'}
-            </Boton>
+            <div className={estilos.accionesCabecera}>
+              <Boton
+                aiId="ventas.selector-cliente.guardar"
+                deshabilitado={!buscado.trim()}
+                onClick={() => void crearCliente(buscado.trim(), telefono.trim()).then(alElegir)}
+              >
+                {buscado.trim()
+                  ? `Registrar a ${buscado.trim()}`
+                  : 'Escribe el nombre arriba para registrarlo'}
+              </Boton>
+              <Boton
+                aiId="ventas.selector-cliente.volver-lista"
+                variante="discreto"
+                onClick={() => setRegistrando(false)}
+              >
+                Volver a la lista
+              </Boton>
+            </div>
           </>
         ) : (
           <Boton

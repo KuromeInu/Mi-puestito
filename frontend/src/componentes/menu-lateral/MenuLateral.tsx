@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NOMBRE_ROL } from '../../api/contrato'
 import { useAvisos } from '../../modules/avisos/almacen'
 import { PANTALLAS, ZONAS, useNavegacion } from '../../stores/navegacion'
@@ -55,6 +55,7 @@ export function MenuLateral() {
   const sinLeer = useAvisos((estado) => estado.sinLeer)
   const esDueno = rolAlcanza(rol ?? 'vendedor', 'dueno')
   const visibles = PANTALLAS.filter((p) => rolAlcanza(rol ?? 'vendedor', p.rol))
+  const [confirmandoSalir, setConfirmandoSalir] = useState(false)
   const panel = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -179,10 +180,36 @@ export function MenuLateral() {
 
         {/* Fuera de la lista que se desplaza: «Salir» siempre a la vista */}
         <div className={estilos.pie}>
-          <button type="button" className={estilos.salir} data-ai-id="menu.salir" onClick={cerrarSesion}>
-            <Icono nombre="salir" tamano="1.4rem" />
-            Salir de este negocio
-          </button>
+          {confirmandoSalir ? (
+            <div className={estilos.pieConfirmar}>
+              <button
+                type="button"
+                className={estilos.salir}
+                data-ai-id="menu.salir-confirmar"
+                onClick={cerrarSesion}
+              >
+                Sí, salir ahora
+              </button>
+              <button
+                type="button"
+                className={estilos.cerrar}
+                data-ai-id="menu.salir-cancelar"
+                onClick={() => setConfirmandoSalir(false)}
+              >
+                Seguir aquí
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={estilos.salir}
+              data-ai-id="menu.salir"
+              onClick={() => setConfirmandoSalir(true)}
+            >
+              <Icono nombre="salir" tamano="1.4rem" />
+              Salir de este negocio
+            </button>
+          )}
         </div>
       </nav>
     </>

@@ -19,6 +19,15 @@
   background: var(--tinte-accion);
 }
 
+.botonTexto {
+  gap: var(--esp-1);
+  padding: var(--esp-1) var(--esp-3);
+  font-family: var(--tipo-cuerpo);
+  font-size: var(--tam-boton);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 .botonIcono:focus-visible,
 .botonCerrar:focus-visible {
   outline: var(--contorno-foco);
@@ -67,12 +76,32 @@
   font-size: var(--tam-titulo);
 }
 
+.marcoVideo {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radio-s);
+  cursor: pointer;
+}
+
 .video {
+  display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: var(--radio-s);
   background: var(--color-tinta);
+}
+
+.guiaEscaneo {
+  position: absolute;
+  top: 26%;
+  left: 11%;
+  width: 78%;
+  height: 48%;
+  border: 2px solid var(--color-accion);
+  border-radius: var(--radio-s);
+  pointer-events: none;
 }
 
 .aviso {

@@ -82,6 +82,18 @@
   outline: none;
 }
 
+.cerrarMovilBuscar {
+  font-family: var(--tipo-cuerpo);
+  font-size: var(--tam-nota);
+  font-weight: 600;
+  color: var(--color-accion);
+  background: transparent;
+  border: 0;
+  padding: var(--esp-1) var(--esp-2);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .resultadosBuscar {
   position: absolute;
   top: calc(100% + var(--esp-1));
@@ -235,7 +247,7 @@
 }
 
 .confirmacion {
-  flex-basis: 100%;
+  width: 100%;
 }
 
 .avisoBarra > p,

@@ -193,14 +193,6 @@ export function BorradorAsistente() {
           {error}
         </Aviso>
       )}
-      <Campo
-        id="borrador-nombre-orden"
-        aiId="ventas.borrador-nombre-orden"
-        etiqueta="Nombre de la orden (opcional)"
-        ayuda="Por ejemplo: Sra. Bertha, Mesa 2"
-        valor={nombreOrden}
-        alCambiar={setNombreOrden}
-      />
       {lineas.map((linea, indice) => {
         const producto = productoDe(linea)
         const cuenta = calcular(linea)
@@ -235,15 +227,34 @@ export function BorradorAsistente() {
                 alCambiar={(valor) => cambiar(indice, 'precio', valor)}
               />
             </div>
-            <span className={estilos.detalle}>
-              {producto
-                ? `Del inventario · quedan ${formatearCantidad(aMilesimas(producto.stock_actual), producto.unidad)}`
-                : 'No está en el inventario: se anota como texto'}
-              {cuenta && ` · ${formatearCentimos(cuenta.monto)}`}
-            </span>
+            <div className={estilos.accionesCabecera}>
+              <span className={estilos.detalle}>
+                {producto
+                  ? `Del inventario · quedan ${formatearCantidad(aMilesimas(producto.stock_actual), producto.unidad)}`
+                  : 'No está en el inventario: se anota como texto'}
+                {cuenta && ` · ${formatearCentimos(cuenta.monto)}`}
+              </span>
+              {lineas.length > 1 && (
+                <Boton
+                  aiId={`ventas.borrador-quitar-${indice}`}
+                  variante="discreto"
+                  onClick={() => setLineas((actuales) => actuales.filter((_, pos) => pos !== indice))}
+                >
+                  Quitar
+                </Boton>
+              )}
+            </div>
           </div>
         )
       })}
+      <Campo
+        id="borrador-nombre-orden"
+        aiId="ventas.borrador-nombre-orden"
+        etiqueta="Nombre de la orden (opcional)"
+        ayuda="Por ejemplo: Sra. Bertha, Mesa 2"
+        valor={nombreOrden}
+        alCambiar={setNombreOrden}
+      />
       <div className={estilos.pie}>
         <span className={estilos.total}>Total {formatearCentimos(total)}</span>
         <div className={estilos.botones}>

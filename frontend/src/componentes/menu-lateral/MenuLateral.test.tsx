@@ -127,4 +127,21 @@ describe('menú lateral compacto y plegable (Orden 13, ADR-072)', () => {
     expect(css).toMatch(/\.compacto\s+\.opcion\s*\{[^}]*min-height:\s*2\.75rem/)
     expect(css).toMatch(/\.compacto\s+\.pie\s*\{[^}]*padding-block:\s*var\(--esp-1\)/)
   })
+
+  it('Salir de este negocio pide confirmación en dos pasos antes de cerrar sesión', () => {
+    const cerrar = vi.fn()
+    useSesion.setState({ cerrarSesion: cerrar })
+    render(<MenuLateral />)
+    fireEvent.click(screen.getByRole('button', { name: /Salir de este negocio/ }))
+    expect(cerrar).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Sí, salir ahora' })).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir aquí' }))
+    expect(screen.getByRole('button', { name: /Salir de este negocio/ })).toBeDefined()
+    expect(cerrar).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /Salir de este negocio/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, salir ahora' }))
+    expect(cerrar).toHaveBeenCalledTimes(1)
+  })
 })

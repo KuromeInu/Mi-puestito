@@ -61,6 +61,7 @@ export function VentasRapidas() {
                       <li key={item.uuid} className={estilos.item}>
                         <span className={estilos.itemTexto}>
                           <span className={estilos.itemNombre}>{item.nombreProducto}</span>
+                          {item.cantidad && <span className={estilos.itemCantidad}>{item.cantidad}</span>}
                         </span>
                         <Monto centimos={item.monto} />
                         <Boton
@@ -85,16 +86,21 @@ export function VentasRapidas() {
                         ? `Falta detallar ${formatearCentimos(falta)}.`
                         : `El detalle pasa lo cobrado por ${formatearCentimos(-falta)}.`}
                   </Nota>
-                  <Boton
-                    aiId={`${id}.guardar`}
-                    deshabilitado={falta !== 0 || venta.items.length === 0}
-                    onClick={() => {
-                      setAbierta(null)
-                      void formalizar(venta.uuid)
-                    }}
-                  >
-                    Guardar el detalle
-                  </Boton>
+                  <div className={estilos.accionesCabecera}>
+                    <Boton
+                      aiId={`${id}.guardar`}
+                      deshabilitado={falta !== 0 || venta.items.length === 0}
+                      onClick={() => {
+                        setAbierta(null)
+                        void formalizar(venta.uuid)
+                      }}
+                    >
+                      Guardar el detalle
+                    </Boton>
+                    <Boton aiId={`${id}.cerrar`} variante="discreto" onClick={() => setAbierta(null)}>
+                      Cerrar por ahora
+                    </Boton>
+                  </div>
                 </>
               )}
             </Tarjeta>

@@ -29,6 +29,7 @@ type Estado =
   | { tipo: 'listo'; movimientos: MovimientoCuentaCable[]; hayMas: boolean }
   | { tipo: 'sin-red' }
   | { tipo: 'todavia-no' }
+  | { tipo: 'error' }
 
 export function CuentaCliente({ uuid, nombre, aiId }: { uuid: string; nombre: string; aiId: string }) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
@@ -44,7 +45,7 @@ export function CuentaCliente({ uuid, nombre, aiId }: { uuid: string; nombre: st
       } catch (fallo) {
         if (fallo instanceof SinConexion) return setEstado({ tipo: 'sin-red' })
         if (fallo instanceof ErrorApi && fallo.estado === 404) return setEstado({ tipo: 'todavia-no' })
-        throw fallo
+        setEstado({ tipo: 'error' })
       }
     },
     [uuid],
@@ -57,7 +58,22 @@ export function CuentaCliente({ uuid, nombre, aiId }: { uuid: string; nombre: st
   return (
     <section className={estilos.cuenta} data-ai-id={aiId} aria-label={`Lo que llevó ${nombre}`}>
       {estado.tipo === 'cargando' && <Nota>Buscando lo que llevó…</Nota>}
-      {estado.tipo === 'sin-red' && <Nota>Sin conexión: lo que llevó se ve cuando vuelva la red.</Nota>}
+      {estado.tipo === 'sin-red' && (
+        <div className={estilos.fila}>
+          <Nota>Sin conexión: lo que llevó se ve cuando vuelva la red.</Nota>
+          <Boton aiId={`${aiId}.reintentar`} variante="secundario" onClick={() => void traer(0, [])}>
+            Volver a intentar
+          </Boton>
+        </div>
+      )}
+      {estado.tipo === 'error' && (
+        <div className={estilos.fila}>
+          <Nota>No se pudo leer la cuenta ahora.</Nota>
+          <Boton aiId={`${aiId}.reintentar`} variante="secundario" onClick={() => void traer(0, [])}>
+            Volver a intentar
+          </Boton>
+        </div>
+      )}
       {estado.tipo === 'todavia-no' && <Nota>Este programa todavía no puede mostrar lo que llevó.</Nota>}
       {estado.tipo === 'listo' && estado.movimientos.length === 0 && (
         <Nota>{`${nombre} todavía no tiene fiados ni pagos anotados.`}</Nota>

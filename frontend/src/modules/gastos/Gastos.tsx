@@ -171,6 +171,7 @@ export function Gastos() {
   const { gastos, desdeDispositivo, iniciar, cargar, anular } = useGastos()
   const pendientes = useSincronizacion((estado) => estado.pendientes)
   const [anotando, setAnotando] = useState(false)
+  const [confirmandoBorrar, setConfirmandoBorrar] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [llenado, setLlenado] = useState<FormularioLlenadoCable | null>(null)
   const formularioAsistente = useBorradorAsistente((estado) => estado.formulario)
@@ -210,9 +211,21 @@ export function Gastos() {
 
       <OperacionesRetenidas />
       {error && (
-        <Aviso tipo="error" aiId="gastos.error">
-          {error}
-        </Aviso>
+        <div className={estilos.cabecera}>
+          <Aviso tipo="error" aiId="gastos.error">
+            {error}
+          </Aviso>
+          <Boton
+            aiId="gastos.reintentar"
+            variante="secundario"
+            onClick={() => {
+              setError(null)
+              if (proyecto) cargar().catch(() => setError('No se pudieron leer los gastos.'))
+            }}
+          >
+            Volver a intentar
+          </Boton>
+        </div>
       )}
       {desdeDispositivo && (
         <Aviso tipo="info" aiId="gastos.sin-conexion">
@@ -273,13 +286,35 @@ export function Gastos() {
                   </span>
                 </div>
                 <Monto centimos={aCentimos(gasto.monto)} tono="deuda" />
-                <Boton
-                  aiId={`gastos.borrar-${gasto.uuid}`}
-                  variante="discreto"
-                  onClick={() => void anular(gasto.uuid)}
-                >
-                  Borrar
-                </Boton>
+                {confirmandoBorrar === gasto.uuid ? (
+                  <div className={estilos.opciones}>
+                    <Boton
+                      aiId={`gastos.confirmar-borrar-${gasto.uuid}`}
+                      variante="peligro"
+                      onClick={() => {
+                        setConfirmandoBorrar(null)
+                        void anular(gasto.uuid)
+                      }}
+                    >
+                      Sí, borrar
+                    </Boton>
+                    <Boton
+                      aiId={`gastos.cancelar-borrar-${gasto.uuid}`}
+                      variante="discreto"
+                      onClick={() => setConfirmandoBorrar(null)}
+                    >
+                      Cancelar
+                    </Boton>
+                  </div>
+                ) : (
+                  <Boton
+                    aiId={`gastos.borrar-${gasto.uuid}`}
+                    variante="discreto"
+                    onClick={() => setConfirmandoBorrar(gasto.uuid)}
+                  >
+                    Borrar
+                  </Boton>
+                )}
               </Tarjeta>
             </li>
           ))}

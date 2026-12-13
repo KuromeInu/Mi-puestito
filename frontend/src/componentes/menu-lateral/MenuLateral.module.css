@@ -287,15 +287,31 @@
 .extras {
   margin-top: var(--esp-3);
   padding-top: var(--esp-3);
+  padding-bottom: var(--esp-2);
   border-top: 1px solid var(--color-linea);
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
 }
 
+.extras > * {
+  flex: 0 0 auto;
+}
+
 .extras button,
 .pie button {
   width: 100%;
+}
+
+.extras button {
+  height: auto;
+  padding: var(--esp-2);
+  flex-shrink: 0;
+}
+
+.compacto .extras button {
+  font-size: var(--tam-nota);
+  padding: var(--esp-1) var(--esp-2);
 }
 
 /* ---- Pie: «Salir», siempre a la vista (pegado abajo mientras se desplaza el menú) ---- */
@@ -306,6 +322,12 @@
   padding: var(--esp-2) var(--esp-3) var(--esp-3);
   background: var(--color-superficie);
   border-top: 1px solid var(--color-linea);
+}
+
+.pieConfirmar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
 }
 
 .cerrar,

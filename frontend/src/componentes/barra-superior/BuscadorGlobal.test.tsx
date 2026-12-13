@@ -70,4 +70,17 @@ describe('BuscadorGlobal en BarraSuperior', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('listbox')).toBeNull()
   })
+
+  it('para vendedor al tocar un producto va a Ventas y en móvil ofrece Cerrar', () => {
+    const alCerrarMovil = vi.fn()
+    render(<BuscadorGlobal abiertoMovil alCerrarMovil={alCerrarMovil} />)
+    const input = screen.getByLabelText('Buscar producto, cliente o pantalla')
+    fireEvent.change(input, { target: { value: 'azucar' } })
+    fireEvent.click(screen.getByRole('option', { name: /Producto\s*Azúcar Rubia/i }))
+    expect(useNavegacion.getState().pantalla).toBe('ventas')
+    expect(alCerrarMovil).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(alCerrarMovil).toHaveBeenCalledTimes(2)
+  })
 })

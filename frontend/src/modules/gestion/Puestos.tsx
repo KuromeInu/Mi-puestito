@@ -112,13 +112,18 @@ function TarjetaPuesto({
 }) {
   const editar = useGestion((estado) => estado.editarUbicacion)
   const [nuevoEstante, setNuevoEstante] = useState(false)
+  const [confirmarDesactivar, setConfirmarDesactivar] = useState<string | null>(null)
+  const [errorLocal, setErrorLocal] = useState<string | null>(null)
 
   const cambiar = async (uuid: string, cambios: Parameters<typeof editar>[1]) => {
     alError(null)
+    setErrorLocal(null)
     try {
       await editar(uuid, cambios)
     } catch (fallo) {
-      alError(mensajeDe(fallo))
+      const msg = mensajeDe(fallo)
+      setErrorLocal(msg)
+      alError(msg)
     }
   }
 
@@ -133,6 +138,11 @@ function TarjetaPuesto({
           <span className={estilos.nota}>{puesto.activa ? ` · ${papeles}` : ' · desactivado'}</span>
         </span>
       </div>
+      {errorLocal && (
+        <Aviso tipo="error" aiId={`puestos.error-${puesto.corto}`}>
+          {errorLocal}
+        </Aviso>
+      )}
       {esDueno && (
         <div className={estilos.acciones}>
           <Boton
@@ -151,13 +161,40 @@ function TarjetaPuesto({
           >
             {puesto.almacena ? 'Almacena: sí' : 'Almacena: no'}
           </Boton>
-          <Boton
-            aiId={`puestos.activa-${puesto.corto}`}
-            variante="discreto"
-            onClick={() => void cambiar(puesto.uuid, { activa: !puesto.activa })}
-          >
-            {puesto.activa ? 'Desactivar puesto' : 'Volver a activar'}
-          </Boton>
+          {confirmarDesactivar === puesto.uuid ? (
+            <>
+              <Nota>{`¿Desactivar «${puesto.nombre}»?`}</Nota>
+              <Boton
+                aiId={`puestos.confirmar-desactivar-${puesto.corto}`}
+                variante="peligro"
+                onClick={() => {
+                  setConfirmarDesactivar(null)
+                  void cambiar(puesto.uuid, { activa: false })
+                }}
+              >
+                Sí, desactivar
+              </Boton>
+              <Boton
+                aiId={`puestos.cancelar-desactivar-${puesto.corto}`}
+                variante="discreto"
+                onClick={() => setConfirmarDesactivar(null)}
+              >
+                Cancelar
+              </Boton>
+            </>
+          ) : (
+            <Boton
+              aiId={`puestos.activa-${puesto.corto}`}
+              variante="discreto"
+              onClick={() =>
+                puesto.activa
+                  ? setConfirmarDesactivar(puesto.uuid)
+                  : void cambiar(puesto.uuid, { activa: true })
+              }
+            >
+              {puesto.activa ? 'Desactivar puesto' : 'Volver a activar'}
+            </Boton>
+          )}
         </div>
       )}
       <ul className={estilos.estantes}>
@@ -167,13 +204,39 @@ function TarjetaPuesto({
               {estante.corto} · {estante.nombre}
               {!estante.activa && <span className={estilos.nota}> · desactivado</span>}
             </span>
-            <Boton
-              aiId={`puestos.estante-activa-${estante.corto}`}
-              variante="discreto"
-              onClick={() => void cambiar(estante.uuid, { activa: !estante.activa })}
-            >
-              {estante.activa ? 'Desactivar estante' : 'Volver a activar'}
-            </Boton>
+            {confirmarDesactivar === estante.uuid ? (
+              <div className={estilos.acciones}>
+                <Boton
+                  aiId={`puestos.estante-confirmar-${estante.corto}`}
+                  variante="peligro"
+                  onClick={() => {
+                    setConfirmarDesactivar(null)
+                    void cambiar(estante.uuid, { activa: false })
+                  }}
+                >
+                  Sí, desactivar
+                </Boton>
+                <Boton
+                  aiId={`puestos.estante-cancelar-${estante.corto}`}
+                  variante="discreto"
+                  onClick={() => setConfirmarDesactivar(null)}
+                >
+                  Cancelar
+                </Boton>
+              </div>
+            ) : (
+              <Boton
+                aiId={`puestos.estante-activa-${estante.corto}`}
+                variante="discreto"
+                onClick={() =>
+                  estante.activa
+                    ? setConfirmarDesactivar(estante.uuid)
+                    : void cambiar(estante.uuid, { activa: true })
+                }
+              >
+                {estante.activa ? 'Desactivar estante' : 'Volver a activar'}
+              </Boton>
+            )}
           </li>
         ))}
       </ul>
@@ -292,6 +355,9 @@ export function Puestos() {
             </Tarjeta>
           )}
           {!esDueno && <Nota>Qué vende o guarda cada puesto lo decide el dueño.</Nota>}
+          {puestos.length === 0 && !nuevoPuesto && (
+            <Nota>Todavía no creas ningún puesto. Toca «Nuevo puesto» para empezar.</Nota>
+          )}
           {puestos.map((puesto) => (
             <TarjetaPuesto
               key={puesto.uuid}

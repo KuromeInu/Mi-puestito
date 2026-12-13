@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { aCentimos, formatearCentimos, type OrdenCompraCable } from '../../api/contrato'
 import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
+import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { estaAtrasado, formatearFechaRelativa } from '../dashboard/formato'
@@ -58,7 +59,13 @@ export function Compras() {
   const avanzar = useCompras((estado) => estado.avanzar)
   const cerrar = useCompras((estado) => estado.cerrar)
   const descartarAviso = useCompras((estado) => estado.descartarAviso)
+  const irA = useNavegacion((estado) => estado.irA)
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+  const [confirmarPago, setConfirmarPago] = useState<{
+    uuid: string
+    medio: 'efectivo' | 'yape_plin'
+  } | null>(null)
+  const [avisoUbicar, setAvisoUbicar] = useState(false)
 
   useEffect(() => {
     if (proyecto) void iniciar(proyecto)
@@ -69,7 +76,17 @@ export function Compras() {
   if (vista.tipo === 'nuevo') return <NuevoPedido alTerminar={alVolver} />
   if (vista.tipo === 'recepcion') {
     const orden = ordenes.find((o) => o.uuid === vista.orden)
-    if (orden) return <ChecklistRecepcion orden={orden} alTerminar={alVolver} />
+    if (orden) {
+      return (
+        <ChecklistRecepcion
+          orden={orden}
+          alTerminar={(conPendientes) => {
+            setVista({ tipo: 'lista' })
+            if (conPendientes) setAvisoUbicar(true)
+          }}
+        />
+      )
+    }
   }
 
   const porFecha = (a: OrdenCompraCable, b: OrdenCompraCable) =>
@@ -88,6 +105,25 @@ export function Compras() {
         <Aviso tipo="info" aiId="compras.sin-conexion">
           Mostrando lo guardado en este dispositivo. Lo que registres se envía cuando vuelva la red.
         </Aviso>
+      )}
+      {avisoUbicar && (
+        <div className={estilos.fila}>
+          <Aviso tipo="info" aiId="compras.puente-ubicar">
+            Quedaron productos recibidos sin contar. Puedes ubicarlos en tu stock desde Productos.
+          </Aviso>
+          <div className={estilos.filaDerecha}>
+            <Boton aiId="compras.ir-productos" variante="secundario" onClick={() => irA('inventario')}>
+              Ir a Productos
+            </Boton>
+            <Boton
+              aiId="compras.cerrar-puente-ubicar"
+              variante="discreto"
+              onClick={() => setAvisoUbicar(false)}
+            >
+              Entendido
+            </Boton>
+          </div>
+        </div>
       )}
       {avisos.map((aviso, indice) => (
         <div key={`${indice}-${aviso}`} className={estilos.fila}>
@@ -154,20 +190,48 @@ export function Compras() {
           <Productos orden={orden} />
           {/* Con qué se pagó: así sale de la gaveta o del Yape en la caja (D-24) */}
           <div className={estilos.acciones} data-ai-id={`compras.cerrar-${orden.uuid}`}>
-            <Boton
-              aiId={`compras.pague-efectivo-${orden.uuid}`}
-              variante="secundario"
-              onClick={() => void cerrar(orden.uuid, 'efectivo')}
-            >
-              Ya le pagué en efectivo
-            </Boton>
-            <Boton
-              aiId={`compras.pague-yape-${orden.uuid}`}
-              variante="secundario"
-              onClick={() => void cerrar(orden.uuid, 'yape_plin')}
-            >
-              Ya le pagué con Yape
-            </Boton>
+            {confirmarPago?.uuid === orden.uuid ? (
+              <>
+                <Nota>
+                  {`¿Confirmas pago de ${formatearCentimos(aCentimos(orden.monto_real ?? orden.monto_total))} ${
+                    confirmarPago.medio === 'efectivo' ? 'en efectivo' : 'con Yape o Plin'
+                  }?`}
+                </Nota>
+                <Boton
+                  aiId={`compras.confirmar-pago-${orden.uuid}`}
+                  onClick={() => {
+                    void cerrar(orden.uuid, confirmarPago.medio)
+                    setConfirmarPago(null)
+                  }}
+                >
+                  Sí, ya pagué
+                </Boton>
+                <Boton
+                  aiId={`compras.cancelar-pago-${orden.uuid}`}
+                  variante="discreto"
+                  onClick={() => setConfirmarPago(null)}
+                >
+                  Cancelar
+                </Boton>
+              </>
+            ) : (
+              <>
+                <Boton
+                  aiId={`compras.pague-efectivo-${orden.uuid}`}
+                  variante="secundario"
+                  onClick={() => setConfirmarPago({ uuid: orden.uuid, medio: 'efectivo' })}
+                >
+                  Ya le pagué en efectivo
+                </Boton>
+                <Boton
+                  aiId={`compras.pague-yape-${orden.uuid}`}
+                  variante="secundario"
+                  onClick={() => setConfirmarPago({ uuid: orden.uuid, medio: 'yape_plin' })}
+                >
+                  Ya le pagué con Yape
+                </Boton>
+              </>
+            )}
           </div>
         </Tarjeta>
       ))}

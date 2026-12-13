@@ -218,16 +218,17 @@ export function InventariarEnStand({
                 : 'Este producto no tiene código de barras: valida e ingresa la cantidad manualmente.'}
             </Nota>
           )}
+          <Campo
+            id="inv-cantidad"
+            aiId="inventario.inv-cantidad"
+            etiqueta={`Cantidad (${unidadMedida})`}
+            ayuda={usaEscanerPorUnidad ? 'También puedes ajustarla a mano' : 'Obligatorio'}
+            valor={cantidadTexto}
+            alCambiar={setCantidadTexto}
+            inputMode="decimal"
+          />
+          <Nota>Datos opcionales:</Nota>
           <div className={estilos.filaCampos}>
-            <Campo
-              id="inv-cantidad"
-              aiId="inventario.inv-cantidad"
-              etiqueta={`Cantidad (${unidadMedida})`}
-              ayuda={usaEscanerPorUnidad ? 'También puedes ajustarla a mano' : 'Requerido'}
-              valor={cantidadTexto}
-              alCambiar={setCantidadTexto}
-              inputMode="decimal"
-            />
             <Campo
               id="inv-vence"
               aiId="inventario.inv-vence"
@@ -237,18 +238,18 @@ export function InventariarEnStand({
               valor={venceEl}
               alCambiar={setVenceEl}
             />
+            {pendiente && (
+              <Campo
+                id="inv-regalo"
+                aiId="inventario.inv-regalo"
+                etiqueta="¿Vino regalo o yapa del proveedor?"
+                ayuda="Opcional: se registra aparte como bonificación sin costo"
+                valor={regaloTexto}
+                alCambiar={setRegaloTexto}
+                inputMode="decimal"
+              />
+            )}
           </div>
-          {pendiente && (
-            <Campo
-              id="inv-regalo"
-              aiId="inventario.inv-regalo"
-              etiqueta="¿Vino regalo o yapa del proveedor?"
-              ayuda="Opcional: se registra aparte como bonificación sin costo"
-              valor={regaloTexto}
-              alCambiar={setRegaloTexto}
-              inputMode="decimal"
-            />
-          )}
           <Campo
             id="inv-nota"
             aiId="inventario.inv-nota"

@@ -371,6 +371,18 @@ function NuevoProducto({
             </Boton>
           ))}
         </div>
+        <Campo
+          id="prod-precio"
+          aiId="inventario.precio"
+          etiqueta={
+            unidad === 'unidad' ? 'Precio de venta' : `Precio por ${unidad === 'kg' ? 'kilo' : 'litro'}`
+          }
+          ayuda="Recomendado, en soles (ej. 4.50)"
+          valor={precio}
+          alCambiar={setPrecio}
+          inputMode="decimal"
+        />
+        <Nota>Opcionales (puedes llenarlos después):</Nota>
         <div className={estilos.filaCampos}>
           <Campo
             id="prod-stock"
@@ -388,17 +400,6 @@ function NuevoProducto({
             ayuda="Opcional"
             valor={minimo}
             alCambiar={setMinimo}
-            inputMode="decimal"
-          />
-          <Campo
-            id="prod-precio"
-            aiId="inventario.precio"
-            etiqueta={
-              unidad === 'unidad' ? 'Precio de venta' : `Precio por ${unidad === 'kg' ? 'kilo' : 'litro'}`
-            }
-            ayuda="Opcional, en soles"
-            valor={precio}
-            alCambiar={setPrecio}
             inputMode="decimal"
           />
         </div>
@@ -570,6 +571,13 @@ function AccionProducto({
 
   return (
     <form className={estilos.bloque} onSubmit={guardar} data-ai-id={`inventario.${accion}-${producto.uuid}`}>
+      <TituloSeccion>
+        {accion === 'contar'
+          ? `Contar: ${producto.nombre}`
+          : accion === 'merma'
+            ? `Salida sin venta: ${producto.nombre}`
+            : `Cambiar datos de ${producto.nombre}`}
+      </TituloSeccion>
       {error && <Aviso tipo="error">{error}</Aviso>}
       {llenado && (
         <Nota>Lo llenó el Asistente: revísalo y toca «Guardar salida». Aún no se guardó nada.</Nota>
@@ -604,6 +612,13 @@ function AccionProducto({
           id={`${accion}-${producto.uuid}`}
           aiId={`inventario.${accion}-valor`}
           etiqueta={etiqueta}
+          ayuda={
+            accion === 'precio'
+              ? producto.precio_venta
+                ? `Precio actual: S/ ${producto.precio_venta}`
+                : 'Aún no tiene precio'
+              : undefined
+          }
           valor={valor}
           alCambiar={setValor}
           inputMode="decimal"
@@ -669,6 +684,7 @@ function AccionProducto({
           </div>
         )}
       </div>
+      {accion === 'precio' && <TomarFoto aiId="inventario.editar-foto" foto={foto} alCambiar={setFoto} />}
       <div className={estilos.acciones}>
         <Boton aiId={`inventario.${accion}-guardar`} tipo="submit">
           {accion === 'contar' ? 'Guardar conteo' : accion === 'merma' ? 'Guardar salida' : 'Guardar cambios'}
@@ -676,7 +692,6 @@ function AccionProducto({
         <Boton aiId={`inventario.${accion}-cancelar`} variante="discreto" onClick={alTerminar}>
           Cancelar
         </Boton>
-        {accion === 'precio' && <TomarFoto aiId="inventario.editar-foto" foto={foto} alCambiar={setFoto} />}
       </div>
     </form>
   )
@@ -985,6 +1000,7 @@ export function Inventario() {
 
   const abrirPendiente = (p: PendienteInventariarCable) => {
     const prod = productoDePendiente(p)
+    window.scrollTo?.({ top: 0, behavior: 'smooth' })
     if (prod) {
       setPendienteActivo(p)
       setInventariando(prod)
@@ -1024,7 +1040,7 @@ export function Inventario() {
     <Pantalla aiId="inventario">
       <div className={viendoEtiquetas ? estilos.noImprimir : undefined}>
         <TituloPagina ayuda="Cuánto te queda de cada producto. Baja solo al vender y sube cuando llega un pedido.">
-          Inventario
+          Productos
         </TituloPagina>
         <OperacionesRetenidas />
       </div>
@@ -1219,7 +1235,24 @@ export function Inventario() {
                   </Boton>
                 </div>
               </Tarjeta>
-              {visibles.length === 0 && <Nota>Ningún producto coincide.</Nota>}
+              {visibles.length === 0 && (
+                <div className={estilos.guardado}>
+                  <Nota>Ningún producto coincide con ese filtro.</Nota>
+                  {(busqueda || soloPoco || porVencer) && (
+                    <Boton
+                      aiId="inventario.ver-todos"
+                      variante="secundario"
+                      onClick={() => {
+                        setBusqueda('')
+                        setSoloPoco(false)
+                        setPorVencer(false)
+                      }}
+                    >
+                      Ver todos los productos
+                    </Boton>
+                  )}
+                </div>
+              )}
               {visibles.map((producto) => {
                 const sug = sugerenciasNegativos.find((s) => s.producto_uuid === producto.uuid) ?? null
                 return (
@@ -1232,6 +1265,7 @@ export function Inventario() {
                       setPendienteActivo(null)
                       setInventariando(prod)
                       setRecienCreado(null)
+                      window.scrollTo?.({ top: 0, behavior: 'smooth' })
                     }}
                     alAsociarPendiente={(pendUuid) => {
                       const hallado = pendientes.find((p) => p.uuid === pendUuid)
@@ -1239,6 +1273,7 @@ export function Inventario() {
                         setPendienteActivo(hallado)
                         setInventariando(producto)
                         setRecienCreado(null)
+                        window.scrollTo?.({ top: 0, behavior: 'smooth' })
                       }
                     }}
                     alIrACompras={() => irA('compras')}

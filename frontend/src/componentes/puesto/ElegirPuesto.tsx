@@ -17,6 +17,7 @@ export function ElegirPuesto() {
   const { ubicaciones, iniciar } = useGestion()
   const { puestoUuid, nombre, elegir, olvidar } = usePuesto()
   const [abierto, setAbierto] = useState(false)
+  const [mostrarManual, setMostrarManual] = useState(false)
   const [codigo, setCodigo] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -42,6 +43,7 @@ export function ElegirPuesto() {
   const tomar = (puesto: UbicacionCable) => {
     elegir(puesto)
     setAbierto(false)
+    setMostrarManual(false)
     setError(null)
     setCodigo('')
   }
@@ -99,20 +101,41 @@ export function ElegirPuesto() {
           </Boton>
         ))}
       </div>
-      <form className={estilos.opciones} onSubmit={porCodigo} noValidate>
-        <Campo
-          id="puesto-codigo"
-          aiId="puesto.codigo"
-          etiqueta="O escribe el código del QR"
-          ayuda="Está debajo del QR, por ejemplo MP-UB-0002"
-          valor={codigo}
-          alCambiar={setCodigo}
-          autoComplete="off"
-        />
-        <Boton aiId="puesto.codigo-usar" variante="secundario" tipo="submit">
-          Usar este código
-        </Boton>
-      </form>
+      <div className={estilos.opciones}>
+        {!mostrarManual ? (
+          <Boton aiId="puesto.abrir-codigo" variante="discreto" onClick={() => setMostrarManual(true)}>
+            Escribir el código del QR
+          </Boton>
+        ) : (
+          <form className={estilos.opciones} onSubmit={porCodigo} noValidate>
+            <Campo
+              id="puesto-codigo"
+              aiId="puesto.codigo"
+              etiqueta="O escribe el código del QR"
+              ayuda="Está debajo del QR, por ejemplo MP-UB-0002"
+              valor={codigo}
+              alCambiar={setCodigo}
+              autoComplete="off"
+            />
+            <Boton aiId="puesto.codigo-usar" variante="secundario" tipo="submit">
+              Usar este código
+            </Boton>
+          </form>
+        )}
+        {abierto && elegidoVale && (
+          <Boton
+            aiId="puesto.cancelar"
+            variante="discreto"
+            onClick={() => {
+              setAbierto(false)
+              setMostrarManual(false)
+              setError(null)
+            }}
+          >
+            Cancelar
+          </Boton>
+        )}
+      </div>
     </Tarjeta>
   )
 }

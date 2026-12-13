@@ -120,19 +120,22 @@ function MovimientoSimple({ tipo }: { tipo: 'ingreso' | 'salida' }) {
           elegido={lugar}
           alElegir={setLugar}
         />
-        <Campo
-          id={`${id}-vence`}
-          aiId={`${id}.vence`}
-          etiqueta="Fecha de caducidad del lote"
-          ayuda="Opcional: cada lote puede tener una fecha distinta"
-          type="date"
-          valor={venceEl}
-          alCambiar={setVenceEl}
-        />
+        <Nota>Datos opcionales:</Nota>
+        {(!producto || producto.tiene_vencimiento) && (
+          <Campo
+            id={`${id}-vence`}
+            aiId={`${id}.vence`}
+            etiqueta="Fecha de caducidad del lote (opcional)"
+            ayuda="Opcional: cada lote puede tener una fecha distinta"
+            type="date"
+            valor={venceEl}
+            alCambiar={setVenceEl}
+          />
+        )}
         <Campo
           id={`${id}-nota`}
           aiId={`${id}.nota`}
-          etiqueta="Nota"
+          etiqueta="Nota (opcional)"
           ayuda="Opcional"
           valor={nota}
           alCambiar={setNota}
@@ -210,22 +213,34 @@ export function Traslados() {
     setHecho(null)
     if (!origen || !destino) return setError('Elige de dónde sale y adónde va.')
     if (origen === destino) return setError('El origen y el destino son el mismo lugar.')
-    if (lista.length === 0) return setError('Agrega al menos un producto a la lista.')
+    let itemsParaGuardar = lista
+    if (producto && cantidad.trim()) {
+      const milesimas = leerCantidadEscrita(cantidad)
+      if (!milesimas) return setError('Escribe la cantidad con números, por ejemplo 5 o 2.5')
+      itemsParaGuardar = [...lista.filter((i) => i.producto.uuid !== producto.uuid), { producto, milesimas }]
+    }
+    if (itemsParaGuardar.length === 0) return setError('Agrega al menos un producto a la lista.')
     const de = ubicaciones.find((u) => u.uuid === origen)
     const a = ubicaciones.find((u) => u.uuid === destino)
     const descripcion = `Traslado de ${de?.corto ?? '?'} a ${a?.corto ?? '?'}`
     void trasladar({
       origenUuid: origen,
       destinoUuid: destino,
-      items: lista.map((i) => ({ productoUuid: i.producto.uuid, milesimas: i.milesimas })),
+      items: itemsParaGuardar.map((i) => ({ productoUuid: i.producto.uuid, milesimas: i.milesimas })),
       nota: nota.trim(),
       descripcion,
     }).then(() => cargarTraslados())
-    setHecho(`${descripcion} anotado: ${lista.length === 1 ? '1 producto' : `${lista.length} productos`}.`)
+    setHecho(
+      `${descripcion} anotado: ${itemsParaGuardar.length === 1 ? '1 producto' : `${itemsParaGuardar.length} productos`}.`,
+    )
     setLista([])
+    setProducto(null)
+    setCantidad('')
     setNota('')
     setError(null)
   }
+
+  const activas = ubicaciones.filter((u) => u.activa)
 
   return (
     <Pantalla ancho="amplio" aiId="traslados">
@@ -233,6 +248,20 @@ export function Traslados() {
         Traslados
       </TituloPagina>
       <OperacionesRetenidas />
+      {activas.length < 2 && (
+        <div className={estilos.fila}>
+          <Aviso tipo="info" aiId="traslados.pocos-lugares">
+            Necesitas al menos 2 puestos o estantes activos para trasladar mercadería.
+          </Aviso>
+          <Boton
+            aiId="traslados.ir-puestos"
+            variante="secundario"
+            onClick={() => useNavegacion.getState().irA('puestos')}
+          >
+            Ir a Puestos y estantes
+          </Boton>
+        </div>
+      )}
       <Tarjeta aiId="traslados.formulario">
         <form className={estilos.formulario} onSubmit={guardar} noValidate>
           {error && <Aviso tipo="error">{error}</Aviso>}
@@ -248,21 +277,16 @@ export function Traslados() {
           )}
           <ElegirLugar
             id="traslados.origen"
-            pregunta="¿De dónde sale?"
+            pregunta="1. ¿De dónde sale?"
             lugares={ubicaciones}
             todas={ubicaciones}
             elegido={origen}
-            alElegir={setOrigen}
+            alElegir={(uuid) => {
+              setOrigen(uuid)
+              if (destino === uuid) setDestino(null)
+            }}
           />
-          <ElegirLugar
-            id="traslados.destino"
-            pregunta="¿Adónde va?"
-            lugares={ubicaciones}
-            todas={ubicaciones}
-            elegido={destino}
-            alElegir={setDestino}
-          />
-          <TituloSeccion>Lista de productos</TituloSeccion>
+          <TituloSeccion>2. ¿Qué productos recoges?</TituloSeccion>
           {lista.length > 0 && (
             <ul className={estilos.lista} data-ai-id="traslados.lista">
               {lista.map((item) => (
@@ -293,6 +317,15 @@ export function Traslados() {
           <Boton aiId="traslados.agregar" variante="secundario" onClick={agregar}>
             Agregar a la lista
           </Boton>
+          <ElegirLugar
+            id="traslados.destino"
+            pregunta="3. ¿Adónde va?"
+            lugares={ubicaciones}
+            todas={ubicaciones}
+            elegido={destino}
+            alElegir={setDestino}
+            excluir={origen}
+          />
           <Campo
             id="traslados-nota"
             aiId="traslados.nota"

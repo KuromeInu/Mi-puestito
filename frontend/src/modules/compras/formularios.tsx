@@ -11,6 +11,7 @@ import {
   type UbicacionCable,
 } from '../../api/contrato'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
+import { useNavegacion } from '../../stores/navegacion'
 import { usePuesto } from '../../stores/puesto'
 import { useSesion } from '../../stores/sesion'
 import { useInventario } from '../inventario/almacen'
@@ -76,29 +77,24 @@ function RegistroProveedor({
           id="prov-nombre"
           aiId="compras.proveedor-nombre"
           etiqueta="Nombre"
+          ayuda="Solo este campo es obligatorio"
           valor={nombre}
           alCambiar={setNombre}
         />
+      </div>
+      <Nota>Datos opcionales (puedes llenarlos después):</Nota>
+      <div className={estilos.filaCampos}>
         <Campo
           id="prov-empresa"
           aiId="compras.proveedor-empresa"
-          etiqueta="Empresa"
+          etiqueta="Empresa (opcional)"
           valor={empresa}
           alCambiar={setEmpresa}
         />
         <Campo
-          id="prov-ruc"
-          aiId="compras.proveedor-ruc"
-          etiqueta="RUC"
-          valor={ruc}
-          alCambiar={setRuc}
-          inputMode="numeric"
-          maxLength={11}
-        />
-        <Campo
           id="prov-telefono"
           aiId="compras.proveedor-telefono"
-          etiqueta="Teléfono"
+          etiqueta="Teléfono (opcional)"
           valor={telefono}
           alCambiar={setTelefono}
           inputMode="tel"
@@ -107,10 +103,19 @@ function RegistroProveedor({
         <Campo
           id="prov-categoria"
           aiId="compras.proveedor-categoria"
-          etiqueta="Qué vende"
+          etiqueta="Qué vende (opcional)"
           valor={categoria}
           alCambiar={setCategoria}
           maxLength={80}
+        />
+        <Campo
+          id="prov-ruc"
+          aiId="compras.proveedor-ruc"
+          etiqueta="RUC (opcional)"
+          valor={ruc}
+          alCambiar={setRuc}
+          inputMode="numeric"
+          maxLength={11}
         />
       </div>
       <div className={estilos.acciones}>
@@ -125,7 +130,13 @@ function RegistroProveedor({
   )
 }
 
-function ElegirProveedor({ alElegir }: { alElegir: (proveedor: ProveedorCable) => void }) {
+function ElegirProveedor({
+  alElegir,
+  alVolver,
+}: {
+  alElegir: (proveedor: ProveedorCable) => void
+  alVolver?: () => void
+}) {
   const proveedores = useCompras((estado) => estado.proveedores)
   const [busqueda, setBusqueda] = useState('')
   const [registrando, setRegistrando] = useState(false)
@@ -170,9 +181,16 @@ function ElegirProveedor({ alElegir }: { alElegir: (proveedor: ProveedorCable) =
         ))}
       </div>
       {visibles.length === 0 && <Nota>No encontramos a ese proveedor. Puedes registrarlo.</Nota>}
-      <Boton aiId="compras.registrar-proveedor" variante="discreto" onClick={() => setRegistrando(true)}>
-        Registrar proveedor nuevo
-      </Boton>
+      <div className={estilos.acciones}>
+        <Boton aiId="compras.registrar-proveedor" variante="discreto" onClick={() => setRegistrando(true)}>
+          Registrar proveedor nuevo
+        </Boton>
+        {alVolver && (
+          <Boton aiId="compras.nuevo-cancelar" variante="discreto" onClick={alVolver}>
+            Volver a Compras
+          </Boton>
+        )}
+      </div>
     </>
   )
 }
@@ -246,13 +264,13 @@ export function NuevoPedido({ alTerminar }: { alTerminar: () => void }) {
   return (
     <Pantalla aiId="compras.nuevo">
       <TituloPagina>Nuevo pedido</TituloPagina>
+      <Nota>
+        {!proveedor
+          ? 'Paso 1 de 2: elige a quién le vas a pedir o regístralo.'
+          : 'Paso 2 de 2: agrega los productos y elige cuándo llega.'}
+      </Nota>
       {!proveedor ? (
-        <>
-          <ElegirProveedor alElegir={setProveedor} />
-          <Boton aiId="compras.nuevo-cancelar" variante="discreto" onClick={alTerminar}>
-            Volver a Compras
-          </Boton>
-        </>
+        <ElegirProveedor alElegir={setProveedor} alVolver={alTerminar} />
       ) : (
         <>
           <div className={estilos.fila}>
@@ -301,21 +319,21 @@ export function NuevoPedido({ alTerminar }: { alTerminar: () => void }) {
                 alEncontrar={(producto) => setNombre(producto.nombre)}
               />
               <Campo
-                id="item-cantidad"
-                aiId="compras.item-cantidad"
-                etiqueta="Cantidad"
-                ayuda="Por ejemplo: 2 packs"
-                valor={cantidad}
-                alCambiar={setCantidad}
-                maxLength={60}
-              />
-              <Campo
                 id="item-monto"
                 aiId="compras.item-monto"
                 etiqueta="Monto total en soles"
                 valor={monto}
                 alCambiar={setMonto}
                 inputMode="decimal"
+              />
+              <Campo
+                id="item-cantidad"
+                aiId="compras.item-cantidad"
+                etiqueta="Cantidad (opcional)"
+                ayuda="Opcional, por ejemplo: 2 packs"
+                valor={cantidad}
+                alCambiar={setCantidad}
+                maxLength={60}
               />
             </div>
             <Boton aiId="compras.item-agregar" variante="secundario" tipo="submit">
@@ -431,7 +449,7 @@ export function ChecklistRecepcion({
   alTerminar,
 }: {
   orden: OrdenCompraCable
-  alTerminar: () => void
+  alTerminar: (conPendientesInventario?: boolean) => void
 }) {
   const recibir = useCompras((estado) => estado.recibir)
   const [marcas, setMarcas] = useState<Record<string, Marca>>({})
@@ -439,6 +457,7 @@ export function ChecklistRecepcion({
   // Dónde se descarga (ADR-066). Por defecto, el puesto de este celular
   const [lugares, setLugares] = useState<UbicacionCable[]>([])
   const [destino, setDestino] = useState<string | null>(usePuesto.getState().puestoUuid)
+  const [cambiarDestino, setCambiarDestino] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [escaneado, setEscaneado] = useState<string | null>(null)
 
@@ -504,9 +523,14 @@ export function ChecklistRecepcion({
     if (entradas.every((e) => e.estado === 'pendiente')) {
       return setError('Marca al menos un producto: llegó, no llegó o cambió.')
     }
+    const conPendientesInventario = entradas.some(
+      (e) => (e.estado === 'recibido' || e.estado === 'cambiado') && !e.cantidadStock,
+    )
     void recibir(orden.uuid, entradas, destino)
-    alTerminar()
+    alTerminar(conPendientesInventario)
   }
+
+  const lugarActual = lugares.find((u) => u.uuid === destino)
 
   return (
     <Pantalla aiId="compras.recepcion">
@@ -515,47 +539,87 @@ export function ChecklistRecepcion({
       {error && <Aviso tipo="error">{error}</Aviso>}
 
       {lugares.length > 0 && (
-        <fieldset className={estilos.bloque} data-ai-id="compras.recepcion-destino">
-          <div className={estilos.fila}>
-            <legend className={estilos.nombre}>¿En qué stand o puesto se descarga?</legend>
-            <EscanearCodigo
-              aiId="compras.recepcion-escanear-destino"
-              etiqueta="Escanear QR del stand destino"
-              alEncontrar={(codigo) => {
-                const limpio = codigo.trim().toUpperCase()
-                const hallado = lugares.find(
-                  (u) => u.codigo.toUpperCase() === limpio || u.corto.toUpperCase() === limpio,
-                )
-                if (hallado) {
-                  setError(null)
-                  setDestino(hallado.uuid)
-                } else {
-                  setError(`El código «${codigo}» no corresponde a ningún stand o puesto.`)
-                }
-              }}
-            />
-          </div>
-          <div className={estilos.opciones}>
-            {lugares.map((lugar) => {
-              const puesto = lugares.find((u) => u.uuid === lugar.puesto_uuid)
-              const texto =
-                lugar.nivel === 'puesto'
-                  ? `${lugar.corto} · ${lugar.nombre}`
-                  : `${lugar.corto} · ${lugar.nombre} (${puesto?.nombre ?? ''})`
-              return (
+        <Tarjeta aiId="compras.recepcion-destino" className={estilos.tarjeta}>
+          <fieldset className={estilos.grupoSinBorde}>
+            <div className={estilos.fila}>
+              <div>
+                <legend className={estilos.nombre}>¿En qué stand o puesto se descarga?</legend>
+                <Nota>
+                  {lugarActual
+                    ? `Se descarga en: ${lugarActual.corto} · ${lugarActual.nombre}`
+                    : 'Se descargará en el primer puesto que almacena o elige uno abajo.'}
+                </Nota>
+              </div>
+              <div className={estilos.filaDerecha}>
+                <EscanearCodigo
+                  aiId="compras.recepcion-escanear-destino"
+                  etiqueta="Escanear QR del stand destino"
+                  alEncontrar={(codigo) => {
+                    const limpio = codigo.trim().toUpperCase()
+                    const hallado = lugares.find(
+                      (u) => u.codigo.toUpperCase() === limpio || u.corto.toUpperCase() === limpio,
+                    )
+                    if (hallado) {
+                      setError(null)
+                      setDestino(hallado.uuid)
+                      setCambiarDestino(false)
+                    } else {
+                      setError(`El código «${codigo}» no corresponde a ningún stand o puesto.`)
+                    }
+                  }}
+                />
+                {lugares.length > 1 && (
+                  <Boton
+                    aiId="compras.recepcion-cambiar-destino"
+                    variante="discreto"
+                    onClick={() => setCambiarDestino((v) => !v)}
+                  >
+                    {cambiarDestino ? 'Ocultar lista' : 'Cambiar lugar'}
+                  </Boton>
+                )}
+              </div>
+            </div>
+            {(cambiarDestino || !lugarActual) && (
+              <div className={estilos.opciones}>
+                {lugares.map((lugar) => {
+                  const puesto = lugares.find((u) => u.uuid === lugar.puesto_uuid)
+                  const texto =
+                    lugar.nivel === 'puesto'
+                      ? `${lugar.corto} · ${lugar.nombre}`
+                      : `${lugar.corto} · ${lugar.nombre} (${puesto?.nombre ?? ''})`
+                  return (
+                    <Boton
+                      key={lugar.uuid}
+                      aiId={`compras.recepcion-destino-${lugar.corto}`}
+                      variante="secundario"
+                      presionado={destino === lugar.uuid}
+                      onClick={() => {
+                        setDestino(lugar.uuid)
+                        setCambiarDestino(false)
+                      }}
+                    >
+                      {texto}
+                    </Boton>
+                  )
+                })}
+              </div>
+            )}
+            {lugares.length === 1 && (
+              <div className={estilos.fila}>
+                <Nota>
+                  Solo hay 1 puesto creado. Si usas más puestos o estantes, créalos en «Puestos y estantes».
+                </Nota>
                 <Boton
-                  key={lugar.uuid}
-                  aiId={`compras.recepcion-destino-${lugar.corto}`}
-                  variante="secundario"
-                  presionado={destino === lugar.uuid}
-                  onClick={() => setDestino(lugar.uuid)}
+                  aiId="compras.recepcion-ir-puestos"
+                  variante="discreto"
+                  onClick={() => useNavegacion.getState().irA('puestos')}
                 >
-                  {texto}
+                  Ir a Puestos y estantes
                 </Boton>
-              )
-            })}
-          </div>
-        </fieldset>
+              </div>
+            )}
+          </fieldset>
+        </Tarjeta>
       )}
 
       <div className={estilos.bloque} data-ai-id="compras.recepcion-escaneo">
@@ -682,7 +746,7 @@ export function ChecklistRecepcion({
                 <Campo
                   id={`vence-${item.uuid}`}
                   aiId={`compras.vence-${item.uuid}`}
-                  etiqueta="Fecha de caducidad de este lote"
+                  etiqueta="Fecha de caducidad de este lote (opcional)"
                   ayuda="Opcional: si este lote vence en otra fecha"
                   type="date"
                   valor={marca.venceEl}

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { formatearCentimos, leerVenta, type VentaCable } from '../../api/contrato'
-import { Boton, Monto, Nota, Tarjeta } from '../../ui/componentes'
+import { Boton, Monto, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useSesion } from '../../stores/sesion'
 import { useVentas } from './almacen'
@@ -17,6 +17,7 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
   const venta = leerVenta(cable)
   const { agregarItem, quitarItem, cobrar, fiar, anular } = useVentas()
   const [eligiendoCliente, setEligiendoCliente] = useState(false)
+  const [confirmandoAnular, setConfirmandoAnular] = useState(false)
   const nombre = nombreVisible(cable, posicion)
   const esFiado = venta.tipo === 'fiado'
   const vacia = venta.items.length === 0
@@ -109,6 +110,7 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
 
           <div className={estilos.columna}>
             <Tarjeta>
+              <TituloSeccion>Agregar producto a esta orden</TituloSeccion>
               <FormularioProducto
                 prefijo={`ventas-orden-${venta.uuid}`}
                 enfocarAlAbrir
@@ -196,12 +198,34 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
                 >
                   {esFiado ? `Fiar a ${venta.clienteNombre ?? 'este cliente'}` : 'Fiar a un cliente'}
                 </Boton>
-                {vacia && (
+                {confirmandoAnular ? (
+                  <>
+                    <Boton
+                      aiId={`${id}.anular-si`}
+                      variante="peligro"
+                      anchoCompleto
+                      onClick={() => {
+                        setConfirmandoAnular(false)
+                        void anular(venta.uuid)
+                      }}
+                    >
+                      Sí, anular esta orden
+                    </Boton>
+                    <Boton
+                      aiId={`${id}.anular-no`}
+                      variante="discreto"
+                      anchoCompleto
+                      onClick={() => setConfirmandoAnular(false)}
+                    >
+                      No, seguir
+                    </Boton>
+                  </>
+                ) : (
                   <Boton
                     aiId={`${id}.anular`}
                     variante="peligro"
                     anchoCompleto
-                    onClick={() => void anular(venta.uuid)}
+                    onClick={() => setConfirmandoAnular(true)}
                   >
                     Anular esta orden
                   </Boton>

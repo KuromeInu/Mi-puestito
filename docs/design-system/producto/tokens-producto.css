@@ -28,22 +28,22 @@
   --esp-5: 2.4rem;
 
   /* ---- Escala tipográfica (Design-System.md §2), en rem desde la raíz ----
-     Jerarquía que se lee de lejos: monto > título > subtítulo > nota */
-  --tam-monto: 2.5rem;         /* monto principal de caja */
-  --tam-titulo: 1.8rem;        /* título de página */
-  --tam-monto-orden: 1.7rem;   /* monto de una orden o pedido */
-  --tam-seccion: 1.45rem;      /* título de sección */
-  --tam-nombre: 1.25rem;       /* nombre de cliente / producto */
-  --tam-boton: 1.2rem;
-  --tam-subtitulo: 1.15rem;    /* etiqueta de card */
-  --tam-nota: 1.05rem;         /* texto suave */
-  --tam-rotulo: 0.92rem;       /* rótulos pequeños de la barra */
+     Jerarquía cómoda que se lee sin esfuerzo: monto > título > sección > nombre > botón > nota */
+  --tam-monto: 2.15rem;         /* monto principal de caja */
+  --tam-titulo: 1.5rem;        /* título de página */
+  --tam-monto-orden: 1.4rem;   /* monto de una orden o pedido */
+  --tam-seccion: 1.2rem;       /* título de sección */
+  --tam-nombre: 1.05rem;       /* nombre de cliente / producto */
+  --tam-boton: 1rem;
+  --tam-subtitulo: 0.98rem;    /* etiqueta de card */
+  --tam-nota: 0.9rem;          /* texto suave */
+  --tam-rotulo: 0.84rem;       /* rótulos pequeños de la barra */
   /* Letra de ancho fijo, solo para la vista previa del ticket (cada carácter es una columna del rollo) */
   --tipo-ticket: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   /* ---- Control táctil ---- */
-  --tactil-min: 3.2rem;   /* >= 56px en Normal */
-  --tactil-barra: 2.9rem; /* controles de la barra superior */
+  --tactil-min: 2.85rem;  /* >= 45px en Mi letra */
+  --tactil-barra: 2.65rem; /* controles de la barra superior */
   /* Marco de foco del teclado: el mismo en botones y campos (Orden 15, N6) */
   --contorno-foco: 3px solid var(--color-info);
   --separacion-foco: 2px;
@@ -87,9 +87,9 @@
    ella y crecen un poco con el ancho de la pantalla (clamp), sin verse gigantes en el teléfono.
    El selector de tamaño de letra cambia data-letra (ADR-072). */
 html { font-size: 100%; }                                                              /* «Mi letra»: la del teléfono o computadora (16 px) */
-html[data-letra="grande"]      { font-size: clamp(1.0625rem, 0.92rem + 0.5vw, 1.375rem); }   /* 17 → 22 px */
-html[data-letra="muygrande"]   { font-size: clamp(1.15rem, 0.98rem + 0.65vw, 1.5625rem); }   /* 18.4 → 25 px */
-html[data-letra="extragrande"] { font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem); }      /* 20 → 28 px */
+html[data-letra="grande"]      { font-size: clamp(1.03rem, 0.92rem + 0.35vw, 1.25rem); }   /* 16.5 → 20 px */
+html[data-letra="muygrande"]   { font-size: clamp(1.1rem, 0.98rem + 0.45vw, 1.42rem); }    /* 17.6 → 22.7 px */
+html[data-letra="extragrande"] { font-size: clamp(1.18rem, 1.05rem + 0.55vw, 1.6rem); }    /* 18.9 → 25.6 px */
 
 body { font-family: var(--tipo-cuerpo); background: var(--color-fondo); color: var(--color-tinta); }
 

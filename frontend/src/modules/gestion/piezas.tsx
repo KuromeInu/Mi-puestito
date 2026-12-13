@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import type { ProductoCable, UbicacionCable } from '../../api/contrato'
+import { useNavegacion } from '../../stores/navegacion'
 import { Boton, Campo, Nota } from '../../ui/componentes'
 import { aMilesimas, formatearCantidad } from '../inventario/almacen'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
@@ -40,11 +41,13 @@ export function ElegirLugar({
   return (
     <fieldset className={estilos.grupo} data-ai-id={`${id}.lugares`}>
       <legend className={estilos.pregunta}>{pregunta}</legend>
-      <EscanearCodigo
-        aiId={`${id}.escanear-lugar`}
-        etiqueta="Escanear el QR del lugar"
-        alEncontrar={escaneado}
-      />
+      <div className={estilos.acciones}>
+        <EscanearCodigo
+          aiId={`${id}.escanear-lugar`}
+          etiqueta="Escanear el QR del lugar"
+          alEncontrar={escaneado}
+        />
+      </div>
       {noEs && <Nota>{noEs}</Nota>}
       <div className={estilos.opciones}>
         {opciones.map((lugar) => (
@@ -59,7 +62,18 @@ export function ElegirLugar({
           </Boton>
         ))}
       </div>
-      {opciones.length === 0 && <Nota>Aún no hay lugares: créalos en «Puestos y estantes».</Nota>}
+      {opciones.length === 0 && (
+        <>
+          <Nota>Aún no hay lugares: créalos en «Puestos y estantes».</Nota>
+          <Boton
+            aiId={`${id}.ir-puestos`}
+            variante="secundario"
+            onClick={() => useNavegacion.getState().irA('puestos')}
+          >
+            Ir a Puestos y estantes
+          </Boton>
+        </>
+      )}
     </fieldset>
   )
 }
@@ -79,7 +93,7 @@ export function ElegirProducto({
   const [buscar, setBuscar] = useState('')
   const encontrados = useMemo(() => {
     const texto = buscar.trim().toLowerCase()
-    if (!texto) return []
+    if (!texto) return productos.slice(0, 6)
     return productos
       .filter((p) => p.nombre.toLowerCase().includes(texto) || p.codigo_barras === buscar.trim())
       .slice(0, 8)
@@ -109,16 +123,18 @@ export function ElegirProducto({
         alCambiar={setBuscar}
         autoComplete="off"
       />
-      <EscanearCodigo
-        aiId={`${id}.escanear-producto`}
-        etiqueta="Escanear el código"
-        alEncontrar={(codigo) => {
-          // Un solo producto con ese código: se elige de una vez; si no, queda buscado
-          const conEseCodigo = productos.filter((p) => p.codigo_barras === codigo)
-          if (conEseCodigo.length === 1) alElegir(conEseCodigo[0])
-          else setBuscar(codigo)
-        }}
-      />
+      <div className={estilos.acciones}>
+        <EscanearCodigo
+          aiId={`${id}.escanear-producto`}
+          etiqueta="Escanear el código"
+          alEncontrar={(codigo) => {
+            // Un solo producto con ese código: se elige de una vez; si no, queda buscado
+            const conEseCodigo = productos.filter((p) => p.codigo_barras === codigo)
+            if (conEseCodigo.length === 1) alElegir(conEseCodigo[0])
+            else setBuscar(codigo)
+          }}
+        />
+      </div>
       <div className={estilos.opciones}>
         {encontrados.map((producto) => (
           <Boton
@@ -131,8 +147,21 @@ export function ElegirProducto({
           </Boton>
         ))}
       </div>
-      {buscar.trim() && encontrados.length === 0 && (
-        <Nota>No hay un producto con ese nombre. Regístralo primero en «Productos».</Nota>
+      {(productos.length === 0 || (buscar.trim() && encontrados.length === 0)) && (
+        <>
+          <Nota>
+            {productos.length === 0
+              ? 'Todavía no tienes productos registrados. Créalos primero en «Productos».'
+              : 'No hay un producto con ese nombre. Regístralo primero en «Productos».'}
+          </Nota>
+          <Boton
+            aiId={`${id}.ir-productos`}
+            variante="secundario"
+            onClick={() => useNavegacion.getState().irA('inventario')}
+          >
+            Ir a Productos
+          </Boton>
+        </>
       )}
     </div>
   )

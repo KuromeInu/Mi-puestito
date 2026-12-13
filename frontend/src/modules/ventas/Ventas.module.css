@@ -199,6 +199,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--min-columna), 1fr));
   gap: var(--esp-2);
+  align-items: start;
 }
 
 /* La orden: lista | producto */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NOMBRE_ROL, type CuentaVisibleCable } from '../../api/contrato'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina } from '../../ui/componentes'
@@ -23,12 +23,20 @@ export function Login() {
   const [cuentaAbierta, setCuentaAbierta] = useState<string | null>(null)
   const [pin, setPin] = useState('')
 
-  useEffect(() => {
+  const cargarCuentas = useCallback(() => {
+    setSinConexion(false)
     fetch('/api/auth/cuentas')
-      .then((respuesta) => respuesta.json() as Promise<CuentaVisibleCable[]>)
+      .then((respuesta) => {
+        if (!respuesta.ok) throw new Error('HTTP')
+        return respuesta.json() as Promise<CuentaVisibleCable[]>
+      })
       .then(setCuentas)
       .catch(() => setSinConexion(true))
   }, [])
+
+  useEffect(() => {
+    cargarCuentas()
+  }, [cargarCuentas])
 
   return (
     <Pantalla aiId="login">
@@ -41,9 +49,14 @@ export function Login() {
         <p className={estilos.subtitulo}>¿Con qué negocio quieres entrar?</p>
 
         {sinConexion && (
-          <Aviso tipo="error" aiId="login.sin-conexion">
-            No se pudo conectar con el programa. Revisa que esté abierto.
-          </Aviso>
+          <div className={estilos.formulario}>
+            <Aviso tipo="error" aiId="login.sin-conexion">
+              No se pudo conectar con el programa. Revisa que esté abierto.
+            </Aviso>
+            <Boton aiId="login.reintentar" variante="secundario" onClick={cargarCuentas}>
+              Volver a intentar
+            </Boton>
+          </div>
         )}
         {!cuentas && !sinConexion && <Nota>Cargando…</Nota>}
 
@@ -86,13 +99,30 @@ export function Login() {
                     alCambiar={setPin}
                     autoFocus
                   />
-                  <Boton
-                    tipo="submit"
-                    aiId={`login.ingresar-${cuenta.nombre_usuario}`}
-                    deshabilitado={cargando}
-                  >
-                    {cargando ? 'Ingresando…' : 'Ingresar'}
-                  </Boton>
+                  {error && (
+                    <Aviso tipo="error" aiId={`login.error-${cuenta.nombre_usuario}`}>
+                      {error}
+                    </Aviso>
+                  )}
+                  <div className={estilos.formulario}>
+                    <Boton
+                      tipo="submit"
+                      aiId={`login.ingresar-${cuenta.nombre_usuario}`}
+                      deshabilitado={cargando}
+                    >
+                      {cargando ? 'Ingresando…' : 'Ingresar'}
+                    </Boton>
+                    <Boton
+                      aiId={`login.cancelar-${cuenta.nombre_usuario}`}
+                      variante="discreto"
+                      onClick={() => {
+                        setCuentaAbierta(null)
+                        setPin('')
+                      }}
+                    >
+                      Cancelar
+                    </Boton>
+                  </div>
                 </form>
               )}
             </Tarjeta>

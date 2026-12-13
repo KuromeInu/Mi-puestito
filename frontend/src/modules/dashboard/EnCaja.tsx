@@ -25,6 +25,7 @@ function useCaja() {
   const pendientes = useSincronizacion((estado) => estado.pendientes)
   const [caja, setCaja] = useState<CajaDelDiaCable | null>(null)
   const [desdeDispositivo, setDesdeDispositivo] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     if (!proyecto) return
@@ -33,9 +34,13 @@ function useCaja() {
       const cable = await pedir<CajaDelDiaCable>('GET', '/api/caja')
       setCaja(cable)
       setDesdeDispositivo(false)
+      setError(null)
       await base.cajas.put(cable)
     } catch (fallo) {
-      if (!(fallo instanceof SinConexion)) return
+      if (!(fallo instanceof SinConexion)) {
+        setError('No se pudo leer lo que hay en caja.')
+        return
+      }
       const guardada = await base.cajas.get(diaPeruano())
       if (guardada) setCaja(guardada)
       setDesdeDispositivo(true)
@@ -76,7 +81,7 @@ function useCaja() {
     })
   }
 
-  return { caja, desdeDispositivo, abrir }
+  return { caja, desdeDispositivo, error, cargar, abrir }
 }
 
 function FormularioApertura({
@@ -144,7 +149,7 @@ function FormularioApertura({
 }
 
 export function EnCaja() {
-  const { caja, desdeDispositivo, abrir } = useCaja()
+  const { caja, desdeDispositivo, error, cargar, abrir } = useCaja()
   const irA = useNavegacion((estado) => estado.irA)
   const [corrigiendo, setCorrigiendo] = useState(false)
   const deHoy = caja?.dia === diaPeruano() ? caja : null
@@ -152,6 +157,16 @@ export function EnCaja() {
   return (
     <Tarjeta aiId="dashboard.en-caja">
       <span className={estilos.etiqueta}>En caja ahora</span>
+      {error && (
+        <div className={estilos.botonesApertura}>
+          <Aviso tipo="error" aiId="dashboard.en-caja-error">
+            {error}
+          </Aviso>
+          <Boton aiId="dashboard.en-caja-reintentar" variante="secundario" onClick={() => void cargar()}>
+            Volver a intentar
+          </Boton>
+        </div>
+      )}
       {!deHoy?.abierta || corrigiendo ? (
         <FormularioApertura
           inicial={deHoy?.abierta ? deHoy.inicial : null}

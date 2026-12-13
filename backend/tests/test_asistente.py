@@ -1741,3 +1741,37 @@ def test_seudonimizar_resumen_oculta_proveedores_en_pendientes_regularizar():
     assert "Gloria SAC" not in serializado
     assert alias.reidentificar(copia["pendientes_regularizar"]["productos_por_inventariar"][0]["proveedor"]) == "Molino Norte"
     assert alias.reidentificar(copia["pendientes_regularizar"]["negativos_con_pedido"][0]["proveedor"]) == "Gloria SAC"
+
+
+def test_separa_cliente_pegado_al_producto_sin_romper_productos_con_para(
+    cliente, cabeceras_demo, modelo
+):
+    modelo["respuesta"] = (
+        "Te dejé la orden llenada. Revísala y toca «Guardar orden».\n"
+        "VENTA: 0.5 x Arroz costeño para el señor Pepe"
+    )
+    datos = preguntar(cliente, cabeceras_demo, "registra medio kilo de arroz costeño para el señor Pepe").json()
+    assert datos["borrador"] == {
+        "items": [{"nombre": "Arroz costeño", "cantidad": "0.5", "precio": None}],
+        "para": "señor Pepe",
+    }
+
+    modelo["respuesta"] = (
+        "Te dejé la orden llenada. Revísala y toca «Guardar orden».\n"
+        "VENTA: 1 x Aceite para freír"
+    )
+    datos_aceite = preguntar(cliente, cabeceras_demo, "registra 1 aceite para freír").json()
+    assert datos_aceite["borrador"] == {
+        "items": [{"nombre": "Aceite para freír", "cantidad": "1", "precio": None}],
+        "para": None,
+    }
+
+    modelo["respuesta"] = (
+        "Te dejé la orden llenada. Revísala y toca «Guardar orden».\n"
+        "VENTA: 2 x Leche Gloria para Pepe"
+    )
+    datos_pepe = preguntar(cliente, cabeceras_demo, "registra 2 leches gloria para Pepe").json()
+    assert datos_pepe["borrador"] == {
+        "items": [{"nombre": "Leche Gloria", "cantidad": "2", "precio": None}],
+        "para": "Pepe",
+    }

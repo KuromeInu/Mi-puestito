@@ -5,6 +5,7 @@ import { EscanearCodigo, FORMATOS } from './EscanearCodigo'
 const parar = vi.fn()
 const applyConstraints = vi.fn(async () => {})
 let soportaTorch = false
+let capabilitiesExtra: Record<string, unknown> = {}
 let detectados: { rawValue: string }[] = []
 let formatosPedidos: string[] | undefined
 
@@ -28,7 +29,7 @@ function conCamara(error?: Error, conTorch = false) {
           getVideoTracks: () => [
             {
               stop: parar,
-              getCapabilities: () => (soportaTorch ? { torch: true } : {}),
+              getCapabilities: () => ({ ...(soportaTorch ? { torch: true } : {}), ...capabilitiesExtra }),
               applyConstraints,
             },
           ],
@@ -43,6 +44,7 @@ describe('escanear un código con la cámara (D-30)', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+    capabilitiesExtra = {}
     detectados = []
     delete (window as unknown as Record<string, unknown>).BarcodeDetector
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
@@ -124,5 +126,30 @@ describe('escanear un código con la cámara (D-30)', () => {
     expect(screen.getByText('Escaneados: 1')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Listo' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('configura autoenfoque continuo, zoom cercano y permite reenfocar o activar macro', async () => {
+    capabilitiesExtra = {
+      focusMode: ['continuous', 'single-shot', 'manual'],
+      focusDistance: { min: 0.1, max: 1.0 },
+      zoom: { min: 1.0, max: 3.0 },
+    }
+    conCamara(undefined, true)
+    render(<EscanearCodigo aiId="prueba.optica" alEncontrar={vi.fn()} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Escanear con la cámara' }))
+    })
+    expect(applyConstraints).toHaveBeenCalledWith({ advanced: [{ focusMode: 'continuous' }] })
+    expect(applyConstraints).toHaveBeenCalledWith({ advanced: [{ zoom: 1.8 }] })
+    const btnReenfoque = screen.getByRole('button', { name: 'Reenfocar' })
+    const btnMacro = screen.getByRole('button', { name: 'Enfoque cerca' })
+    await act(async () => {
+      fireEvent.click(btnReenfoque)
+      fireEvent.click(btnMacro)
+    })
+    expect(applyConstraints).toHaveBeenCalledWith({ advanced: [{ focusMode: 'single-shot' }] })
+    expect(applyConstraints).toHaveBeenCalledWith({
+      advanced: [{ focusMode: 'manual', focusDistance: expect.any(Number) }],
+    })
   })
 })

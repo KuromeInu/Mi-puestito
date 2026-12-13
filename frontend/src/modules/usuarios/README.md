@@ -18,11 +18,12 @@ para crearlo o cambiarlo y viaja una sola vez. Necesita conexión con el equipo 
 | Cambiar su PIN      | **Cambiar rol o PIN** → «PIN nuevo» → **Guardar PIN nuevo**                     |
 | Quitarle el acceso  | **Cambiar rol o PIN** → **Quitar acceso**                                       |
 
-Siempre queda al menos un dueño, nadie se quita a sí mismo y un negocio tiene hasta 20 personas (el servidor lo impide).
+Muestra el detalle de permisos de cada usuario (`usuarios.permisos-roles` y por tarjeta) aclarando que siempre queda al menos un dueño/administrador mientras los demás roles son opcionales; quitar acceso pide confirmación en dos pasos (`*.confirmar-quitar`).
 
 En la **práctica** (demo) la lista se ve pero no se cambia: el PIN 0000 es público y cualquiera podría crear cuentas que
 saldrían en la pantalla de ingreso de todos, o cambiarle el PIN a `demo`. Para probar cada rol se entra como
-`demo-gestor` o `demo-vende` (aviso `usuarios.practica`).
+`demo-gestor` o `demo-vende` (aviso `usuarios.practica`). En el negocio real aparece habilitado el formulario para agregar,
+editar y quitar personas.
 
 ## Cómo debe interactuar la IA
 

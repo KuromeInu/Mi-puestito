@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Aviso, Boton, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
+import { EscanearCodigo } from '../perifericos/EscanearCodigo'
 import estilos from './EquiposTicket.module.css'
 
 type Que = 'microfono' | 'camara'
@@ -67,6 +68,7 @@ export function explicarFallo(nombre: string, que: Que, sitio: EstadoSitio = 'de
 export function ProbarPermisos() {
   const [resultados, setResultados] = useState<Partial<Record<Que, Resultado>>>({})
   const [probando, setProbando] = useState<Que | null>(null)
+  const [codigoCalibrado, setCodigoCalibrado] = useState<string | null>(null)
   const seguro = typeof window !== 'undefined' && window.isSecureContext !== false
 
   const probar = async (que: Que) => {
@@ -112,9 +114,10 @@ export function ProbarPermisos() {
         permite.
       </Nota>
       <Nota>Conexión segura: {seguro ? 'sí' : 'no (el navegador no deja usarlos)'}</Nota>
-      {(['microfono', 'camara'] as const).map((que) => (
-        <div key={que} className={estilos.permisoItem}>
+      <div className={estilos.acciones}>
+        {(['microfono', 'camara'] as const).map((que) => (
           <Boton
+            key={que}
             aiId={`equipos.probar-${que}`}
             variante="secundario"
             deshabilitado={probando !== null}
@@ -126,13 +129,31 @@ export function ProbarPermisos() {
                 ? 'Probar el micrófono'
                 : 'Probar la cámara'}
           </Boton>
-          {resultados[que] && (
-            <Aviso tipo={resultados[que].bien ? 'info' : 'pendiente'} aiId={`equipos.resultado-${que}`}>
+        ))}
+        <EscanearCodigo
+          aiId="equipos.calibrar-escaner"
+          etiqueta="Calibrar enfoque con código"
+          mostrarTexto
+          alEncontrar={(codigo) => setCodigoCalibrado(codigo)}
+        />
+      </div>
+      {(['microfono', 'camara'] as const).map(
+        (que) =>
+          resultados[que] && (
+            <Aviso
+              key={que}
+              tipo={resultados[que].bien ? 'info' : 'pendiente'}
+              aiId={`equipos.resultado-${que}`}
+            >
               {resultados[que].texto}
             </Aviso>
-          )}
-        </div>
-      ))}
+          ),
+      )}
+      {codigoCalibrado && (
+        <Aviso tipo="exito" aiId="equipos.resultado-calibracion">
+          {`Código leído correctamente: ${codigoCalibrado}. El enfoque quedó calibrado.`}
+        </Aviso>
+      )}
     </Tarjeta>
   )
 }

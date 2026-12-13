@@ -183,11 +183,86 @@ _PREGUNTA = re.compile(
 )
 _NO_ES_NOMBRE = r"(?!que\b|con\b|el\b|la\b|un\b|una\b|por\b|de\b|para\b|sin\b|del\b|al\b)"
 _PALABRA_NOMBRE = rf"{_NO_ES_NOMBRE}[A-ZÁÉÍÓÚÑa-záéíóúñ][a-záéíóúñ]+"
-_CLIENTE_DICHO = re.compile(
-    rf"\bpara\s+(?:el|la)\s+(?P<nombre>(?:se[ñn]or(?:a|ita)?|sr|sra|srta|don|do[ñn]a)\.?\s+"
-    rf"{_PALABRA_NOMBRE}(?:\s+{_PALABRA_NOMBRE})?)",
+_PALABRAS_NO_CLIENTE = frozenset({
+    "adulto", "adultos", "auto", "bano", "bebe", "bebes", "cafe", "carro", "casa", "cocinar",
+    "comer", "desayuno", "ensalada", "freir", "gato", "hornear", "lavar", "limpiar", "llevar",
+    "manos", "mesa", "moto", "nino", "ninos", "perro", "piso", "platos", "postre", "puesto",
+    "ropa", "sopa", "te", "tomar", "vidrios", "cabello",
+})
+_TRATAMIENTOS = {
+    "senor": "Sr.", "señor": "Sr.", "sr": "Sr.",
+    "senora": "Sra.", "señora": "Sra.", "sra": "Sra.",
+    "senorita": "Srta.", "señorita": "Srta.", "srta": "Srta.",
+    "don": "Don", "dona": "Doña", "doña": "Doña",
+}
+_CLIENTE_CON_TRATAMIENTO = re.compile(
+    rf"\b(?:para\s+(?:el\s+|la\s+)?|a\s+nombre\s+de(?:l|\s+la)?\s+)"
+    rf"(?P<trat>se[ñn]or(?:a|ita)?|sr\.?|sra\.?|srta\.?|don|do[ñn]a)\s+"
+    rf"(?P<nombre>{_PALABRA_NOMBRE}(?:\s+{_PALABRA_NOMBRE})?)",
     re.IGNORECASE,
 )
+_CLIENTE_PROPIO_PARA = re.compile(
+    r"\b(?:para|a\s+nombre\s+de)\s+"
+    r"(?P<nombre>[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)\b",
+)
+_PREFIJO_CLIENTE_EN_ITEM = re.compile(
+    rf"^(?P<prod>.+?)\s+(?:para\s+(?:el\s+|la\s+)?|a\s+nombre\s+de(?:l|\s+la)?\s+|,?\s*cliente\s+)"
+    rf"(?P<trat>se[ñn]or(?:a|ita)?|sr\.?|sra\.?|srta\.?|don|do[ñn]a)\s+"
+    rf"(?P<nombre>{_PALABRA_NOMBRE}(?:\s+{_PALABRA_NOMBRE})?)\s*$",
+    re.IGNORECASE,
+)
+_PREFIJO_PROPIO_EN_ITEM = re.compile(
+    r"^(?P<prod>.+?)\s+(?:para|a\s+nombre\s+de|,?\s*cliente)\s+"
+    r"(?P<nombre>[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)\s*$",
+)
+
+
+def _formatear_tratamiento(trat: str, nombre: str) -> str:
+    limpio = " ".join(p.capitalize() if not p.isupper() else p for p in nombre.strip().split())
+    return f"{trat.strip()} {limpio}".strip()
+
+
+def _es_nombre_propio_valido(nombre: str) -> bool:
+    palabras = _plano(nombre).split()
+    return bool(palabras) and all(p not in _PALABRAS_NO_CLIENTE for p in palabras)
+
+
+def extraer_cliente(texto: str) -> str | None:
+    """Extrae el nombre del cliente si el texto dice «para el señor Pepe» o «para Pepe»."""
+    if not texto:
+        return None
+    if m := _CLIENTE_CON_TRATAMIENTO.search(texto):
+        return nombre_de_orden(_formatear_tratamiento(m["trat"], m["nombre"]))
+    if m := _CLIENTE_PROPIO_PARA.search(texto):
+        if _es_nombre_propio_valido(m["nombre"]):
+            return nombre_de_orden(m["nombre"])
+    return None
+
+
+def limpiar_cliente_de_items(
+    items: list[dict[str, str | None]], para: str | None
+) -> tuple[list[dict[str, str | None]], str | None]:
+    """Separa el cliente si quedó pegado dentro del nombre del producto (ej. «Arroz para el señor Pepe»)."""
+    limpios: list[dict[str, str | None]] = []
+    para_final = para
+    for item in items:
+        nombre = (item.get("nombre") or "").strip()
+        nuevo_para = None
+        if m := _PREFIJO_CLIENTE_EN_ITEM.match(nombre):
+            prod = m["prod"].strip(" .,;:-")
+            if prod:
+                nombre = prod
+                nuevo_para = nombre_de_orden(_formatear_tratamiento(m["trat"], m["nombre"]))
+        elif m := _PREFIJO_PROPIO_EN_ITEM.match(nombre):
+            if _es_nombre_propio_valido(m["nombre"]):
+                prod = m["prod"].strip(" .,;:-")
+                if prod:
+                    nombre = prod
+                    nuevo_para = nombre_de_orden(m["nombre"])
+        if nuevo_para and not para_final:
+            para_final = nuevo_para
+        limpios.append({**item, "nombre": nombre})
+    return limpios, para_final
 
 
 # Habla de dar de alta o mover mercadería, no de vender (Auditora O10-6b: «vamos a probar con la
@@ -293,7 +368,7 @@ def desde_lo_dicho(dicho: list[str], productos: list[str]) -> tuple[list[dict[st
             if not (Decimal("0") < cantidad <= MAX_CANTIDAD):
                 return [], None
             item = {"nombre": producto, "cantidad": f"{cantidad.normalize():f}", "precio": None}
-            para = next((m["nombre"] for t in dicho if (m := _CLIENTE_DICHO.search(t))), None)
+            para = next((cli for t in dicho if (cli := extraer_cliente(t))), None)
             return [item], para
     return [], None
 

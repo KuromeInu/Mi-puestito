@@ -82,12 +82,12 @@ function useAnalisis(periodo: PeriodoAnalisis) {
     if (pendientes === 0) void cargar()
   }, [cargar, pendientes])
 
-  return { datos, guardadoEn, error }
+  return { datos, guardadoEn, error, cargar }
 }
 
 export function Analisis() {
   const [periodo, setPeriodo] = useState<PeriodoAnalisis>('semana')
-  const { datos, guardadoEn, error } = useAnalisis(periodo)
+  const { datos, guardadoEn, error, cargar } = useAnalisis(periodo)
   const mayor = Math.max(
     1,
     ...(datos?.por_dia ?? []).flatMap((d) => [aCentimos(d.vendido), aCentimos(d.gastado)]),
@@ -114,9 +114,14 @@ export function Analisis() {
       </div>
 
       {error && (
-        <Aviso tipo="error" aiId="analisis.error">
-          {error}
-        </Aviso>
+        <div className={estilos.periodos}>
+          <Aviso tipo="error" aiId="analisis.error">
+            {error}
+          </Aviso>
+          <Boton aiId="analisis.reintentar" variante="secundario" onClick={() => void cargar()}>
+            Volver a intentar
+          </Boton>
+        </div>
       )}
       {guardadoEn && (
         <Aviso tipo="info" aiId="analisis.sin-conexion">

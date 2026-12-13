@@ -129,9 +129,12 @@ export function Ventas() {
       )}
 
       {formulario === 'orden' && <FormularioNuevaOrden alTerminar={cerrar} />}
-      {formulario === 'rapida' && <FormularioVentaRapida alTerminar={cerrar} />}
+      {formulario === 'rapida' && (
+        <FormularioVentaRapida alTerminar={cerrar} alAbrirOrdenNormal={() => setFormulario('orden')} />
+      )}
       {formulario === 'fiado' && (
         <SelectorCliente
+          titulo="Nuevo fiado"
           alElegir={(cliente) => {
             void abrirOrden({ cliente })
             cerrar()

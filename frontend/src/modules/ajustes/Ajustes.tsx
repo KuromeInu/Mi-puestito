@@ -18,6 +18,7 @@ export function Ajustes() {
   const tope = useAjustes((estado) => estado.topeVentaRapida)
   const cargando = useAjustes((estado) => estado.cargando)
   const errorCarga = useAjustes((estado) => estado.error)
+  const recargar = useAjustes((estado) => estado.recargar)
   const guardar = useAjustes((estado) => estado.guardar)
 
   const [umbralTexto, setUmbralTexto] = useState('')
@@ -65,9 +66,14 @@ export function Ajustes() {
         Ajustes
       </TituloPagina>
       {errorCarga && (
-        <Aviso tipo="error" aiId="ajustes.error-carga">
-          {errorCarga}
-        </Aviso>
+        <div className={estilos.acciones}>
+          <Aviso tipo="error" aiId="ajustes.error-carga">
+            {errorCarga}
+          </Aviso>
+          <Boton aiId="ajustes.reintentar" variante="secundario" onClick={() => void recargar()}>
+            Volver a intentar
+          </Boton>
+        </div>
       )}
       {error && (
         <Aviso tipo="error" aiId="ajustes.error">
@@ -107,6 +113,20 @@ export function Ajustes() {
             <Boton tipo="submit" aiId="ajustes.guardar" deshabilitado={cargando || guardando}>
               {guardando ? 'Guardando…' : 'Guardar ajustes'}
             </Boton>
+            {(umbralTexto !== aSoles(umbral) || topeTexto !== aSoles(tope)) && (
+              <Boton
+                aiId="ajustes.descartar"
+                variante="discreto"
+                deshabilitado={guardando}
+                onClick={() => {
+                  setUmbralTexto(aSoles(umbral))
+                  setTopeTexto(aSoles(tope))
+                  setError(null)
+                }}
+              >
+                Descartar cambios
+              </Boton>
+            )}
           </div>
         </form>
       </Tarjeta>

@@ -400,6 +400,12 @@ async def preguntar_endpoint(
             registro_de_errores.exception("No se pudo guardar lo que el Asistente debía recordar")
     texto = alias.reidentificar(respuesta.texto)
     para = borrador.nombre_de_orden(alias.reidentificar(respuesta.para or ""))
+    if items:
+        items, para = borrador.limpiar_cliente_de_items(items, para)
+        if not para:
+            extraido = borrador.extraer_cliente(datos.mensaje)
+            if extraido:
+                para = borrador.nombre_de_orden(alias.reidentificar(extraido))
     acciones = respuesta.acciones
     # Red de seguridad: si el modelo (o la salida ya reidentificada) afirmó haber guardado,
     # nunca llega al operador; con orden pendiente, señala «Guardar orden».

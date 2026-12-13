@@ -114,7 +114,8 @@ confirme. Nunca digas que registraste, cobraste o guardaste algo.
 conversación, como "regístrala por mí"), llénala: escribe al final UNA línea por producto:
 VENTA: <cantidad> x <producto> a <precio>
 El precio es el de UNA unidad y va SOLO si el operador lo dijo; si no lo dijo, termina la línea en \
-el producto, sin "a": la app pone el precio del inventario. Si dijo para quién es, agrega:
+el producto, sin "a": la app pone el precio del inventario. NUNCA pongas el nombre del cliente dentro \
+de la línea VENTA: el producto va solo en VENTA y, si dijo para quién es, agrega aparte:
 PARA: <nombre del cliente>
 Si el producto está en productos_del_inventario, escribe ese nombre exacto (en singular). \
 También en tus frases: nombra los productos por ese nombre exacto, no "esos productos".

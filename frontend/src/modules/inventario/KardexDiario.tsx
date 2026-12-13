@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { SinConexion, pedir } from '../../api/cliente'
 import type { KardexFilaCable, UbicacionCable } from '../../api/contrato'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
@@ -48,28 +48,27 @@ export function KardexDiario() {
       .catch(() => setUbicaciones([]))
   }, [])
 
-  useEffect(() => {
-    let activo = true
+  const cargarMovimientos = useCallback(() => {
     setCargando(true)
     setSinRed(false)
     const params = new URLSearchParams({ dia })
     if (ubicacionUuid) params.set('ubicacion_uuid', ubicacionUuid)
-    pedir<KardexFilaCable[]>('GET', `/api/inventario/kardex?${params.toString()}`)
+    return pedir<KardexFilaCable[]>('GET', `/api/inventario/kardex?${params.toString()}`)
       .then((datos) => {
-        if (activo) setFilas(datos)
+        setFilas(datos)
       })
       .catch((error: unknown) => {
-        if (!activo) return
         setFilas([])
         if (error instanceof SinConexion) setSinRed(true)
       })
       .finally(() => {
-        if (activo) setCargando(false)
+        setCargando(false)
       })
-    return () => {
-      activo = false
-    }
   }, [dia, ubicacionUuid])
+
+  useEffect(() => {
+    void cargarMovimientos()
+  }, [cargarMovimientos])
 
   const filtro = busqueda.trim().toLowerCase()
   const visibles = filas.filter((f) => {
@@ -87,6 +86,7 @@ export function KardexDiario() {
     <div className={estilos.bloque} data-ai-id="inventario.kardex">
       <Tarjeta aiId="inventario.kardex-filtros" className={estilos.tarjeta}>
         <TituloSeccion>Kardex diario</TituloSeccion>
+        <Nota>Todo lo que entró y salió de tus productos en el día elegido.</Nota>
         <div className={estilos.filaCampos}>
           <Campo
             id="kardex-dia"
@@ -137,13 +137,40 @@ export function KardexDiario() {
       </Tarjeta>
 
       {sinRed && (
-        <Aviso tipo="info" aiId="inventario.kardex-sin-red">
-          El kardex histórico necesita conexión con el servidor.
-        </Aviso>
+        <div className={estilos.guardado}>
+          <Aviso tipo="info" aiId="inventario.kardex-sin-red">
+            El kardex histórico necesita conexión con el servidor.
+          </Aviso>
+          <Boton
+            aiId="inventario.kardex-reintentar"
+            variante="secundario"
+            onClick={() => void cargarMovimientos()}
+          >
+            Volver a intentar
+          </Boton>
+        </div>
       )}
       {cargando && <Nota>Cargando movimientos del día…</Nota>}
       {!cargando && !sinRed && visibles.length === 0 && (
-        <Nota>No hay movimientos registrados para esa fecha.</Nota>
+        <div className={estilos.guardado}>
+          <Nota>
+            {filas.length > 0 && (busqueda || ubicacionUuid)
+              ? 'Ningún movimiento coincide con ese filtro.'
+              : 'No hay movimientos registrados para esa fecha.'}
+          </Nota>
+          {filas.length > 0 && (busqueda || ubicacionUuid) && (
+            <Boton
+              aiId="inventario.kardex-limpiar"
+              variante="secundario"
+              onClick={() => {
+                setBusqueda('')
+                setUbicacionUuid('')
+              }}
+            >
+              Ver todos los del día
+            </Boton>
+          )}
+        </div>
       )}
 
       {visibles.map((fila) => {

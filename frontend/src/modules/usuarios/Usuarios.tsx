@@ -18,6 +18,24 @@ const ROLES: { clave: Rol; explicacion: string }[] = [
   { clave: 'dueno', explicacion: 'Todo, incluido ¿Cómo me va?, usuarios y copias' },
 ]
 
+const PERMISOS_ROL: Record<Rol, { obligacion: string; detalle: string }> = {
+  dueno: {
+    obligacion: 'Administrador (siempre debe haber al menos uno)',
+    detalle:
+      'Puede hacer todo: vender, mover mercadería, ver ganancias en ¿Cómo me va?, administrar usuarios, impresoras y copias de seguridad.',
+  },
+  gestor: {
+    obligacion: 'Opcional',
+    detalle:
+      'Vende, cobra, fía y anota gastos; además crea productos, recibe pedidos a proveedores y hace ingresos, salidas o traslados. No ve ganancias totales ni usuarios.',
+  },
+  vendedor: {
+    obligacion: 'Opcional',
+    detalle:
+      'Solo atiende el mostrador: Caja de hoy, Ventas, Fiados y Gastos. No entra a Productos, Compras, Traslados ni ganancias.',
+  },
+}
+
 function mensajeDe(error: unknown): string {
   if (error instanceof SinConexion)
     return 'Para cambiar usuarios hace falta conexión con el equipo del puesto.'
@@ -51,19 +69,25 @@ export function Usuarios() {
   // En la práctica el PIN 0000 es público: el servidor no deja cambiar cuentas (403)
   const esReal = useSesion((estado) => estado.esReal)
   const [usuarios, setUsuarios] = useState<UsuarioCable[]>([])
+  const [cargandoLista, setCargandoLista] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
   const [nombre, setNombre] = useState('')
   const [pin, setPin] = useState('')
   const [rol, setRol] = useState<Rol>('vendedor')
   const [editando, setEditando] = useState<string | null>(null)
+  const [confirmandoQuitar, setConfirmandoQuitar] = useState<string | null>(null)
   const [pinNuevo, setPinNuevo] = useState('')
 
   const cargar = useCallback(async () => {
+    setCargandoLista(true)
     try {
       setUsuarios(await pedir<UsuarioCable[]>('GET', '/api/auth/usuarios'))
+      setError(null)
     } catch (fallo) {
       setError(mensajeDe(fallo))
+    } finally {
+      setCargandoLista(false)
     }
   }, [])
 
@@ -104,9 +128,14 @@ export function Usuarios() {
     <Pantalla ancho="amplio" aiId="usuarios">
       <TituloPagina ayuda="Quién entra a la app y qué puede hacer cada uno.">Usuarios</TituloPagina>
       {error && (
-        <Aviso tipo="error" aiId="usuarios.error">
-          {error}
-        </Aviso>
+        <div className={estilos.opciones}>
+          <Aviso tipo="error" aiId="usuarios.error">
+            {error}
+          </Aviso>
+          <Boton aiId="usuarios.reintentar" variante="secundario" onClick={() => void cargar()}>
+            Volver a intentar
+          </Boton>
+        </div>
       )}
       {hecho && (
         <Aviso tipo="exito" aiId="usuarios.hecho">
@@ -116,10 +145,25 @@ export function Usuarios() {
 
       {!esReal && (
         <Aviso tipo="info" aiId="usuarios.practica">
-          En la práctica las cuentas no se cambian. Para probar cada rol, sal y entra como «demo-gestor» o
-          «demo-vende» con el PIN 0000.
+          En la práctica las cuentas no se cambian (el PIN 0000 es público para que cualquiera practique).
+          Para probar cada rol, sal y entra como «demo-gestor» o «demo-vende». En tu negocio real podrás
+          agregar, editar y quitar personas desde esta pantalla (siempre queda al menos un dueño).
         </Aviso>
       )}
+
+      <Tarjeta aiId="usuarios.permisos-roles">
+        <div className={estilos.grupo}>
+          <TituloSeccion>Permisos por rol</TituloSeccion>
+          {(['dueno', 'gestor', 'vendedor'] as const).map((clave) => (
+            <div key={clave}>
+              <strong>{`${NOMBRE_ROL[clave]} · ${PERMISOS_ROL[clave].obligacion}`}</strong>
+              <Nota>{PERMISOS_ROL[clave].detalle}</Nota>
+            </div>
+          ))}
+        </div>
+      </Tarjeta>
+
+      {cargandoLista && usuarios.length === 0 && <Nota>Cargando usuarios…</Nota>}
 
       <ul className={estilos.lista} data-ai-id="usuarios.lista">
         {usuarios.map((u) => (
@@ -132,6 +176,7 @@ export function Usuarios() {
                 </strong>
                 <span>{NOMBRE_ROL[u.rol]}</span>
               </div>
+              <Nota>{PERMISOS_ROL[u.rol].detalle}</Nota>
               {!esReal ? null : editando === u.nombre_usuario ? (
                 <div className={estilos.grupo}>
                   <ElegirRol
@@ -168,24 +213,49 @@ export function Usuarios() {
                     >
                       Guardar PIN nuevo
                     </Boton>
-                    {u.nombre_usuario !== yo && (
-                      <Boton
-                        aiId={`usuarios.${u.nombre_usuario}.quitar`}
-                        variante="peligro"
-                        onClick={() =>
-                          void hacer(
-                            () => pedir('DELETE', `/api/auth/usuarios/${u.nombre_usuario}`),
-                            `${u.nombre_usuario} ya no puede entrar.`,
-                          ).then(() => setEditando(null))
-                        }
-                      >
-                        Quitar acceso
-                      </Boton>
-                    )}
+                    {u.nombre_usuario !== yo &&
+                      (confirmandoQuitar === u.nombre_usuario ? (
+                        <>
+                          <Nota>{`¿Seguro que quieres quitar acceso a «${u.nombre_usuario}»?`}</Nota>
+                          <Boton
+                            aiId={`usuarios.${u.nombre_usuario}.confirmar-quitar`}
+                            variante="peligro"
+                            onClick={() =>
+                              void hacer(
+                                () => pedir('DELETE', `/api/auth/usuarios/${u.nombre_usuario}`),
+                                `${u.nombre_usuario} ya no puede entrar.`,
+                              ).then(() => {
+                                setConfirmandoQuitar(null)
+                                setEditando(null)
+                              })
+                            }
+                          >
+                            Sí, quitar acceso
+                          </Boton>
+                          <Boton
+                            aiId={`usuarios.${u.nombre_usuario}.cancelar-quitar`}
+                            variante="discreto"
+                            onClick={() => setConfirmandoQuitar(null)}
+                          >
+                            Cancelar
+                          </Boton>
+                        </>
+                      ) : (
+                        <Boton
+                          aiId={`usuarios.${u.nombre_usuario}.quitar`}
+                          variante="peligro"
+                          onClick={() => setConfirmandoQuitar(u.nombre_usuario)}
+                        >
+                          Quitar acceso
+                        </Boton>
+                      ))}
                     <Boton
                       aiId={`usuarios.${u.nombre_usuario}.cerrar`}
                       variante="discreto"
-                      onClick={() => setEditando(null)}
+                      onClick={() => {
+                        setConfirmandoQuitar(null)
+                        setEditando(null)
+                      }}
                     >
                       Listo
                     </Boton>
@@ -196,6 +266,7 @@ export function Usuarios() {
                   aiId={`usuarios.editar-${u.nombre_usuario}`}
                   variante="discreto"
                   onClick={() => {
+                    setConfirmandoQuitar(null)
                     setEditando(u.nombre_usuario)
                     setPinNuevo('')
                   }}
@@ -212,6 +283,7 @@ export function Usuarios() {
         <Tarjeta aiId="usuarios.nuevo">
           <form className={estilos.grupo} onSubmit={crear} noValidate>
             <TituloSeccion>Agregar una persona</TituloSeccion>
+            {error && <Aviso tipo="error">{error}</Aviso>}
             <Campo
               id="usuario-nombre"
               aiId="usuarios.nuevo-nombre"

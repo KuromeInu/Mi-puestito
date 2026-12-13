@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErrorApi, SinConexion, pedir } from '../../api/cliente'
 import type { EstadoEquipoCable, ImpresionCable, TicketCable } from '../../api/contrato'
 import { usePerifericos } from '../perifericos/almacen'
@@ -95,12 +95,19 @@ export function EquiposTicket() {
     return () => clearTimeout(espera)
   }, [nombre, linea1, linea2, ancho]) // eslint-disable-line react-hooks/exhaustive-deps -- ticket solo marca que ya cargó
 
-  useEffect(() => {
+  const cargarTicket = useCallback(() => {
     void cargarEstado()
     pedir<TicketCable>('GET', '/api/perifericos/ticket')
-      .then(mostrar)
+      .then((datos) => {
+        mostrar(datos)
+        setError(null)
+      })
       .catch((fallo: unknown) => setError(mensajeDe(fallo)))
   }, [cargarEstado])
+
+  useEffect(() => {
+    cargarTicket()
+  }, [cargarTicket])
 
   const guardar = async (evento: FormEvent) => {
     evento.preventDefault()
@@ -141,9 +148,14 @@ export function EquiposTicket() {
     <Pantalla ancho="amplio" aiId="equipos">
       <TituloPagina ayuda="Qué equipos tiene el puesto y qué dice cada ticket">Equipos y ticket</TituloPagina>
       {error && (
-        <Aviso tipo="error" aiId="equipos.error">
-          {error}
-        </Aviso>
+        <div className={estilos.acciones}>
+          <Aviso tipo="error" aiId="equipos.error">
+            {error}
+          </Aviso>
+          <Boton aiId="equipos.reintentar" variante="secundario" onClick={cargarTicket}>
+            Volver a intentar
+          </Boton>
+        </div>
       )}
       {hecho && (
         <Aviso tipo="exito" aiId="equipos.hecho">
@@ -230,6 +242,16 @@ export function EquiposTicket() {
               <Boton tipo="submit" aiId="equipos.ticket-guardar" deshabilitado={ocupado || !nombre.trim()}>
                 Guardar
               </Boton>
+              {ticket && (
+                <Boton
+                  aiId="equipos.ticket-restablecer"
+                  variante="discreto"
+                  deshabilitado={ocupado}
+                  onClick={() => mostrar(ticket)}
+                >
+                  Descartar cambios
+                </Boton>
+              )}
               {estado?.impresora_tickets.conectada && (
                 <Boton
                   aiId="equipos.ticket-prueba"

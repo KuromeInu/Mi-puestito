@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductoCable } from '../../api/contrato'
 import { useCorregir } from '../../stores/corregir'
@@ -39,26 +39,6 @@ const CATALOGO: ProductoCable[] = [
   producto('Pollo', 'u-pollo', '9.90'),
   producto('Sal de mesa', 'u-sal', '1.50'),
 ]
-
-class ReconocimientoFalso {
-  static ultimo: ReconocimientoFalso | null = null
-  lang = ''
-  interimResults = false
-  continuous = true
-  onresult: ((evento: unknown) => void) | null = null
-  onerror: ((evento: { error: string }) => void) | null = null
-  onend: (() => void) | null = null
-  start = vi.fn()
-  stop = vi.fn(() => this.onend?.())
-  abort = vi.fn()
-  constructor() {
-    ReconocimientoFalso.ultimo = this
-  }
-  oir(texto: string, final: boolean) {
-    const resultado = Object.assign([{ transcript: texto }], { isFinal: final })
-    this.onresult?.({ resultIndex: 0, results: [resultado] })
-  }
-}
 
 describe('FormularioProducto: más vendidos y «Ver todos» (Orden 15.1)', () => {
   beforeEach(() => {
@@ -125,7 +105,7 @@ describe('FormularioProducto: más vendidos y «Ver todos» (Orden 15.1)', () =>
   })
 })
 
-describe('Dictado («Hablar») en Ventas (Orden 15.3)', () => {
+describe('Formularios de Ventas sin botones «Hablar» (revisión visual)', () => {
   beforeEach(() => {
     localStorage.clear()
     useInventario.setState({ proyecto: 'demo', productos: CATALOGO, desdeDispositivo: true })
@@ -139,60 +119,20 @@ describe('Dictado («Hablar») en Ventas (Orden 15.3)', () => {
 
   afterEach(() => {
     cleanup()
-    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition
-    Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
   })
 
-  it('sin dictado en el navegador no muestra botones «Hablar»', () => {
+  it('no muestra botones «Hablar» en Producto, Monto, Venta rápida ni Cliente', () => {
     render(<FormularioProducto prefijo="orden-1" alAgregar={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Hablar' })).toBeNull()
-  })
+    expect(document.querySelector('[data-ai-id="orden-1.monto.hablar"]')).toBeNull()
 
-  it('muestra «Hablar» en Monto y Cliente (no en Producto) y llena el campo sin enviar solo', () => {
-    ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = ReconocimientoFalso
-    const alAgregar = vi.fn()
-    render(<FormularioProducto prefijo="orden-1" alAgregar={alAgregar} />)
-
-    expect(document.querySelector('[data-ai-id="orden-1.producto.hablar"]')).toBeNull()
-    const hablarMonto = document.querySelector('[data-ai-id="orden-1.monto.hablar"]') as HTMLButtonElement
-    expect(hablarMonto?.textContent).toBe('Hablar')
-
-    // Dictado en Monto: normaliza "12 soles" → "12.00" sin enviar
-    act(() => fireEvent.click(hablarMonto))
-    act(() => {
-      ReconocimientoFalso.ultimo?.oir('12 soles', true)
-      ReconocimientoFalso.ultimo?.onend?.()
-    })
-    expect((screen.getByLabelText('Monto en soles') as HTMLInputElement).value).toBe('12.00')
-    expect(alAgregar).not.toHaveBeenCalled()
-
-    // Venta rápida también tiene dictado en Monto
     cleanup()
     render(<FormularioVentaRapida alTerminar={vi.fn()} />)
-    const hablarRapida = document.querySelector(
-      '[data-ai-id="ventas.venta-rapida.monto.hablar"]',
-    ) as HTMLButtonElement
-    expect(hablarRapida?.textContent).toBe('Hablar')
-    act(() => fireEvent.click(hablarRapida))
-    act(() => {
-      ReconocimientoFalso.ultimo?.oir('S/ 15.50', true)
-      ReconocimientoFalso.ultimo?.onend?.()
-    })
-    expect((screen.getByLabelText('¿Cuánto cobraste?') as HTMLInputElement).value).toBe('15.50')
+    expect(screen.queryByRole('button', { name: 'Hablar' })).toBeNull()
 
-    // SelectorCliente tiene dictado en Cliente
     cleanup()
     render(<SelectorCliente alElegir={vi.fn()} alCancelar={vi.fn()} />)
-    const hablarCliente = document.querySelector(
-      '[data-ai-id="ventas.selector-cliente.buscar.hablar"]',
-    ) as HTMLButtonElement
-    expect(hablarCliente?.textContent).toBe('Hablar')
-    act(() => fireEvent.click(hablarCliente))
-    act(() => {
-      ReconocimientoFalso.ultimo?.oir('Sra. Flora', true)
-      ReconocimientoFalso.ultimo?.onend?.()
-    })
-    expect((screen.getByLabelText('¿A quién le fías?') as HTMLInputElement).value).toBe('Sra. Flora')
+    expect(screen.queryByRole('button', { name: 'Hablar' })).toBeNull()
   })
 })
 

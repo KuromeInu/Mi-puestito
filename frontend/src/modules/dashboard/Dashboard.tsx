@@ -322,7 +322,14 @@ function ContenidoCaja({ resumen }: { resumen: ResumenCaja }) {
         </button>
       </section>
 
-      <TituloSeccion>Pedidos por llegar</TituloSeccion>
+      <div className={estilos.filaAviso}>
+        <TituloSeccion>Pedidos por llegar</TituloSeccion>
+        {puedeVerProductos && (
+          <Boton aiId="dashboard.ir-compras" variante="discreto" onClick={() => irA('compras')}>
+            Ir a Compras
+          </Boton>
+        )}
+      </div>
       {resumen.pedidosPorLlegar.length === 0 ? (
         <Nota>No hay pedidos por llegar.</Nota>
       ) : (

@@ -29,6 +29,7 @@ export function Fiados() {
   const proyecto = useSesion((estado) => estado.proyecto)
   const [clientes, setClientes] = useState<ClienteConDeudaCable[]>([])
   const [sinConexion, setSinConexion] = useState(false)
+  const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [abonando, setAbonando] = useState<string | null>(null)
   const [monto, setMonto] = useState('')
   // En efectivo o por Yape: así el abono suma en el lugar correcto de la caja (D-24)
@@ -51,9 +52,14 @@ export function Fiados() {
     try {
       setClientes(await pedir<ClienteConDeudaCable[]>('GET', '/api/ventas/fiados'))
       setSinConexion(false)
+      setErrorCarga(null)
     } catch (fallo) {
-      if (!(fallo instanceof SinConexion)) throw fallo
-      setSinConexion(true)
+      if (fallo instanceof SinConexion) {
+        setSinConexion(true)
+        setErrorCarga(null)
+      } else {
+        setErrorCarga('No se pudo cargar la lista de fiados.')
+      }
     }
   }, [])
 
@@ -173,10 +179,27 @@ export function Fiados() {
       </TituloPagina>
       <OperacionesRetenidas />
       {avisos.map((aviso, indice) => (
-        <Aviso key={`${indice}-${aviso}`} tipo="pendiente">
-          {aviso}
-        </Aviso>
+        <div key={`${indice}-${aviso}`} className={estilos.fila}>
+          <Aviso tipo="pendiente">{aviso}</Aviso>
+          <Boton
+            aiId={`fiados.aviso-${indice}`}
+            variante="discreto"
+            onClick={() => setAvisos((actuales) => actuales.filter((_, i) => i !== indice))}
+          >
+            Entendido
+          </Boton>
+        </div>
       ))}
+      {errorCarga && (
+        <div className={estilos.fila}>
+          <Aviso tipo="error" aiId="fiados.error-carga">
+            {errorCarga}
+          </Aviso>
+          <Boton aiId="fiados.reintentar" variante="secundario" onClick={() => void cargar()}>
+            Volver a intentar
+          </Boton>
+        </div>
+      )}
       {sinConexion && (
         <Aviso tipo="info" aiId="fiados.sin-conexion">
           Sin conexión: la lista se actualiza al volver la red. Los abonos que registres se guardan igual.
@@ -208,7 +231,12 @@ export function Fiados() {
         </Tarjeta>
       )}
       {clientes.length > 0 && visibles.length === 0 && (
-        <Nota>{`Nadie que te deba se llama «${busqueda.trim()}».`}</Nota>
+        <div className={estilos.fila}>
+          <Nota>{`Nadie que te deba se llama «${busqueda.trim()}».`}</Nota>
+          <Boton aiId="fiados.ver-todos" variante="secundario" onClick={() => setBusqueda('')}>
+            Ver todos
+          </Boton>
+        </div>
       )}
 
       <ul className={estilos.lista}>
@@ -324,6 +352,15 @@ export function Fiados() {
                       </div>
                     ) : (
                       <div className={estilos.fila}>
+                        {cliente.deuda > 0 && (
+                          <Boton
+                            aiId={`${id}.pago-todo-atajo`}
+                            variante="secundario"
+                            onClick={() => setMonto(aSoles(cliente.deuda))}
+                          >
+                            {`Pagó todo (${formatearCentimos(cliente.deuda)})`}
+                          </Boton>
+                        )}
                         <Boton tipo="submit" aiId={`${id}.guardar-abono`}>
                           Guardar abono
                         </Boton>

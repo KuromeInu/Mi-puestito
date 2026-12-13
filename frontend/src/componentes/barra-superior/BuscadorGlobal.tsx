@@ -62,11 +62,11 @@ export function BuscadorGlobal({
   }
 
   useEffect(() => {
-    if (abiertoMovil) {
-      prepararDatos()
-      inputRef.current?.focus()
-    }
-  })
+    if (!abiertoMovil) return
+    prepararDatos()
+    inputRef.current?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- prepararDatos lee proyecto/tienda al abrir
+  }, [abiertoMovil])
 
   useEffect(() => {
     if (!abierto) return
@@ -110,14 +110,19 @@ export function BuscadorGlobal({
     for (const prod of productos) {
       const porCodigo = prod.codigo_barras ? normalizar(prod.codigo_barras).includes(limpio) : false
       if (normalizar(prod.nombre).includes(limpio) || porCodigo) {
+        const puedeIrAProductos = rolAlcanza(rol, 'gestor')
         lista.push({
           clave: `producto-${prod.uuid}`,
           tipo: 'Producto',
           titulo: prod.nombre,
           subtitulo: prod.codigo_barras ?? undefined,
           elegir: () => {
-            irA('inventario')
-            void senalar(`inventario.producto-${prod.uuid}`)
+            if (puedeIrAProductos) {
+              irA('inventario')
+              void senalar(`inventario.producto-${prod.uuid}`)
+            } else {
+              irA('ventas')
+            }
           },
         })
       }
@@ -183,6 +188,20 @@ export function BuscadorGlobal({
             setAbierto(true)
           }}
         />
+        {abiertoMovil && alCerrarMovil && (
+          <button
+            type="button"
+            className={estilos.cerrarMovilBuscar}
+            data-ai-id="barra.buscar-cerrar"
+            onClick={() => {
+              setConsulta('')
+              setAbierto(false)
+              alCerrarMovil()
+            }}
+          >
+            Cerrar
+          </button>
+        )}
       </div>
       {abierto && consulta.trim() && (
         <div

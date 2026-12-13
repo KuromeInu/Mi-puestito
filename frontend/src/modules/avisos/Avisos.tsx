@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
-import { useSesion } from '../../stores/sesion'
+import { useNavegacion } from '../../stores/navegacion'
+import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloPagina, TituloSeccion } from '../../ui/componentes'
 import { useAvisos } from './almacen'
 import estilos from './Avisos.module.css'
@@ -66,6 +67,8 @@ function AvisarAlDueno() {
 export function Avisos() {
   const proyecto = useSesion((estado) => estado.proyecto)
   const rol = useSesion((estado) => estado.rol)
+  const irA = useNavegacion((estado) => estado.irA)
+  const puedeGestionar = rolAlcanza(rol, 'gestor')
   const { avisos, desdeDispositivo, iniciar, marcarLeido } = useAvisos()
 
   useEffect(() => {
@@ -74,7 +77,13 @@ export function Avisos() {
 
   return (
     <Pantalla ancho="amplio" aiId="avisos">
-      <TituloPagina ayuda="Lo que el negocio te avisa, y un botón para escribirle al dueño.">
+      <TituloPagina
+        ayuda={
+          rol === 'dueno'
+            ? 'Avisos de traslados, faltantes y mensajes de tu equipo.'
+            : 'Lo que el negocio te avisa, y un botón para escribirle al dueño.'
+        }
+      >
         Avisos
       </TituloPagina>
       <OperacionesRetenidas />
@@ -97,15 +106,35 @@ export function Avisos() {
                 </span>
               </div>
               <p className={estilos.mensaje}>{aviso.mensaje}</p>
-              {!aviso.leido && (
-                <Boton
-                  aiId={`avisos.leido-${aviso.uuid}`}
-                  variante="discreto"
-                  onClick={() => void marcarLeido(aviso.uuid)}
-                >
-                  Ya lo vi
-                </Boton>
-              )}
+              <div className={estilos.fila}>
+                {!aviso.leido && (
+                  <Boton
+                    aiId={`avisos.leido-${aviso.uuid}`}
+                    variante="discreto"
+                    onClick={() => void marcarLeido(aviso.uuid)}
+                  >
+                    Ya lo vi
+                  </Boton>
+                )}
+                {puedeGestionar && (aviso.tipo === 'traslado' || aviso.tipo === 'traer_de_otro_puesto') && (
+                  <Boton
+                    aiId={`avisos.ir-traslados-${aviso.uuid}`}
+                    variante="secundario"
+                    onClick={() => irA('traslados')}
+                  >
+                    Ir a Traslados
+                  </Boton>
+                )}
+                {puedeGestionar && aviso.tipo === 'perdida' && (
+                  <Boton
+                    aiId={`avisos.ir-productos-${aviso.uuid}`}
+                    variante="secundario"
+                    onClick={() => irA('inventario')}
+                  >
+                    Ir a Productos
+                  </Boton>
+                )}
+              </div>
             </Tarjeta>
           </li>
         ))}
