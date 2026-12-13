@@ -16,7 +16,7 @@ describe('probar micrófono y cámara (owner, 2026-12-12)', () => {
     })
     render(<ProbarPermisos />)
     fireEvent.click(screen.getByText('Probar el micrófono'))
-    expect(await screen.findByText(/Aplicaciones → Chrome → Permisos → Micrófono/)).toBeDefined()
+    expect(await screen.findByText(/Acceso al micrófono/)).toBeDefined()
   })
 
   it('si funciona, lo dice y suelta la cámara', async () => {
@@ -35,5 +35,15 @@ describe('probar micrófono y cámara (owner, 2026-12-12)', () => {
     render(<ProbarPermisos />)
     fireEvent.click(screen.getByText('Probar el micrófono'))
     expect(await screen.findByText(/no es segura/)).toBeDefined()
+  })
+
+  it('distingue el bloqueo del sitio del bloqueo del teléfono (owner, 2026-12-12)', async () => {
+    const { explicarFallo } = await import('./ProbarPermisos')
+    expect(explicarFallo('NotAllowedError', 'microfono', 'denied')).toMatch(
+      /Configuración de sitios → Micrófono/,
+    )
+    expect(explicarFallo('NotAllowedError', 'microfono', 'prompt')).toMatch(/El teléfono no deja a Chrome/)
+    expect(explicarFallo('NotAllowedError', 'microfono', 'prompt')).toMatch(/Acceso al micrófono/)
+    expect(explicarFallo('NotAllowedError', 'microfono', 'prompt')).not.toMatch(/candado|certificado/)
   })
 })

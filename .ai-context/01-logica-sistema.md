@@ -245,7 +245,9 @@ en una fila que se desliza y
   venta, ni desde la línea `VENTA:` del modelo ni desde sus palabras (`borrador.no_es_venta`).
 - **Probar micrófono y cámara** (Equipos y ticket): pide cada uno al navegador de ese equipo y dice en palabras qué
   respondió (permitido, negado con qué tocar, sin conexión segura, ocupado o sin el aparato). Sirve para saber por qué
-  un teléfono no muestra la pregunta de permiso.
+  un teléfono no muestra la pregunta de permiso. Consulta antes el estado del sitio (`navigator.permissions`): si el sitio está
+  bloqueado, guía a Configuración de sitios de Chrome; si el sitio no está bloqueado y aun así se niega sin preguntar,
+  el bloqueo es del teléfono (interruptor «Acceso al micrófono» de los ajustes rápidos o permiso de la app Chrome).
 (y la orden que haya llenado) y lo devuelve a la caja. «Limpiar» se puede deshacer durante 10 s.
 
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",

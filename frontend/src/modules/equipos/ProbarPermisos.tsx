@@ -8,13 +8,26 @@ interface Resultado {
   texto: string
 }
 
-/** Lo que responde el navegador, en palabras del operador y con qué hacer */
-export function explicarFallo(nombre: string, que: Que): string {
+/** Qué dijo la página de este sitio antes de pedir: permitido, bloqueado o sin decidir todavía */
+export type EstadoSitio = 'granted' | 'denied' | 'prompt' | 'desconocido'
+
+/**
+ * Lo que responde el navegador, en palabras del operador y con qué hacer.
+ * Si el SITIO no estaba bloqueado (`prompt` o `granted`) y aun así el navegador lo niega sin
+ * preguntar, el bloqueo es del TELÉFONO: el interruptor de acceso de los ajustes rápidos de
+ * Android o el permiso de la app Chrome (owner, 2026-12-12: la cámara pide permiso y el
+ * micrófono no).
+ */
+export function explicarFallo(nombre: string, que: Que, sitio: EstadoSitio = 'desconocido'): string {
   const cosa = que === 'microfono' ? 'el micrófono' : 'la cámara'
+  const Aparato = que === 'microfono' ? 'Micrófono' : 'Cámara'
   switch (nombre) {
     case 'NotAllowedError':
-      // Si la cámara funciona y el micrófono no, no es el certificado: está bloqueado para el sitio o para Chrome
-      return `${que === 'microfono' ? 'El micrófono está bloqueado' : 'La cámara está bloqueada'} y el navegador ya no pregunta. Para permitirlo: 1) toca el ícono a la izquierda de la dirección → Permisos → ${que === 'microfono' ? 'Micrófono' : 'Cámara'} → Permitir. 2) Si ya está permitido ahí, en los Ajustes del teléfono → Aplicaciones → Chrome → Permisos → ${que === 'microfono' ? 'Micrófono' : 'Cámara'} → «Permitir solo mientras se usa». Luego recarga la página y vuelve a probar.`
+      if (sitio === 'denied')
+        return `Esta app tiene ${cosa} bloqueado en Chrome. En el teléfono: toca ⋮ (arriba a la derecha) → Configuración → Configuración de sitios → ${Aparato} → busca esta dirección en «Bloqueados» y cámbiala a «Permitir». Luego recarga la página.`
+      if (sitio === 'prompt' || sitio === 'granted')
+        return `El teléfono no deja a Chrome usar ${cosa}, por eso no aparece la pregunta. Revisa, en este orden: 1) Desliza desde arriba los ajustes rápidos y activa «Acceso al ${que === 'microfono' ? 'micrófono' : 'cámara'}» si está apagado. 2) Ajustes del teléfono → Aplicaciones → Chrome → Permisos → ${Aparato} → «Permitir solo mientras se usa la app». Luego cierra Chrome del todo, ábrelo y vuelve a probar.`
+      return `${que === 'microfono' ? 'El micrófono está bloqueado' : 'La cámara está bloqueada'} y no aparece la pregunta. En el teléfono revisa: 1) los ajustes rápidos (desliza desde arriba): «Acceso al ${que === 'microfono' ? 'micrófono' : 'cámara'}» encendido; 2) Ajustes → Aplicaciones → Chrome → Permisos → ${Aparato} → Permitir; 3) en Chrome, ⋮ → Configuración → Configuración de sitios → ${Aparato}: que esta dirección no esté en «Bloqueados». Luego recarga la página.`
     case 'NotFoundError':
       return `Este equipo no tiene ${cosa}.`
     case 'NotReadableError':
@@ -38,6 +51,15 @@ export function ProbarPermisos() {
 
   const probar = async (que: Que) => {
     setProbando(que)
+    let sitio: EstadoSitio = 'desconocido'
+    try {
+      const estado = await navigator.permissions?.query({
+        name: (que === 'microfono' ? 'microphone' : 'camera') as PermissionName,
+      })
+      if (estado) sitio = estado.state
+    } catch {
+      // Algunos navegadores no responden esta consulta: se explica sin saberlo
+    }
     try {
       const medios = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
       if (!medios?.getUserMedia)
@@ -50,7 +72,10 @@ export function ProbarPermisos() {
       }))
     } catch (fallo) {
       const nombre = fallo instanceof Error ? fallo.name : ''
-      setResultados((antes) => ({ ...antes, [que]: { bien: false, texto: explicarFallo(nombre, que) } }))
+      setResultados((antes) => ({
+        ...antes,
+        [que]: { bien: false, texto: explicarFallo(nombre, que, sitio) },
+      }))
     } finally {
       setProbando(null)
     }
