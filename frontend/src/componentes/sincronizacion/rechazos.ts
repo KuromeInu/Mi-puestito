@@ -1,5 +1,7 @@
 import { aCentimos, formatearCentimos } from '../../api/contrato'
 import type { Operacion } from '../../sincronizacion/base-local'
+import type { Pantalla } from '../../stores/navegacion'
+import type { DatosACorregir } from '../../stores/corregir'
 
 /**
  * Un rechazo del servidor explicado para la vendedora (Auditora O9-R, Orden 15.6 R3):
@@ -87,4 +89,52 @@ export function explicarRechazo(operacion: Operacion): RechazoExplicado {
     return { que: `«${descripcion}»${datos} no se anotó.`, hacer: 'Vuelve a anotarlo en Gastos.' }
   }
   return { que: `«${descripcion}»${datos} no llegó al sistema.`, hacer: 'Vuelve a hacerlo.' }
+}
+
+/**
+ * Adónde lleva «Corregir» y con qué datos (R4). `datos` existe solo donde la pantalla sabe
+ * abrir su formulario lleno (un pago en Fiados, un producto en Ventas); en lo demás se va
+ * a la pantalla y la persona lo vuelve a hacer. null: no hay pantalla donde corregirlo.
+ */
+export function comoCorregir(
+  operacion: Operacion,
+  proyecto: string,
+): { pantalla: Pantalla; datos?: DatosACorregir } | null {
+  const { ruta, metodo, cuerpo = {} } = operacion
+  const texto = (clave: string) => (typeof cuerpo[clave] === 'string' ? (cuerpo[clave] as string) : '')
+  if (ruta === '/api/ventas/abonos' && texto('cliente_uuid')) {
+    return {
+      pantalla: 'fiados',
+      datos: {
+        tipo: 'abono',
+        proyecto,
+        clienteUuid: texto('cliente_uuid'),
+        monto: texto('monto'),
+        medio: texto('metodo_pago') === 'yape_plin' ? 'yape_plin' : 'efectivo',
+      },
+    }
+  }
+  if (/^\/api\/ventas\/[^/]+\/items$/.test(ruta) && metodo === 'POST') {
+    return {
+      pantalla: 'ventas',
+      datos: {
+        tipo: 'item',
+        proyecto,
+        nombre: texto('nombre_producto'),
+        cantidad: texto('cantidad'),
+        monto: texto('monto'),
+      },
+    }
+  }
+  if (ruta.startsWith('/api/ventas')) return { pantalla: 'ventas' }
+  if (ruta.startsWith('/api/gastos')) return { pantalla: 'gastos' }
+  if (ruta.startsWith('/api/compras')) return { pantalla: 'compras' }
+  if (ruta.startsWith('/api/inventario')) return { pantalla: 'inventario' }
+  return null
+}
+
+/** Lo que queda en Avisos del dueño al descartar un rechazo: el historial de lo que no se guardó */
+export function mensajeDescarte(operacion: Operacion, quien: string | null): string {
+  const { que } = explicarRechazo(operacion)
+  return `Se descartó sin corregir${quien ? ` (lo descartó ${quien})` : ''}: ${que}`
 }

@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { useSesion } from '../../stores/sesion'
-import { descartarRechazada, useSincronizacion } from '../../sincronizacion/cola'
+import { descartarRechazada, encolar, useSincronizacion } from '../../sincronizacion/cola'
+import type { Operacion } from '../../sincronizacion/base-local'
+import { useCorregir } from '../../stores/corregir'
+import { useNavegacion } from '../../stores/navegacion'
+import { usePuesto } from '../../stores/puesto'
 import { Aviso, Boton } from '../../ui/componentes'
 import estilos from './EstadoSincronizacion.module.css'
-import { explicarRechazo } from './rechazos'
+import { comoCorregir, explicarRechazo, mensajeDescarte } from './rechazos'
 
 /**
  * Indicador "sin conexión / sincronizando" (Fase 5) y operaciones que el
@@ -56,20 +60,46 @@ export const RECHAZOS_A_LA_VISTA = 2
  * Lo que el servidor rechazó: el operador tiene que enterarse de que eso NO
  * se guardó. Vive bajo la barra superior (visible en cualquier pantalla) y se
  * abre con «Ver qué pasó». Cada rechazo dice qué fue (monto y hora) y qué hacer
- * (`rechazos.ts`); lo que respondió el servidor queda como detalle. «Entendido»
- * quita solo ese: los demás siguen a la vista hasta que no quede ninguno.
+ * (`rechazos.ts`); lo que respondió el servidor queda como detalle. «Corregir» lleva
+ * a la pantalla con el formulario lleno; «Entendido» lo descarta y deja constancia en
+ * Avisos del dueño. Cada botón quita solo ese: los demás siguen a la vista.
  */
 export function OperacionesRechazadas() {
   const rechazadas = useSincronizacion((estado) => estado.rechazadas)
   const proyecto = useSesion((estado) => estado.proyecto)
+  const usuario = useSesion((estado) => estado.usuario)
   const [verTodas, setVerTodas] = useState(false)
   if (!proyecto || rechazadas.length === 0) return null
+
+  // «Entendido»: se descarta, y el dueño lo ve en Avisos (historial de lo que no se guardó, R4)
+  const descartar = (operacion: Operacion) => {
+    if (!operacion.id) return
+    void encolar(proyecto, {
+      metodo: 'POST',
+      ruta: '/api/avisos/al-dueno',
+      descripcion: 'Avisar al dueño lo que no se guardó',
+      cuerpo: {
+        uuid: crypto.randomUUID(),
+        mensaje: mensajeDescarte(operacion, usuario),
+        puesto_uuid: usePuesto.getState().puestoUuid ?? null,
+      },
+    })
+    void descartarRechazada(proyecto, operacion.id)
+  }
+
+  // «Corregir»: lleva a la pantalla con el formulario lleno; se guarda solo cuando la persona lo confirme
+  const corregir = (operacion: Operacion, destino: NonNullable<ReturnType<typeof comoCorregir>>) => {
+    if (destino.datos) useCorregir.getState().poner(destino.datos)
+    useNavegacion.getState().irA(destino.pantalla)
+    if (operacion.id) void descartarRechazada(proyecto, operacion.id)
+  }
   const visibles = verTodas ? rechazadas : rechazadas.slice(0, RECHAZOS_A_LA_VISTA)
   const ocultas = rechazadas.length - visibles.length
   return (
     <div className={estilos.lista} data-ai-id="sincronizacion.rechazadas">
       {visibles.map((operacion) => {
         const { que, hacer } = explicarRechazo(operacion)
+        const destino = comoCorregir(operacion, proyecto)
         return (
           <div
             key={operacion.id}
@@ -85,15 +115,24 @@ export function OperacionesRechazadas() {
                 {operacion.error}
               </details>
             )}
-            <Boton
-              aiId={`sincronizacion.rechazada-${operacion.id}.entendido`}
-              variante="discreto"
-              onClick={() => {
-                if (operacion.id) void descartarRechazada(proyecto, operacion.id)
-              }}
-            >
-              Entendido
-            </Boton>
+            <div className={estilos.acciones}>
+              {destino && (
+                <Boton
+                  aiId={`sincronizacion.rechazada-${operacion.id}.corregir`}
+                  variante="secundario"
+                  onClick={() => corregir(operacion, destino)}
+                >
+                  Corregir
+                </Boton>
+              )}
+              <Boton
+                aiId={`sincronizacion.rechazada-${operacion.id}.entendido`}
+                variante="discreto"
+                onClick={() => descartar(operacion)}
+              >
+                Entendido
+              </Boton>
+            </div>
           </div>
         )
       })}

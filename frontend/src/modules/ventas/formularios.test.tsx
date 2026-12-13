@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductoCable } from '../../api/contrato'
+import { useCorregir } from '../../stores/corregir'
+import { useSesion } from '../../stores/sesion'
 import { useInventario } from '../inventario/almacen'
 import { useVentas } from './almacen'
 import { FormularioProducto, FormularioVentaRapida, SelectorCliente } from './formularios'
@@ -279,5 +281,27 @@ describe('FormularioProducto: código de barras (pedido del owner)', () => {
     expect(alAgregar).not.toHaveBeenCalled()
     expect(screen.getByText('Arroz Costeño')).toBeDefined()
     expect(screen.getByText(/quedan 10 kg/)).toBeDefined()
+  })
+})
+
+describe('FormularioProducto: «Corregir» un producto que no se agregó (R4)', () => {
+  beforeEach(() => {
+    useInventario.setState({ proyecto: 'demo', productos: CATALOGO, desdeDispositivo: true })
+    useVentas.setState({ proyecto: 'demo', usoProductos: {} })
+    useSesion.setState({ proyecto: 'demo' })
+  })
+
+  afterEach(cleanup)
+
+  it('el formulario queda lleno con lo que no se guardó, sin agregarlo solo', () => {
+    const alAgregar = vi.fn()
+    useCorregir
+      .getState()
+      .poner({ tipo: 'item', proyecto: 'demo', nombre: 'Pan', cantidad: '4', monto: '2.00' })
+    render(<FormularioProducto prefijo="orden-1" alAgregar={alAgregar} />)
+    expect((screen.getByLabelText('Producto') as HTMLInputElement).value).toBe('Pan')
+    expect(screen.getByText(/Es el producto que no se agregó/)).toBeDefined()
+    expect(alAgregar).not.toHaveBeenCalled()
+    expect(useCorregir.getState().pendiente).toBeNull()
   })
 })

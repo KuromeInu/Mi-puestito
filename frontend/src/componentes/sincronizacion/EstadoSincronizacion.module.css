@@ -33,3 +33,9 @@
   font-size: var(--tam-nota);
   color: var(--color-texto-suave);
 }
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}

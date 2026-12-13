@@ -33,11 +33,13 @@ dispositivo ANTES de enviarse, y se envía sola cuando hay red.
 tablet; se enviarán solos."), las retenidas por autor ("Hay 2 cambios que anotó «rosa»…") y las rechazadas. Cada
 rechazo se explica en `rechazos.ts`: qué no llegó, con su monto y su hora, y qué hacer ("El cobro de Orden 1 (S/ 12.00, a
 las 4:20 p. m.) no llegó al sistema. Vuelve a cobrarla."); lo que respondió el servidor queda en un detalle plegado.
-**Entendido** quita solo ese rechazo; con más de 2, los demás esperan detrás de **Ver los otros N**. En la barra el aviso
+**Corregir** (si hay dónde) lleva a la pantalla con el formulario lleno (`stores/corregir.ts`: un pago en
+Fiados, un producto en la orden de Ventas; lo demás, a su pantalla) y nunca guarda solo. **Entendido** lo descarta y deja
+constancia en Avisos del dueño («Se descartó sin corregir…»). Cada botón quita solo ese rechazo; con más de 2, los demás esperan detrás de **Ver los otros N**. En la barra el aviso
 va en su propia franja, de lado a lado («2 cosas no se guardaron · Ver qué pasó»).
 
 ## Cómo interactúa la IA
 
-`data-ai-id`: `sincronizacion.estado`, `sincronizacion.rechazadas`, `sincronizacion.retenidas-<usuario>`, `sincronizacion.rechazada-<id>` y su `.entendido`,
+`data-ai-id`: `sincronizacion.estado`, `sincronizacion.rechazadas`, `sincronizacion.retenidas-<usuario>`, `sincronizacion.rechazada-<id>` y sus `.corregir` y `.entendido`,
 `sincronizacion.rechazadas.ver-todas`, `barra.rechazadas`. El
 Asistente puede explicar qué significa el aviso de conexión; no manipula la cola.

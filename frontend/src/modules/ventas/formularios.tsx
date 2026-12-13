@@ -10,6 +10,7 @@ import {
 } from '../../api/contrato'
 import { ConfirmacionCobro, useAjustes } from '../ajustes'
 import { useDictado } from '../../componentes/asistente/dictado'
+import { useCorregir } from '../../stores/corregir'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta } from '../../ui/componentes'
 import { useConsultaVentana } from '../../ui/useConsultaVentana'
@@ -125,6 +126,20 @@ export function FormularioProducto({
   useEffect(() => {
     if (enfocarAlAbrir && conTeclado) campoProducto.current?.focus()
   }, [enfocarAlAbrir, conTeclado])
+
+  // «Corregir» un producto que no se agregó (R4): el formulario de la orden abierta queda lleno
+  const porCorregir = useCorregir((estado) => estado.pendiente)
+  const [corrigiendo, setCorrigiendo] = useState(false)
+  useEffect(() => {
+    if (!proyecto || porCorregir?.tipo !== 'item') return
+    const datos = useCorregir.getState().tomar('item', proyecto)
+    if (!datos) return
+    setNombre(datos.nombre)
+    setCantidad(datos.cantidad)
+    setMonto(datos.monto)
+    setMontoEscrito(true)
+    setCorrigiendo(true)
+  }, [proyecto, porCorregir])
   // Balanza del puesto (ADR-057): el peso llega como sugerencia y se puede corregir
   const hayBalanza = usePerifericos((estado) => estado.estado?.balanza.conectada ?? false)
   const leerPeso = usePerifericos((estado) => estado.leerPeso)
@@ -210,11 +225,17 @@ export function FormularioProducto({
     setNombre('')
     soltar()
     setError(null)
+    setCorrigiendo(false)
     enfocarProducto()
   }
 
   return (
     <form className={estilos.formulario} onSubmit={enviar} noValidate>
+      {corrigiendo && (
+        <Nota>
+          Es el producto que no se agregó: revísalo y toca «Agregar producto». Aún no se guardó nada.
+        </Nota>
+      )}
       {elegido ? (
         <div className={estilos.productoElegido} data-ai-id={`${prefijo}.producto-elegido`}>
           <span>

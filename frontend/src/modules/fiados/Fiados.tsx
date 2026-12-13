@@ -19,6 +19,7 @@ import estilos from './Fiados.module.css'
 import { Pantalla } from '../../ui/Pantalla'
 import { contiene } from '../../texto/normalizar'
 import { CuentaCliente } from './CuentaCliente'
+import { useCorregir } from '../../stores/corregir'
 
 /**
  * Fiados: quién debe y cuánto (deuda derivada en el servidor: Σ fiado −
@@ -42,6 +43,9 @@ export function Fiados() {
   // Buscador sin tildes (Orden 15.4) y la cuenta abierta de un cliente («Ver qué llevó»)
   const [busqueda, setBusqueda] = useState('')
   const [viendoCuenta, setViendoCuenta] = useState<string | null>(null)
+  // Un pago que el servidor rechazó y la persona eligió «Corregir» (R4)
+  const [corrigiendo, setCorrigiendo] = useState(false)
+  const porCorregir = useCorregir((estado) => estado.pendiente)
 
   const cargar = useCallback(async () => {
     try {
@@ -82,6 +86,28 @@ export function Fiados() {
   }, [proyecto, clientes, formularioAsistente])
 
   const visibles = clientes.filter((cliente) => contiene(cliente.nombre, busqueda))
+  // «Corregir» un pago rechazado: se abre la tarjeta de ese cliente con el monto y el medio, sin guardar
+  useEffect(() => {
+    if (!proyecto || clientes.length === 0 || porCorregir?.tipo !== 'abono') return
+    const datos = useCorregir.getState().tomar('abono', proyecto)
+    if (!datos) return
+    const cliente = clientes.find((c) => c.uuid === datos.clienteUuid)
+    if (!cliente) {
+      setAvisos((actuales) => [
+        ...actuales,
+        'Ese cliente ya no debe nada: revisa si el pago se anotó después.',
+      ])
+      return
+    }
+    setAbonando(cliente.uuid)
+    setMonto(datos.monto)
+    setMedio(datos.medio)
+    setError(null)
+    setLlenadoPorAsistente(false)
+    setCorrigiendo(true)
+    void senalar(`fiados.cliente-${cliente.uuid}`)
+  }, [proyecto, clientes, porCorregir])
+
   const total = clientes.reduce((suma, cliente) => suma + leerClienteConDeuda(cliente).deuda, 0)
 
   // Actualiza la fila cable (deuda en soles, siempre puede ser negativa =
@@ -98,6 +124,7 @@ export function Fiados() {
     setMedio('efectivo')
     setError(null)
     setLlenadoPorAsistente(false)
+    setCorrigiendo(false)
   }
 
   // Guarda el abono en la cola offline y refleja la nueva deuda en pantalla
@@ -236,6 +263,11 @@ export function Fiados() {
                       autoFocus
                       error={error}
                     />
+                    {corrigiendo && (
+                      <Nota>
+                        Es el pago que no se guardó: revísalo y toca «Guardar abono». Aún no se guardó nada.
+                      </Nota>
+                    )}
                     {llenadoPorAsistente && (
                       <Nota>
                         Lo llenó el Asistente: revísalo y toca «Guardar abono». Aún no se guardó nada.
