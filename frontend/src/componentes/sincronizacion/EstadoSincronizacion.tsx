@@ -7,7 +7,7 @@ import { useNavegacion } from '../../stores/navegacion'
 import { usePuesto } from '../../stores/puesto'
 import { Aviso, Boton } from '../../ui/componentes'
 import estilos from './EstadoSincronizacion.module.css'
-import { comoCorregir, explicarRechazo, mensajeDescarte } from './rechazos'
+import { comoCorregir, explicarRechazo, mensajeDescarte, yaEstabaHecho } from './rechazos'
 
 /**
  * Indicador "sin conexión / sincronizando" (Fase 5) y operaciones que el
@@ -74,16 +74,18 @@ export function OperacionesRechazadas() {
   // «Entendido»: se descarta, y el dueño lo ve en Avisos (historial de lo que no se guardó, R4)
   const descartar = (operacion: Operacion) => {
     if (!operacion.id) return
-    void encolar(proyecto, {
-      metodo: 'POST',
-      ruta: '/api/avisos/al-dueno',
-      descripcion: 'Avisar al dueño lo que no se guardó',
-      cuerpo: {
-        uuid: crypto.randomUUID(),
-        mensaje: mensajeDescarte(operacion, usuario),
-        puesto_uuid: usePuesto.getState().puestoUuid ?? null,
-      },
-    })
+    // Lo que ya estaba hecho (cobrado en otro equipo) no se perdió: no hace falta avisar al dueño
+    if (!yaEstabaHecho(operacion))
+      void encolar(proyecto, {
+        metodo: 'POST',
+        ruta: '/api/avisos/al-dueno',
+        descripcion: 'Avisar al dueño lo que no se guardó',
+        cuerpo: {
+          uuid: crypto.randomUUID(),
+          mensaje: mensajeDescarte(operacion, usuario),
+          puesto_uuid: usePuesto.getState().puestoUuid ?? null,
+        },
+      })
     void descartarRechazada(proyecto, operacion.id)
   }
 
@@ -106,7 +108,7 @@ export function OperacionesRechazadas() {
             className={estilos.fila}
             data-ai-id={`sincronizacion.rechazada-${operacion.id}`}
           >
-            <Aviso tipo="error">
+            <Aviso tipo={yaEstabaHecho(operacion) ? 'info' : 'error'}>
               <strong>{que}</strong> {hacer}
             </Aviso>
             {operacion.error && (

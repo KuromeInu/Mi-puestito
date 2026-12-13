@@ -51,9 +51,70 @@ function sin(prefijo: RegExp, descripcion: string): string {
   return descripcion.replace(prefijo, '').trim() || 'la orden'
 }
 
+/**
+ * ¿El servidor lo rechazó porque YA estaba hecho? (cobrada en otro equipo, ya fiada, ya
+ * anotada, duplicado). Entonces repetirlo sería cobrar dos veces (Auditora O11-1): no se
+ * dice «vuelve a cobrarla» ni se ofrece «Corregir». El 409 de «el total cambió» NO es esto.
+ * Los rechazos guardados antes de tener `codigo` se reconocen por el texto del servidor.
+ */
+export function yaEstabaHecho(operacion: Operacion): boolean {
+  const texto = operacion.error ?? ''
+  if (operacion.codigo !== undefined && operacion.codigo !== 409) return false
+  return /\bya se (?:cobró|registró|fió|anuló|usó)|\bya estaba\b|duplicad/i.test(texto)
+}
+
+const NOMBRE_MEDIO: Record<string, string> = {
+  efectivo: 'efectivo',
+  yape_plin: 'Yape o Plin',
+  yape: 'Yape',
+  plin: 'Plin',
+}
+
+/** Del detalle del servidor: «…en efectivo por S/ 23.50…» → "efectivo, S/ 23.50" */
+function comoSeHizo(texto: string): string {
+  const medio = /(?:en|por) (efectivo|yape_plin|yape|plin)\b/i.exec(texto)?.[1]?.toLowerCase()
+  const monto = /S\/\s?\d+(?:\.\d{1,2})?/.exec(texto)?.[0]
+  const partes = [medio ? NOMBRE_MEDIO[medio] : null, monto].filter(Boolean)
+  return partes.length ? ` (${partes.join(', ')})` : ''
+}
+
+function explicarYaHecho(operacion: Operacion): RechazoExplicado {
+  const { ruta, descripcion } = operacion
+  const texto = operacion.error ?? ''
+  const nada = 'No hagas nada.'
+  if (/^\/api\/ventas\/[^/]+\/cobrar$/.test(ruta)) {
+    const orden = sin(/^Cobrar /, descripcion)
+    if (/ya se fió/i.test(texto)) return { que: `${orden} ya estaba fiada.`, hacer: nada }
+    return { que: `${orden} ya estaba cobrada${comoSeHizo(texto)}.`, hacer: nada }
+  }
+  if (/^\/api\/ventas\/[^/]+\/fiar$/.test(ruta)) {
+    return { que: `El fiado ${descripcion.replace(/^Fiar a /, 'a ')} ya estaba registrado.`, hacer: nada }
+  }
+  if (/^\/api\/ventas\/[^/]+\/anular_cobro$/.test(ruta)) {
+    return { que: 'Ese cobro ya estaba anulado.', hacer: nada }
+  }
+  if (/^\/api\/ventas\/[^/]+\/items$/.test(ruta)) {
+    return {
+      que: `«${sin(/^(?:Volver a agregar|Agregar) /, descripcion)}» ya estaba en la orden.`,
+      hacer: nada,
+    }
+  }
+  if (ruta === '/api/ventas/abonos') {
+    return { que: `El pago ${descripcion.replace(/^Abono de /, 'de ')} ya estaba anotado.`, hacer: nada }
+  }
+  return { que: `«${descripcion}» ya estaba hecho.`, hacer: nada }
+}
+
 export function explicarRechazo(operacion: Operacion): RechazoExplicado {
+  if (yaEstabaHecho(operacion)) return explicarYaHecho(operacion)
   const { ruta, metodo, descripcion } = operacion
   const datos = cuando(operacion)
+  if (/^\/api\/ventas\/[^/]+\/cobrar$/.test(ruta) && /total .*cambió/i.test(operacion.error ?? '')) {
+    return {
+      que: `El total de ${sin(/^Cobrar /, descripcion)} cambió antes de cobrarla, así que no se cobró.`,
+      hacer: 'Revisa la orden y cóbrala con el total nuevo.',
+    }
+  }
 
   if (/^\/api\/ventas\/[^/]+\/cobrar$/.test(ruta)) {
     return {
@@ -100,6 +161,7 @@ export function comoCorregir(
   operacion: Operacion,
   proyecto: string,
 ): { pantalla: Pantalla; datos?: DatosACorregir } | null {
+  if (yaEstabaHecho(operacion)) return null
   const { ruta, metodo, cuerpo = {} } = operacion
   const texto = (clave: string) => (typeof cuerpo[clave] === 'string' ? (cuerpo[clave] as string) : '')
   if (ruta === '/api/ventas/abonos' && texto('cliente_uuid')) {

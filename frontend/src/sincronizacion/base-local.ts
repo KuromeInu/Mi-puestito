@@ -41,6 +41,8 @@ export interface Operacion {
   autor?: string
   /** Motivo del rechazo, tal como lo dijo el servidor */
   error?: string
+  /** Código HTTP del rechazo: 409 suele ser «ya estaba hecho» (cobrada en otro equipo, duplicado) */
+  codigo?: number
 }
 
 export class BaseLocal extends Dexie {

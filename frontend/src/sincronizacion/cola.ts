@@ -106,7 +106,11 @@ export function procesarCola(proyecto: string, enviar: Enviar = enviarPorDefecto
           for (const escucha of escuchas) escucha(siguiente, respuesta)
         } catch (error) {
           if (error instanceof ErrorApi && error.esDefinitivo) {
-            await base.operaciones.update(siguiente.id, { estado: 'rechazada', error: error.detalle })
+            await base.operaciones.update(siguiente.id, {
+              estado: 'rechazada',
+              error: error.detalle,
+              codigo: error.estado,
+            })
             continue
           }
           await base.operaciones.update(siguiente.id, { intentos: siguiente.intentos + 1 })
