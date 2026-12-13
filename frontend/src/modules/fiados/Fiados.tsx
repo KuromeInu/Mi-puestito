@@ -17,6 +17,8 @@ import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina } from '../../u
 import { productoPorNombre } from '../inventario/nombres'
 import estilos from './Fiados.module.css'
 import { Pantalla } from '../../ui/Pantalla'
+import { contiene } from '../../texto/normalizar'
+import { CuentaCliente } from './CuentaCliente'
 
 /**
  * Fiados: quién debe y cuánto (deuda derivada en el servidor: Σ fiado −
@@ -37,6 +39,9 @@ export function Fiados() {
   // monto escrito para ofrecer «Dejar a favor» por ese monto exacto
   const [preguntarPagoTodo, setPreguntarPagoTodo] = useState<{ uuid: string; centimos: number } | null>(null)
   const formularioAsistente = useBorradorAsistente((estado) => estado.formulario)
+  // Buscador sin tildes (Orden 15.4) y la cuenta abierta de un cliente («Ver qué llevó»)
+  const [busqueda, setBusqueda] = useState('')
+  const [viendoCuenta, setViendoCuenta] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
     try {
@@ -76,6 +81,7 @@ export function Fiados() {
     void senalar(`fiados.cliente-${cliente.uuid}`)
   }, [proyecto, clientes, formularioAsistente])
 
+  const visibles = clientes.filter((cliente) => contiene(cliente.nombre, busqueda))
   const total = clientes.reduce((suma, cliente) => suma + leerClienteConDeuda(cliente).deuda, 0)
 
   // Actualiza la fila cable (deuda en soles, siempre puede ser negativa =
@@ -160,8 +166,26 @@ export function Fiados() {
 
       {clientes.length === 0 && !sinConexion && <Nota>Nadie te debe. ¡Buen trabajo cobrando!</Nota>}
 
+      {clientes.length > 0 && (
+        <div className={estilos.buscador}>
+          <Campo
+            id="fiados-buscar"
+            aiId="fiados.buscar"
+            etiqueta="Buscar cliente"
+            ayuda="Escribe parte del nombre; no importan las tildes"
+            valor={busqueda}
+            alCambiar={setBusqueda}
+            autoComplete="off"
+            maxLength={80}
+          />
+        </div>
+      )}
+      {clientes.length > 0 && visibles.length === 0 && (
+        <Nota>{`Nadie que te deba se llama «${busqueda.trim()}».`}</Nota>
+      )}
+
       <ul className={estilos.lista}>
-        {clientes.map((cable) => {
+        {visibles.map((cable) => {
           const cliente = leerClienteConDeuda(cable)
           const saldoAFavor = leerSaldoAFavor(cable)
           const id = `fiados.cliente-${cliente.uuid}`
@@ -292,6 +316,17 @@ export function Fiados() {
                   >
                     Registrar un pago
                   </Boton>
+                )}
+                <Boton
+                  aiId={`${id}.ver-cuenta`}
+                  variante="discreto"
+                  presionado={viendoCuenta === cliente.uuid}
+                  onClick={() => setViendoCuenta(viendoCuenta === cliente.uuid ? null : cliente.uuid)}
+                >
+                  {viendoCuenta === cliente.uuid ? 'Ocultar lo que llevó' : 'Ver qué llevó'}
+                </Boton>
+                {viendoCuenta === cliente.uuid && (
+                  <CuentaCliente uuid={cliente.uuid} nombre={cliente.nombre} aiId={`${id}.cuenta`} />
                 )}
               </Tarjeta>
             </li>
