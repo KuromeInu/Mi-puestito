@@ -250,10 +250,10 @@ async def preguntar_endpoint(
         borrador.ASISTENTE_PIDIO_PRODUCTOS.search(ultimo_asistente)
     ) and not borrador.es_pregunta(datos.mensaje)
     lo_pidio = pide_ir_o_hacer(datos.mensaje) or bool(del_operador and pide_ir_o_hacer(del_operador[-1]))
-    acepta_borrador = lo_pidio or (
+    acepta_borrador = (lo_pidio or (
         (bool(borrador.LLEVA.search(datos.mensaje)) or asistente_pidio_productos)
         and not borrador.es_pregunta(datos.mensaje)
-    )
+    )) and not borrador.no_es_venta(datos.mensaje)
     items = []
     if respuesta.borrador and acepta_borrador:
         dicho = " ".join([datos.mensaje, *del_operador])

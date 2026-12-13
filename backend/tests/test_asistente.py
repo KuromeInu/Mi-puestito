@@ -1482,3 +1482,27 @@ def test_la_voz_usa_la_que_eligio_el_owner(monkeypatch, tmp_path):
     assert argumentos[argumentos.index("--length-scale") + 1] == "1.12"
     assert argumentos[argumentos.index("--noise-scale") + 1] == "0.8"
     assert argumentos[argumentos.index("--noise-w-scale") + 1] == "0.9"
+
+
+@pytest.mark.parametrize(
+    "mensaje",
+    [
+        "vamos a probar con la creación de queso",
+        "crea el producto arroz costeño",
+        "registra un nuevo producto arroz",
+        "muéveme 2 arroz costeño al estante",
+    ],
+)
+def test_crear_o_mover_un_producto_nunca_llena_una_venta(cliente, cabeceras_demo, modelo, mensaje):
+    # Auditora O10-6b (2026-12-12): con un producto existente, «creación de queso» llenaba una VENTA
+    modelo["respuesta"] = "Te la dejé lista.\nVENTA: 1 x Arroz Costeño"
+    datos = preguntar(cliente, cabeceras_demo, mensaje).json()
+    assert datos["borrador"] is None
+    modelo["respuesta"] = "Para crear un producto ve a Productos y toca «Nuevo producto»."
+    assert preguntar(cliente, cabeceras_demo, mensaje).json()["borrador"] is None
+
+
+def test_vender_sigue_llenando_la_orden(cliente, cabeceras_demo, modelo):
+    modelo["respuesta"] = "Dime qué productos lleva."
+    datos = preguntar(cliente, cabeceras_demo, "registra la venta de medio kilo de arroz costeño").json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"

@@ -190,6 +190,23 @@ _CLIENTE_DICHO = re.compile(
 )
 
 
+# Habla de dar de alta o mover mercadería, no de vender (Auditora O10-6b: «vamos a probar con la
+# creación de queso» llenaba una VENTA de queso). Crear/creación/registrar/agregar/ingresar un
+# producto, nuevo producto, inventario, stock, traslado, mover, ficha, código de barras, foto.
+_NO_ES_VENTA = re.compile(
+    r"\b(?:cre(?:a|ar|o|e|ación|acion|ando)\b|nuev[oa]s?\s+productos?|"
+    r"(?:registr|agreg|a[ñn]ad|ingres|d(?:ar|e)\s+de\s+alta)\w*\s+(?:(?:un|el|la|los|las|este|ese)\s+)?"
+    r"(?:nuevo\s+)?productos?|inventario|stock|traslad\w*|mov(?:er|imiento)\w*|mu[eé]v\w*|ficha|"
+    r"c[oó]digo\s+de\s+barras|foto)",
+    re.IGNORECASE,
+)
+
+
+def no_es_venta(texto: str) -> bool:
+    """True si el operador habla de crear o mover mercadería: nunca se le llena una orden de venta."""
+    return bool(_NO_ES_VENTA.search(texto))
+
+
 def es_pregunta(texto: str) -> bool:
     """True si el operador está preguntando algo (no dictando productos para llenar)."""
     return bool(_PREGUNTA.search(texto))
