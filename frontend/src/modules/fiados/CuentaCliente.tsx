@@ -1,32 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErrorApi, SinConexion, pedir } from '../../api/cliente'
-import { aCentimos } from '../../api/contrato'
+import { aCentimos, type MovimientoCuentaCable } from '../../api/contrato'
 import { Boton, Monto, Nota } from '../../ui/componentes'
 import estilos from './Fiados.module.css'
+
+export type { MovimientoCuentaCable }
 
 /**
  * «Ver qué llevó»: la cuenta de un cliente, del movimiento más reciente al más antiguo
  * (cada venta al fiado con lo que llevó y cada abono), con el saldo después de cada uno.
  *
- * Contrato acordado con el arquitecto (Orden 15.4), lo implementa el backend de Ventas:
- * GET /api/ventas/clientes/{uuid}/cuenta?limite&desde. Cuando el esquema llegue a
- * openapi.json, estos tipos pasan a api/contrato.ts con su lista de campos.
+ * Consume `GET /api/ventas/clientes/{uuid}/cuenta?limite&desde` (contrato en `api/contrato.ts`).
  */
-
-interface ItemCuentaCable {
-  nombre_producto: string
-  cantidad: string | null
-  monto: string
-}
-
-export interface MovimientoCuentaCable {
-  tipo: 'fiado' | 'abono'
-  /** ISO 8601 con zona */
-  fecha: string
-  monto: string
-  items?: ItemCuentaCable[] | null
-  saldo_despues: string
-}
 
 export const POR_PAGINA = 20
 

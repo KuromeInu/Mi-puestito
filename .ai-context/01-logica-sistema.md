@@ -1,6 +1,6 @@
 # 01 · Lógica del sistema
 
-> Flujos transaccionales, inventario, cobro offline y Asistente. Última revisión: 2026-12-13 (Orden 11 dinero a prueba de errores: ajustes, confirmación de cobro, anulación y deshacer 10 s; productos frecuentes, dictado en Ventas y fronteras de entrada en `leerMontoEscrito` / `leerCantidadEscrita`).
+> Flujos transaccionales, inventario, cobro offline y Asistente. Última revisión: 2026-12-13 (Orden 11 dinero a prueba de errores: ajustes, confirmación de cobro, anulación y deshacer 10 s; productos frecuentes, dictado en Ventas y fronteras de entrada en `leerMontoEscrito` / `leerCantidadEscrita`; Orden 15.4: estado de cuenta del cliente movimiento a movimiento).
 > Todo lo descrito aquí está **implementado** salvo lo marcado **[Pendiente]**.
 > Fuente funcional: `docs/03-modulos/Modulo-Ventas.md`, `Modulo-Inventario.md`, `docs/02-arquitectura/Sincronizacion-Offline.md`. (Pendiente crear `Modulo-Ajustes.md`: ver D-75 en la pestaña 05.)
 > Código: `backend/modules/ventas/servicio.py`, `backend/modules/inventario/servicio.py`, `backend/modules/ajustes/servicio.py`, `frontend/src/sincronizacion/cola.ts`, `frontend/src/stores/deshacer.ts`.
@@ -429,6 +429,14 @@ envía nada** y muestra un diálogo con tres botones:
   siguiente fiado).
 - «Corregir el monto»: cierra el diálogo y el operador edita el campo.
 El servidor también rechaza `422` si llega `monto > deuda` sin `a_favor: true` (la UI es la primera defensa).
+
+**Estado de cuenta del cliente (Orden 15.4):** `GET /api/ventas/clientes/{uuid}/cuenta?limite&desde` devuelve el detalle
+movimiento a movimiento fusionando ventas `fiada` del cliente (con sus items) y abonos `VALIDO` sin `venta_id` — exactamente
+la definición de la deuda derivada (§1.3). Responde un arreglo descendente por fecha. Cada movimiento lleva `tipo`
+(`fiado`|`abono`), `fecha`, `monto` **sin signo** (el sentido lo da `tipo`), `items` solo en `fiado` (en `abono` es `null`) y
+`saldo_despues` **con signo** (positivo = debía tras el movimiento, negativo = saldo a favor, 0 = sin deuda). El
+`saldo_despues` se calcula acumulando desde el inicio de la cuenta: la página 2 no reinicia en 0. Paginación offset del
+módulo (`limite` default 50, máx. 200; `desde`); cliente inexistente → `404`.
 
 ## 12. ¿Cómo me va? — Análisis (Fase 7)
 

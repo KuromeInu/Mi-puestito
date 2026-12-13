@@ -47,6 +47,7 @@
 | 066 | 2026-12-10 | Aceptada | Dos zonas en la app: **Vender** (uso diario) y **Gestionar** (inventario, ingresos, salidas sin venta, traslados), según el rol. Implementada |
 | 067 | 2026-12-10 | Propuesta | Certificado HTTPS de la red local: dominio propio + Let's Encrypt por DNS-01 + DNS en la laptop; mkcert solo para desarrollo |
 | 068 | 2026-12-12 | Aceptada | Colores sin alias e íconos generados desde los tokens (reemplaza la parte de alias de ADR-050) |
+| 071 | — | Reservado, no usado | Hueco intencional en la numeración; no asignar a ninguna decisión |
 | 073 | 2026-12-12 | Aceptada (owner) | Dinero a prueba de errores (Orden 11): ajustes por proyecto, confirmación grande al cobrar, anulación de cobro sin borrado físico y Deshacer de 10 s global |
 
 ---

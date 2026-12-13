@@ -7,7 +7,7 @@ entero es interno y no sale de la API.
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, model_validator
 
@@ -186,3 +186,30 @@ class AnularCobroSalida(BaseModel):
     anulado_en: datetime | None
     motivo: str | None
     autor: str | None
+
+
+class ItemCuentaSalida(BaseModel):
+    """Un producto de un fiado en el estado de cuenta. Dinero sin signo."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    nombre_producto: str
+    cantidad: str | None
+    monto: Decimal
+
+
+class MovimientoCuentaSalida(BaseModel):
+    """Un movimiento de la cuenta del cliente (Orden 15.4).
+
+    `monto` viaja **sin signo** (siempre ≥ 0): el sentido lo da `tipo`
+    (`fiado` suma deuda, `abono` la baja). `saldo_despues` sí lleva signo:
+    positivo = el cliente debía eso tras el movimiento; negativo = tenía
+    saldo a favor; 0 = sin deuda. `items` solo trae detalle en `fiado`;
+    en `abono` es `null`.
+    """
+
+    tipo: Literal["fiado", "abono"]
+    fecha: datetime
+    monto: Decimal
+    items: list[ItemCuentaSalida] | None = None
+    saldo_despues: Decimal

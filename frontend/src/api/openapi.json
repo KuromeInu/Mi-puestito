@@ -551,6 +551,18 @@
       "precio"
     ]
   },
+  "ItemCuentaSalida": {
+    "required": [
+      "cantidad",
+      "monto",
+      "nombre_producto"
+    ],
+    "properties": [
+      "cantidad",
+      "monto",
+      "nombre_producto"
+    ]
+  },
   "ItemEntrada": {
     "required": [
       "monto",
@@ -680,6 +692,21 @@
       "producto_uuid",
       "ubicacion_uuid",
       "uuid"
+    ]
+  },
+  "MovimientoCuentaSalida": {
+    "required": [
+      "fecha",
+      "monto",
+      "saldo_despues",
+      "tipo"
+    ],
+    "properties": [
+      "fecha",
+      "items",
+      "monto",
+      "saldo_despues",
+      "tipo"
     ]
   },
   "MovimientoSalida": {

@@ -345,6 +345,51 @@ export function leerSaldoAFavor(cable: ClienteConDeudaCable): number {
   return aCentimos(cable.saldo_a_favor)
 }
 
+/** Un producto de un fiado en el estado de cuenta (Orden 15.4). Dinero sin signo. */
+export interface ItemCuentaCable {
+  nombre_producto: string
+  cantidad: string | null
+  monto: string
+}
+
+/**
+ * Un movimiento de la cuenta del cliente: un fiado (con lo que llevó) o un abono.
+ * `monto` viene sin signo (el sentido lo da `tipo`); `saldo_despues` lleva
+ * signo: positivo = debía tras el movimiento, negativo = saldo a favor.
+ */
+export interface MovimientoCuentaCable {
+  tipo: 'fiado' | 'abono'
+  fecha: string
+  monto: string
+  items: ItemCuentaCable[] | null
+  saldo_despues: string
+}
+
+export interface MovimientoCuenta {
+  tipo: 'fiado' | 'abono'
+  fecha: string
+  monto: number
+  items: { nombreProducto: string; cantidad: string | null; monto: number }[] | null
+  saldoDespues: number
+}
+
+export function leerMovimientoCuenta(cable: MovimientoCuentaCable): MovimientoCuenta {
+  return {
+    tipo: cable.tipo,
+    fecha: cable.fecha,
+    monto: aCentimos(cable.monto),
+    items:
+      cable.items === null
+        ? null
+        : cable.items.map((item) => ({
+            nombreProducto: item.nombre_producto,
+            cantidad: item.cantidad,
+            monto: aCentimos(item.monto),
+          })),
+    saldoDespues: aCentimos(cable.saldo_despues),
+  }
+}
+
 export interface AbonoCable {
   uuid: string
   cliente_uuid: string
@@ -1001,6 +1046,14 @@ export const CAMPOS_DEL_CONTRATO = {
     'deuda',
     'saldo_a_favor',
   ]),
+  MovimientoCuentaSalida: camposDe<MovimientoCuentaCable>()([
+    'tipo',
+    'fecha',
+    'monto',
+    'items',
+    'saldo_despues',
+  ]),
+  ItemCuentaSalida: camposDe<ItemCuentaCable>()(['nombre_producto', 'cantidad', 'monto']),
   RespuestaSalida: camposDe<RespuestaAsistenteCable>()([
     'respuesta',
     'acciones',

@@ -16,6 +16,9 @@ cuando hay red (ADR-032).
   `leerMontoEscrito` (única frontera).
 - Uso local de productos del inventario (`usoProductos` en `localStorage` por proyecto): cuenta cada producto agregado en
   el dispositivo para ordenar los más vendidos sin depender de red.
+- El contrato del estado de cuenta del cliente ya está en `api/contrato.ts`: `MovimientoCuentaCable` /
+  `MovimientoCuenta` y `leerMovimientoCuenta()` (Orden 15.4). `monto` sin signo; `saldoDespues` con signo (negativo =
+  saldo a favor). La pantalla de Fiados lo consume cuando se implemente la vista detalle.
 
 ## Qué acciones permite
 

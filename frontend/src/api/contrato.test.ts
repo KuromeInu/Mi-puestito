@@ -4,8 +4,10 @@ import {
   aCentimos,
   aSoles,
   formatearCentimos,
+  leerMovimientoCuenta,
   leerMontoEscrito,
   leerResumen,
+  type MovimientoCuentaCable,
   type ResumenDashboardCable,
 } from './contrato'
 import openapi from './openapi.json'
@@ -112,5 +114,38 @@ describe('contrato con el backend', () => {
     expect(resumen.ordenesActivas[0]).toMatchObject({ deudaCliente: 4500, monto: 1200 })
     // La fecha de llegada es el día peruano, no se corre por zona horaria
     expect(resumen.pedidosPorLlegar[0].fechaEstimada.toISOString().slice(0, 10)).toBe('2026-09-29')
+  })
+
+  it('convierte un movimiento de la cuenta: monto sin signo y saldo con signo', () => {
+    const fiado: MovimientoCuentaCable = {
+      tipo: 'fiado',
+      fecha: '2026-12-10T09:00:00-05:00',
+      monto: '30.00',
+      items: [{ nombre_producto: 'Arroz Costeño', cantidad: '5 kg', monto: '21.00' }],
+      saldo_despues: '30.00',
+    }
+    expect(leerMovimientoCuenta(fiado)).toEqual({
+      tipo: 'fiado',
+      fecha: '2026-12-10T09:00:00-05:00',
+      monto: 3000,
+      items: [{ nombreProducto: 'Arroz Costeño', cantidad: '5 kg', monto: 2100 }],
+      saldoDespues: 3000,
+    })
+
+    // Saldo a favor: el saldo_despues negativo entra como céntimos negativos
+    const abono: MovimientoCuentaCable = {
+      tipo: 'abono',
+      fecha: '2026-12-09T08:00:00-05:00',
+      monto: '3.00',
+      items: null,
+      saldo_despues: '-3.00',
+    }
+    expect(leerMovimientoCuenta(abono)).toEqual({
+      tipo: 'abono',
+      fecha: '2026-12-09T08:00:00-05:00',
+      monto: 300,
+      items: null,
+      saldoDespues: -300,
+    })
   })
 })

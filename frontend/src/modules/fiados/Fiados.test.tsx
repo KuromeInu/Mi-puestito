@@ -65,7 +65,13 @@ describe('Fiados: buscar y ver qué llevó (Orden 15.4)', () => {
 
   it('«Ver qué llevó» muestra sus fiados con lo que llevó, sus pagos y el saldo después', async () => {
     const cuenta: MovimientoCuentaCable[] = [
-      { tipo: 'abono', fecha: '2026-12-11T16:20:00-05:00', monto: '5.00', saldo_despues: '25.00' },
+      {
+        tipo: 'abono',
+        fecha: '2026-12-11T16:20:00-05:00',
+        monto: '5.00',
+        items: null,
+        saldo_despues: '25.00',
+      },
       {
         tipo: 'fiado',
         fecha: '2026-12-10T09:00:00-05:00',

@@ -27,6 +27,7 @@ from .schemas import (
     CobroEntrada,
     FiarEntrada,
     ItemEntrada,
+    MovimientoCuentaSalida,
     ResultadoVenta,
     VentaEntrada,
     VentaSalida,
@@ -128,6 +129,27 @@ def ficha_cliente(uuid: str, sesion: Session = Depends(obtener_sesion)):
         **ClienteSalida.model_validate(cliente).model_dump(),
         deuda=servicio.deuda_de(sesion, cliente.id),
     )
+
+
+@router.get("/clientes/{uuid}/cuenta", response_model=list[MovimientoCuentaSalida])
+def cuenta_cliente(
+    uuid: str,
+    sesion: Session = Depends(obtener_sesion),
+    limite: int = Query(LIMITE_POR_DEFECTO, ge=1, le=LIMITE_MAXIMO),
+    desde: int = Query(0, ge=0),
+):
+    """Estado de cuenta: cada fiado (con lo que llevó) y cada abono, del más
+    reciente al más antiguo, con el saldo después de cada movimiento.
+
+    `limite`/`desde` paginan igual que el resto de listados del módulo; la UI
+    de Fiados pide 20 por página. El saldo se calcula desde el inicio de la
+    cuenta, no por página: la página 2 no reinicia en 0. Cliente inexistente
+    → 404.
+    """
+    try:
+        return servicio.cuenta_del_cliente(sesion, uuid, limite, desde)
+    except servicio.ErrorDeVenta as error:
+        raise _http(error) from error
 
 
 # ------------------------------------------------------------------ escrituras

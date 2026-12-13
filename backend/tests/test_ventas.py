@@ -367,6 +367,73 @@ def test_buscar_clientes_por_nombre(api):
     assert [c["nombre"] for c in api.get("/api/ventas/clientes", params={"buscar": "flo"}).json()] == ["Sra. Flora"]
 
 
+# ------------------------------------------------------------------ estado de cuenta (Orden 15.4)
+
+def test_cuenta_vacia_de_un_cliente_sin_movimientos(api):
+    flora = crear_cliente(api)
+    assert api.get(f"/api/ventas/clientes/{flora}/cuenta").json() == []
+
+
+def test_cuenta_muestra_fiado_y_abono_con_saldo_despues(api):
+    flora = crear_cliente(api)
+    uuid = api.post("/api/ventas/", json={"uuid": nuevo(), "tipo": "fiado", "cliente_uuid": flora}).json()["venta"]["uuid"]
+    agregar(api, uuid, "Arroz Costeño", "21.00", cantidad="5 kg")
+    agregar(api, uuid, "Aceite", "9.00")
+    api.post(f"/api/ventas/{uuid}/fiar", json={})
+    api.post("/api/ventas/abonos", json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "5.00"})
+
+    cuenta = api.get(f"/api/ventas/clientes/{flora}/cuenta").json()
+    # Del más reciente al más antiguo; el monto viaja sin signo y el sentido
+    # lo da `tipo`; `items` solo trae detalle en el fiado.
+    assert [(m["tipo"], m["monto"], m["saldo_despues"], m["items"] is None) for m in cuenta] == [
+        ("abono", "5.00", "25.00", True),
+        ("fiado", "30.00", "30.00", False),
+    ]
+    assert [(i["nombre_producto"], i["cantidad"], i["monto"]) for i in cuenta[1]["items"]] == [
+        ("Arroz Costeño", "5 kg", "21.00"),
+        ("Aceite", None, "9.00"),
+    ]
+
+
+def test_cuenta_con_saldo_a_favor_devuelve_saldo_negativo(api):
+    flora = crear_cliente(api)
+    api.post("/api/ventas/abonos", json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "3.00", "a_favor": True})
+    uuid = api.post("/api/ventas/", json={"uuid": nuevo(), "tipo": "fiado", "cliente_uuid": flora}).json()["venta"]["uuid"]
+    agregar(api, uuid, "Pan", "4.00")
+    api.post(f"/api/ventas/{uuid}/fiar", json={})
+
+    cuenta = api.get(f"/api/ventas/clientes/{flora}/cuenta").json()
+    assert [(m["tipo"], m["monto"], m["saldo_despues"]) for m in cuenta] == [
+        ("fiado", "4.00", "1.00"),
+        ("abono", "3.00", "-3.00"),
+    ]
+
+
+def test_cuenta_paginada_no_reinicia_el_saldo(api):
+    flora = crear_cliente(api)
+    for monto in ("10.00", "20.00"):
+        uuid = api.post("/api/ventas/", json={"uuid": nuevo(), "tipo": "fiado", "cliente_uuid": flora}).json()["venta"]["uuid"]
+        agregar(api, uuid, "Abarrotes", monto)
+        api.post(f"/api/ventas/{uuid}/fiar", json={})
+    api.post("/api/ventas/abonos", json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "5.00"})
+
+    primera = api.get(f"/api/ventas/clientes/{flora}/cuenta", params={"limite": 2, "desde": 0}).json()
+    assert [(m["tipo"], m["saldo_despues"]) for m in primera] == [("abono", "25.00"), ("fiado", "30.00")]
+    segunda = api.get(f"/api/ventas/clientes/{flora}/cuenta", params={"limite": 2, "desde": 2}).json()
+    # El saldo se calcula desde el inicio de la cuenta: no reinicia en 0 por página
+    assert [(m["tipo"], m["saldo_despues"]) for m in segunda] == [("fiado", "10.00")]
+
+
+def test_cuenta_de_cliente_inexistente_da_404(api):
+    assert api.get(f"/api/ventas/clientes/{nuevo()}/cuenta").status_code == 404
+
+
+@pytest.mark.parametrize("params", [{"limite": 0}, {"limite": 201}, {"desde": -1}])
+def test_cuenta_con_paginacion_fuera_de_rango_da_422(api, params):
+    flora = crear_cliente(api)
+    assert api.get(f"/api/ventas/clientes/{flora}/cuenta", params=params).status_code == 422
+
+
 # ------------------------------------------------------------------ venta rápida
 
 def test_venta_rapida_cuenta_en_caja_y_se_formaliza_si_cuadra(api):

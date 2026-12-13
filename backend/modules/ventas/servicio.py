@@ -40,7 +40,9 @@ from .schemas import (
     ClienteEntrada,
     CobroEntrada,
     FiarEntrada,
+    ItemCuentaSalida,
     ItemEntrada,
+    MovimientoCuentaSalida,
     VentaEntrada,
     VentaSalida,
 )
@@ -125,6 +127,89 @@ def deudas_por_cliente(sesion: Session) -> dict[int, Decimal]:
         cliente_id: Decimal(fiado.get(cliente_id) or 0) - Decimal(abonos.get(cliente_id) or 0)
         for cliente_id in set(fiado) | set(abonos)
     }
+
+
+def _como_utc(fecha: datetime | None) -> datetime:
+    """Fechas de la BD vienen marcadas UTC (FechaHoraUTC); si alguna viniera
+    ingenua se marca UTC, mismo criterio que `database.py`."""
+    if fecha is None:
+        return ahora_utc()
+    return fecha if fecha.tzinfo else fecha.replace(tzinfo=timezone.utc)
+
+
+def cuenta_del_cliente(
+    sesion: Session, cliente_uuid: str, limite: int, desde: int
+) -> list[MovimientoCuentaSalida]:
+    """Estado de cuenta movimiento a movimiento (Orden 15.4).
+
+    La lista se arma ASCENDENTE completa (ventas `fiada` + abonos `VALIDO`
+    sin venta, la misma definición de `deuda_de`), se acumula `saldo_despues`
+    desde 0 y RECIÉN AHÍ se pagina de más reciente a más antiguo: la página 2
+    conserva el saldo acumulado y nunca reinicia en 0. A escala de puesto
+    (cuenta de un cliente en SQLite) armar todo es trivial.
+
+    Respuesta descendente; cliente inexistente → 404 vía `buscar_cliente`.
+    """
+    cliente = buscar_cliente(sesion, cliente_uuid)
+
+    fiados = sesion.scalars(
+        select(Venta)
+        .where(Venta.cliente_id == cliente.id, Venta.estado == EstadoVenta.FIADA)
+        .options(selectinload(Venta.items))
+        .order_by(Venta.cerrada_en, Venta.id)
+    ).all()
+    abonos = sesion.scalars(
+        select(Pago)
+        .where(
+            Pago.cliente_id == cliente.id,
+            Pago.venta_id.is_(None),
+            Pago.estado == EstadoPago.VALIDO,
+        )
+        .order_by(Pago.creado_en, Pago.id)
+    ).all()
+
+    # (fecha, tipo, api-con-signo, monto-en-cable, items). El orden es estable:
+    # con la misma fecha exacta va primero el fiado y después el abono.
+    crudos: list[tuple[datetime, str, Decimal, Decimal, list[ItemCuentaSalida] | None]] = []
+    for venta in fiados:
+        fecha = _como_utc(venta.cerrada_en or venta.abierta_en)
+        crudos.append(
+            (
+                fecha,
+                "fiado",
+                Decimal(venta.monto_total),
+                Decimal(venta.monto_total),
+                [ItemCuentaSalida.model_validate(i) for i in venta.items],
+            )
+        )
+    for abono in abonos:
+        crudos.append(
+            (
+                _como_utc(abono.creado_en),
+                "abono",
+                -Decimal(abono.monto),
+                Decimal(abono.monto),
+                None,
+            )
+        )
+    crudos.sort(key=lambda c: c[0])
+
+    movimientos: list[MovimientoCuentaSalida] = []
+    saldo = CERO
+    for fecha, tipo, con_signo, en_cable, items in crudos:
+        saldo += con_signo
+        movimientos.append(
+            MovimientoCuentaSalida(
+                tipo=tipo,  # type: ignore[arg-type]
+                fecha=fecha,
+                monto=en_cable,
+                items=items,
+                saldo_despues=saldo,
+            )
+        )
+
+    # De la más reciente a la más antigua, igual que el resto de listados.
+    return movimientos[::-1][desde : desde + limite]
 
 
 def a_salida_con_deudas(venta: Venta, deudas: dict[int, Decimal]) -> VentaSalida:

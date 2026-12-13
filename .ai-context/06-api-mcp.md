@@ -1,6 +1,6 @@
 # 06 · API y MCP
 
-> Contrato HTTP del backend (FastAPI) y estado de MCP. Última revisión: 2026-12-12 (Orden 11: `anular_cobro` y `ajustes`).
+> Contrato HTTP del backend (FastAPI) y estado de MCP. Última revisión: 2026-12-13 (Orden 15.4: estado de cuenta del cliente `GET /api/ventas/clientes/{uuid}/cuenta`; Orden 11: `anular_cobro` y `ajustes`).
 > Fuente de verdad: `backend/main.py`, `backend/seguridad.py`, `backend/database.py` y `backend/modules/*/router.py`.
 > Esquemas: `frontend/src/api/openapi.json`, exportado por `backend/exportar_openapi.py` y vigilado por
 > `backend/tests/test_contrato.py`. Con el servidor en marcha, el OpenAPI completo está en `/docs` y `/openapi.json`.
@@ -88,6 +88,7 @@ Valores de dominio: `tipo` = `orden_activa` | `fiado` | `venta_rapida`; `estado`
 | POST | `/api/ventas/{uuid}/formalizar` | – | `ResultadoVenta` | Completa una venta rápida con su detalle; debe cuadrar con lo cobrado |
 | GET | `/api/ventas/clientes` | `buscar?`, `limite`, `desde` | `ClienteSalida[]` | Orden alfabético |
 | GET | `/api/ventas/clientes/{uuid}` | – | `ClienteConDeuda` | |
+| GET | `/api/ventas/clientes/{uuid}/cuenta` | `limite`, `desde` | `MovimientoCuentaSalida[] {tipo: fiado\|abono, fecha, monto, items: ItemCuentaSalida[]\|null, saldo_despues}` | Orden 15.4: estado de cuenta movimiento a movimiento, descendente. `monto` sin signo (lo da `tipo`); `items` solo en fiado (`nombre_producto`, `cantidad`, `monto`); `saldo_despues` con signo, calculado desde el inicio (la página 2 no reinicia). Cliente inexistente → `404` |
 | POST | `/api/ventas/clientes` | `ClienteEntrada {uuid, nombre, telefono?, limite_credito?}` | `ClienteSalida` | Idempotente |
 | PATCH | `/api/ventas/clientes/{uuid}` | `ClienteCambios {nombre?, telefono?, limite_credito?, quitar_limite?}` | `ClienteSalida` | |
 | GET | `/api/ventas/fiados` | – | `ClienteConDeuda[]` | Clientes con deuda, del que más debe al que menos |

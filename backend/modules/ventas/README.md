@@ -29,6 +29,11 @@ Reglas clave (ver `.ai-context/01-logica-sistema.md`):
 - Agregar o quitar un item publica `venta.item_registrado` / `venta.item_anulado` en `eventos.py`, con el `puesto_uuid`
   de la venta: Inventario descuenta de ese puesto. Si queda negativo, el aviso dice de qué otro puesto traer.
 - Cualquier rol puede vender (ADR-059).
+- **Estado de cuenta (Orden 15.4):** `GET /api/ventas/clientes/{uuid}/cuenta?limite&desde` funde los fiados (con sus
+  items) y los abonos `VALIDO` sin `venta_id` — la misma definición de la deuda derivada — y devuelve cada movimiento con
+  el `saldo_despues`. El `monto` viaja sin signo (el sentido lo da `tipo`); `saldo_despues` sí lleva signo (negativo =
+  saldo a favor). El saldo se acumula desde el inicio de la cuenta, así que la página 2 no reinicia en 0. Paginación
+  offset del módulo; cliente inexistente → `404`.
 - **Anulación de cobro (ADR-073):** `anular_cobro` deja el Pago en `ANULADO`, devuelve el stock con eventos `venta.item_anulado`, marca la venta `anulada` y la reabre (`abierta`). Exige motivo y queda registrado quién y cuándo. La idempotencia por uuid ya no trata un Pago `ANULADO` como re-cobro silencioso: re-cobrar requiere un uuid nuevo.
 
 ## Qué acciones permite
@@ -41,7 +46,7 @@ Reglas clave (ver `.ai-context/01-logica-sistema.md`):
 | `POST /api/ventas/{uuid}/cobrar`, `/fiar`, `/formalizar` | Cerrar cobrando, a crédito, o completar una venta rápida |
 | `POST /api/ventas/{uuid}/anular_cobro` | Anular el cobro de una venta pagada (cualquier rol autenticado; ADR-073) |
 | `DELETE /api/ventas/{uuid}` | Anular una orden abierta sin productos |
-| `GET/POST/PATCH /api/ventas/clientes…`, `GET /api/ventas/fiados`, `POST /api/ventas/abonos` | Clientes, quién debe, abonos |
+| `GET/POST/PATCH /api/ventas/clientes…`, `GET /api/ventas/clientes/{uuid}/cuenta`, `GET /api/ventas/fiados`, `POST /api/ventas/abonos` | Clientes, estado de cuenta movimiento a movimiento, quién debe, abonos |
 
 Contrato completo: `.ai-context/06-api-mcp.md`.
 
