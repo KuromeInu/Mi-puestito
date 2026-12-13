@@ -12,10 +12,13 @@ import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSin
 import { alAplicarOperacion, encolar } from '../../sincronizacion/cola'
 import { senalar } from '../../componentes/asistente/senalar'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
+import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Monto, Nota, Tarjeta, TituloPagina } from '../../ui/componentes'
 import { Modal } from '../../ui/Modal'
 import { productoPorNombre } from '../inventario/nombres'
+import { useVentas } from '../ventas/almacen'
+import { SelectorCliente } from '../ventas/formularios'
 import estilos from './Fiados.module.css'
 import { Pantalla } from '../../ui/Pantalla'
 import { contiene } from '../../texto/normalizar'
@@ -45,6 +48,7 @@ export function Fiados() {
   // Buscador sin tildes (Orden 15.4) y la cuenta abierta de un cliente («Ver qué llevó»)
   const [busqueda, setBusqueda] = useState('')
   const [viendoCuenta, setViendoCuenta] = useState<string | null>(null)
+  const [creandoFiado, setCreandoFiado] = useState(false)
   // Un pago que el servidor rechazó y la persona eligió «Corregir» (R4)
   const [corrigiendo, setCorrigiendo] = useState(false)
   const porCorregir = useCorregir((estado) => estado.pendiente)
@@ -175,9 +179,39 @@ export function Fiados() {
 
   return (
     <Pantalla aiId="fiados">
-      <TituloPagina ayuda="Quién te debe y cuánto. Cuando alguien te pague, toca su nombre y anota el pago.">
-        Fiados
-      </TituloPagina>
+      <div className={estilos.cabecera}>
+        <TituloPagina ayuda="Quién te debe y cuánto. Cuando alguien te pague, toca su nombre y anota el pago.">
+          Fiados
+        </TituloPagina>
+        <Boton
+          aiId="fiados.nuevo-fiado"
+          onClick={() => {
+            if (proyecto) void useVentas.getState().iniciar(proyecto)
+            setCreandoFiado(true)
+          }}
+        >
+          Nuevo fiado
+        </Boton>
+      </div>
+      <Modal
+        abierto={creandoFiado}
+        alCerrar={() => setCreandoFiado(false)}
+        titulo="Nuevo fiado"
+        aiId="fiados.nuevo-fiado-modal"
+      >
+        <SelectorCliente
+          titulo="Nuevo fiado"
+          enModal
+          alElegir={(cliente) => {
+            setCreandoFiado(false)
+            void useVentas
+              .getState()
+              .abrirOrden({ cliente })
+              .then(() => useNavegacion.getState().irA('ventas'))
+          }}
+          alCancelar={() => setCreandoFiado(false)}
+        />
+      </Modal>
       <OperacionesRetenidas />
       {avisos.map((aviso, indice) => (
         <div key={`${indice}-${aviso}`} className={estilos.fila}>
@@ -215,7 +249,9 @@ export function Fiados() {
         </Nota>
       </Tarjeta>
 
-      {clientes.length === 0 && !sinConexion && <Nota>Nadie te debe. ¡Buen trabajo cobrando!</Nota>}
+      {clientes.length === 0 && !sinConexion && (
+        <Nota>Nadie te debe. ¡Buen trabajo cobrando! Si quieres anotar uno, toca «Nuevo fiado».</Nota>
+      )}
 
       {clientes.length > 0 && (
         <Tarjeta aiId="fiados.filtros" className={estilos.buscador}>

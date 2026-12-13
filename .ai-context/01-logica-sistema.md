@@ -416,7 +416,7 @@ importar plurales ni tildes; si no aparece, se dice.
 (y "Don Julio" como "señor Julio"). Sin esto, el modelo veía el nombre real y llenaba el pago a otra clienta (visto en
 `ia.evaluar`). El nombre solo, sin tratamiento, no se toca ("rosa" también es un color).
 
-**Abono por medio de pago**: el formulario de Fiados pregunta "Pagó en efectivo / Pagó por Yape o Plin"; antes todo
+**Abono por medio de pago y Nuevo fiado**: desde **Fiados** y **Ventas** se puede iniciar un **Nuevo fiado** en modal (`fiados.nuevo-fiado` / `ventas.nuevo-fiado`, eligiendo cliente o tocando **Registrar a «nombre» como cliente nuevo** y abriendo su orden en **Ventas**); además, el formulario de abono pregunta "Pagó en efectivo / Pagó por Yape o Plin"; antes todo
 abono entraba como efectivo y la caja lo sumaba en la gaveta aunque llegara por Yape.
 
 **Abono mayor que la deuda (Orden 11, paso 2):** si el operador escribe un monto > deuda del cliente, el formulario **no

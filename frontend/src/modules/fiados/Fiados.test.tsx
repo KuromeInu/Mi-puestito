@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ClienteApi from '../../api/cliente'
 import type { ClienteConDeudaCable } from '../../api/contrato'
+import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
+import { useVentas } from '../ventas/almacen'
 import { POR_PAGINA, type MovimientoCuentaCable } from './CuentaCliente'
 import { Fiados } from './Fiados'
 
@@ -100,5 +102,35 @@ describe('Fiados: buscar y ver qué llevó (Orden 15.4)', () => {
     await screen.findByText('Sra. Flora')
     fireEvent.click(document.querySelector('[data-ai-id="fiados.cliente-c-flora.ver-cuenta"]') as HTMLElement)
     expect(await screen.findByText('Este programa todavía no puede mostrar lo que llevó.')).toBeDefined()
+  })
+
+  it('permite iniciar un Nuevo fiado desde Fiados en modal y abre la orden en Ventas', async () => {
+    respuestas.set('/api/ventas/clientes', [
+      {
+        uuid: 'c-maria',
+        nombre: 'María Pérez',
+        telefono: null,
+        limite_credito: null,
+        creado_en: '2026-12-01',
+      },
+    ])
+    const abrirOrden = vi.fn().mockResolvedValue('orden-fiado-1')
+    useVentas.setState({ proyecto: 'demo', abrirOrden, iniciar: vi.fn().mockResolvedValue(undefined) })
+    useNavegacion.getState().irA('fiados')
+
+    render(<Fiados />)
+    await screen.findByText('María Pérez')
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo fiado' }))
+
+    const modal = await screen.findByRole('dialog', { name: 'Nuevo fiado' })
+    expect(modal.getAttribute('aria-modal')).toBe('true')
+    fireEvent.click(await screen.findByRole('button', { name: 'María Pérez' }))
+
+    await waitFor(() => {
+      expect(abrirOrden).toHaveBeenCalledWith({
+        cliente: expect.objectContaining({ uuid: 'c-maria', nombre: 'María Pérez' }),
+      })
+      expect(useNavegacion.getState().pantalla).toBe('ventas')
+    })
   })
 })

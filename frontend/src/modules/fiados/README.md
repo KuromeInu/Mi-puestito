@@ -16,18 +16,19 @@ no se guarda ningún saldo.
 
 ## Qué acciones permite
 
-| Acción                           | Botón                                        |
-| -------------------------------- | -------------------------------------------- |
-| Registrar lo que pagó un cliente | **Registrar un pago** → **Guardar abono**    |
-| Ver el total que te deben        | Card "Te deben en total"                     |
-| Buscar a un cliente              | Campo **Buscar cliente** (sin tildes)        |
-| Ver sus fiados y pagos           | **Ver qué llevó** / **Ocultar lo que llevó** |
+| Acción                           | Botón                                                   |
+| -------------------------------- | ------------------------------------------------------- |
+| Generar un fiado nuevo           | **Nuevo fiado** (`fiados.nuevo-fiado` → modal a Ventas) |
+| Registrar lo que pagó un cliente | **Registrar un pago** → **Guardar abono**               |
+| Ver el total que te deben        | Card "Te deben en total"                                |
+| Buscar a un cliente              | Campo **Buscar cliente** (sin tildes)                   |
+| Ver sus fiados y pagos           | **Ver qué llevó** / **Ocultar lo que llevó**            |
 
 Si alguien paga de más, el servidor avisa que tiene saldo a favor. Desde ADR-073, si el abono supera la deuda, la propia pantalla ofrece **Pagó todo**, **Dejar a favor** y **Corregir** (sin `window.confirm`); nunca se envía un abono mayor que la deuda sin que el operador elija explícitamente.
 
 ## Cómo interactúa la IA
 
-`data-ai-id`: `fiados`, `fiados.total`, `fiados.sin-conexion`, `fiados.cliente-<uuid>` y sus `.abonar`,
+`data-ai-id`: `fiados`, `fiados.nuevo-fiado`, `fiados.total`, `fiados.sin-conexion`, `fiados.cliente-<uuid>` y sus `.abonar`,
 `.monto-abono`, `.guardar-abono`, `.cancelar-abono`, `.ver-cuenta`, `.cuenta` (y `.cuenta.ver-mas`); el buscador
 `fiados.buscar`. El Asistente responde "¿quién me debe más?" con el resumen de caja
 (nombres seudonimizados hacia el modelo) y puede sugerir "Ir a Fiados".

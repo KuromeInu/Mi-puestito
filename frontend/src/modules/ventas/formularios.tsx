@@ -560,7 +560,13 @@ export function SelectorCliente({
           </li>
         ))}
       </ul>
-      {clientes.length === 0 && buscado.trim() && <Nota>No hay clientes con ese nombre todavía.</Nota>}
+      {clientes.length === 0 && (
+        <Nota>
+          {buscado.trim()
+            ? 'No hay clientes con ese nombre todavía. Toca el botón de abajo para registrarlo.'
+            : 'Todavía no tienes clientes guardados. Escribe el nombre arriba y regístralo abajo.'}
+        </Nota>
+      )}
 
       {registrando ? (
         <>
@@ -597,7 +603,10 @@ export function SelectorCliente({
           variante="secundario"
           onClick={() => setRegistrando(true)}
         >
-          Es un cliente nuevo
+          {buscado.trim() &&
+          !clientes.some((c) => c.nombre.trim().toLowerCase() === buscado.trim().toLowerCase())
+            ? `Registrar a «${buscado.trim()}» como cliente nuevo`
+            : 'Es un cliente nuevo'}
         </Boton>
       )}
       <Boton aiId="ventas.selector-cliente.cancelar" variante="discreto" onClick={alCancelar}>
