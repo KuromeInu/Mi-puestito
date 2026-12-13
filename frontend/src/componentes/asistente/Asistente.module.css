@@ -540,3 +540,40 @@
   font-size: var(--tam-subtitulo);
   line-height: 1.35;
 }
+
+/* La ayuda del apartado: completa en pantallas anchas; en el teléfono, plegada en «¿Cómo funciona?» */
+.ayudaApartado {
+  font-size: var(--tam-subtitulo);
+  color: var(--color-texto-suave);
+  line-height: 1.45;
+  max-width: 60ch;
+}
+
+.comoFunciona {
+  display: none;
+  font-size: var(--tam-nota);
+  color: var(--color-texto-suave);
+}
+
+.comoFunciona > summary {
+  min-height: var(--tactil-barra);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+.comoFunciona > p + p {
+  margin-top: var(--esp-1);
+}
+
+@container pantalla (max-width: 28rem) {
+  .noEnApartadoAngosto {
+    display: none;
+  }
+
+  .comoFunciona.soloEnApartadoAngosto {
+    display: block;
+  }
+}

@@ -31,6 +31,11 @@ interface PropsBoton {
   referencia?: Ref<HTMLButtonElement>
   /** Clase extra del módulo: solo para ajustes de lugar, nunca de color */
   className?: string
+  /**
+   * Rótulo corto para pantalla angosta (teléfono): «En ventana» en vez de «Usar en ventana
+   * mientras trabajo». Sigue siendo texto; el nombre completo queda en aria-label.
+   */
+  corto?: string
 }
 
 export function Boton({
@@ -44,6 +49,7 @@ export function Boton({
   presionado,
   referencia,
   className,
+  corto,
 }: PropsBoton) {
   return (
     <button
@@ -54,8 +60,18 @@ export function Boton({
       onClick={onClick}
       disabled={deshabilitado}
       aria-pressed={presionado}
+      aria-label={corto ? children : undefined}
     >
-      {children}
+      {corto ? (
+        <>
+          <span className={estilos.rotuloLargo}>{children}</span>
+          <span className={estilos.rotuloCorto} aria-hidden="true">
+            {corto}
+          </span>
+        </>
+      ) : (
+        children
+      )}
     </button>
   )
 }

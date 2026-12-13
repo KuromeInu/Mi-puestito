@@ -875,6 +875,12 @@ function IndicadorEscucha({ aiId, oyendo, entendido }: { aiId: string; oyendo: b
   )
 }
 
+const AYUDA_APARTADO =
+  'Escríbele como le hablarías a una persona. Te responde con las cifras de tu caja y te dice dónde hacer cada cosa; nunca registra nada por ti.'
+
+const AVISO_PRIVACIDAD =
+  'Tus preguntas se responden con un servicio de inteligencia artificial por internet. Antes de enviarlas, los nombres de tus clientes y proveedores se cambian por códigos: ese servicio nunca los ve.'
+
 /** El apartado: pantalla de chat completa. */
 export function Asistente() {
   const esReal = useSesion((estado) => estado.esReal)
@@ -890,9 +896,18 @@ export function Asistente() {
 
   return (
     <PaginaDelModulo aiId="asistente" etiqueta="Asistente">
-      <TituloPagina ayuda="Escríbele como le hablarías a una persona. Te responde con las cifras de tu caja y te dice dónde hacer cada cosa; nunca registra nada por ti.">
-        Asistente
-      </TituloPagina>
+      <TituloPagina>Asistente</TituloPagina>
+      {/* En el teléfono la ayuda y el aviso de privacidad se pliegan: empujaban la conversación
+          media pantalla hacia abajo (Auditora O9-4b). En pantallas más anchas se ven como siempre */}
+      <p className={`${estilos.ayudaApartado} ${estilos.noEnApartadoAngosto}`}>{AYUDA_APARTADO}</p>
+      <details
+        className={`${estilos.comoFunciona} ${estilos.soloEnApartadoAngosto}`}
+        data-ai-id="asistente.como-funciona"
+      >
+        <summary>¿Cómo funciona?</summary>
+        <p>{AYUDA_APARTADO}</p>
+        {esReal && <p>{AVISO_PRIVACIDAD}</p>}
+      </details>
 
       {estado && !estado.listo && estado.puede_guardar_llave ? (
         <PedirLlave alGuardar={setEstado} />
@@ -900,7 +915,12 @@ export function Asistente() {
         <>
           {/* Lo que se hace con la conversación, junto y arriba: abajo quedaba suelto y no se entendía */}
           <div className={estilos.accionesApartado}>
-            <Boton aiId="asistente.a-ventana" variante="secundario" onClick={asistenteAVentana}>
+            <Boton
+              aiId="asistente.a-ventana"
+              variante="secundario"
+              corto="En ventana"
+              onClick={asistenteAVentana}
+            >
               Usar en ventana mientras trabajo
             </Boton>
             {mensajes.length > 1 && (
@@ -908,6 +928,7 @@ export function Asistente() {
                 aiId="asistente.limpiar"
                 variante="discreto"
                 deshabilitado={enviando}
+                corto="Limpiar"
                 onClick={empezarDeNuevo}
               >
                 Limpiar conversación
@@ -916,11 +937,11 @@ export function Asistente() {
             <Recuerdos />
           </div>
           {esReal && (
-            <Aviso tipo="info" aiId="asistente.privacidad">
-              Tus preguntas se responden con un servicio de inteligencia artificial por internet. Antes de
-              enviarlas, los nombres de tus clientes y proveedores se cambian por códigos: ese servicio nunca
-              los ve.
-            </Aviso>
+            <div className={estilos.noEnApartadoAngosto}>
+              <Aviso tipo="info" aiId="asistente.privacidad">
+                {AVISO_PRIVACIDAD}
+              </Aviso>
+            </div>
           )}
           <Conversacion prefijo="asistente" vozLocal={estado?.voz_local ?? false} />
           {estado?.llave_guardada && estado.puede_guardar_llave && (

@@ -201,3 +201,18 @@
   font-size: var(--tam-nota);
   color: var(--color-texto-suave);
 }
+
+/* Rótulo corto de un botón (prop `corto`): solo en pantalla angosta; el largo, en las demás */
+.rotuloCorto {
+  display: none;
+}
+
+@container pantalla (max-width: 28rem) {
+  .rotuloLargo {
+    display: none;
+  }
+
+  .rotuloCorto {
+    display: inline;
+  }
+}
