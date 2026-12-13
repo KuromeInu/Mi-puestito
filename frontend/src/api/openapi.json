@@ -318,7 +318,8 @@
     "properties": [
       "listo",
       "llave_guardada",
-      "puede_guardar_llave"
+      "puede_guardar_llave",
+      "voz_local"
     ]
   },
   "EstadoEquipo": {
@@ -446,6 +447,14 @@
     "required": [],
     "properties": [
       "detail"
+    ]
+  },
+  "HablarEntrada": {
+    "required": [
+      "texto"
+    ],
+    "properties": [
+      "texto"
     ]
   },
   "ImpresionSalida": {

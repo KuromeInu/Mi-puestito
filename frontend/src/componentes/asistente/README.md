@@ -21,21 +21,21 @@ Si el operador pide ir o hacer algo, abre la pantalla solo; si pregunta dónde e
 
 ## Qué acciones permite
 
-| Acción                                            | Botón                                                                                                     |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Preguntar                                         | Campo "Escribe tu pregunta" + **Enviar pregunta**, o tocar una pregunta sugerida                          |
-| Empezar de cero (en la pantalla y en la ventana)  | **Limpiar conversación**                                                                                  |
-| Pasar a ventana o a pantalla completa             | **Usar en ventana mientras trabajo** / **Pantalla completa**; **Cerrar**                                  |
-| Ver la pantalla de atrás (teléfono/tablet)        | **Achicar** / **Agrandar**                                                                                |
-| Ir a la pantalla que el Asistente sugiere         | Botón con texto completo ("Ir a Ventas"), solo de la lista blanca                                         |
-| Ver la parte que el Asistente señala              | Botón "Muéstrame el botón Nuevo pedido": lleva y marca esa parte 4 s                                      |
-| Hablar en vez de escribir                         | **Hablar** / **Listo, enviar**: se envía solo al terminar; **Corregir** lo retira y lo devuelve a la caja |
-| Ver un producto que se nombra                     | Tocar su nombre subrayado: lleva a su tarjeta en Inventario                                               |
-| Ir a la orden que llenó                           | **Revisar la orden por guardar**                                                                          |
-| Valorar una respuesta                             | **Me sirvió** / **No me sirvió** (ayuda a entrenar un modelo local, ADR-038)                              |
-| Olvidar lo que acaba de anotar                    | **Olvidar esto**, junto a "Lo anoté para recordarlo: …"                                                   |
-| Ver lo que recuerda (solo en el apartado, arriba) | **Lo que recuerda de tu negocio** / **Cerrar lo que recuerda**                                            |
-| Olvidar un recuerdo o todos                       | **Olvidar** por recuerdo; **Olvidar todo** → **Sí, olvidar todo** / **No…**                               |
+| Acción                                            | Botón                                                                                                                                                                                                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Preguntar                                         | Campo "Escribe tu pregunta" + **Enviar pregunta**, o tocar una pregunta sugerida                                                                                                                                                                       |
+| Empezar de cero (en la pantalla y en la ventana)  | **Limpiar conversación**                                                                                                                                                                                                                               |
+| Pasar a ventana o a pantalla completa             | **Usar en ventana mientras trabajo** / **Pantalla completa**; **Cerrar**                                                                                                                                                                               |
+| Ver la pantalla de atrás (teléfono/tablet)        | **Achicar** / **Agrandar**                                                                                                                                                                                                                             |
+| Ir a la pantalla que el Asistente sugiere         | Botón con texto completo ("Ir a Ventas"), solo de la lista blanca                                                                                                                                                                                      |
+| Ver la parte que el Asistente señala              | Botón "Muéstrame el botón Nuevo pedido": lleva y marca esa parte 4 s                                                                                                                                                                                   |
+| Hablar y conversar por voz                        | **Hablar** / **Listo, enviar**: envía solo al terminar, responde en voz alta y sigue escuchando (**Hablar ahora**, **Callar**, **Terminar conversación**, **Voz: sí / Voz: no**, **Escuchar** por respuesta); **Corregir** retira y devuelve a la caja |
+| Ver un producto que se nombra                     | Tocar su nombre subrayado: lleva a su tarjeta en Inventario                                                                                                                                                                                            |
+| Ir a la orden que llenó                           | **Revisar la orden por guardar**                                                                                                                                                                                                                       |
+| Valorar una respuesta                             | **Me sirvió** / **No me sirvió** (ayuda a entrenar un modelo local, ADR-038)                                                                                                                                                                           |
+| Olvidar lo que acaba de anotar                    | **Olvidar esto**, junto a "Lo anoté para recordarlo: …"                                                                                                                                                                                                |
+| Ver lo que recuerda (solo en el apartado, arriba) | **Lo que recuerda de tu negocio** / **Cerrar lo que recuerda**                                                                                                                                                                                         |
+| Olvidar un recuerdo o todos                       | **Olvidar** por recuerdo; **Olvidar todo** → **Sí, olvidar todo** / **No…**                                                                                                                                                                            |
 
 Sin internet dice que necesita conexión y que lo demás de la app sigue funcionando.
 
@@ -54,12 +54,15 @@ respuesta dice qué hizo: "Abrí Compras. Sigo aquí…" o "Te lo marqué en la 
 
 En la ventana los `data-ai-id` llevan el prefijo `asistente-ventana` (`asistente-ventana.pregunta`,
 `asistente-ventana.accion-<n>-<pantalla>`, `asistente-ventana.achicar`, `asistente-ventana.ampliar`,
-`asistente-ventana.cerrar`…). Además `<prefijo>.hablar`, `<prefijo>.producto-<n>-<m>` (enlace a un producto) y
+`asistente-ventana.cerrar`…). Además `<prefijo>.hablar`, `<prefijo>.voz`, `<prefijo>.hablando`,
+`<prefijo>.interrumpir`, `<prefijo>.callar`, `<prefijo>.modo-voz`, `<prefijo>.terminar-voz`,
+`<prefijo>.aviso-fluido`, `<prefijo>.escuchar-<n>`, `<prefijo>.producto-<n>-<m>` (enlace a un producto) y
 `<prefijo>.ver-borrador-<n>`.
 
 Si pide registrar una venta, la respuesta trae `borrador`: la app lo deja en `stores/borradorAsistente.ts`, abre Ventas y
-lo señala (ADR-049). El Asistente nunca guarda. La voz usa `dictado.ts` (Web Speech API, `es-PE`); en un negocio real
-se avisa que va a Google o Microsoft.
+lo señala (ADR-049). El Asistente nunca guarda. La entrada por voz usa `dictado.ts` (Web Speech API, `es-PE`; en un
+negocio real se avisa que va a Google o Microsoft) y la salida usa `voz.ts` (Piper local vía `/api/asistente/hablar` si
+`voz_local` está activo, o `speechSynthesis` del navegador como respaldo, ADR-073).
 
 Si pide anotar un pago de fiado, un gasto o una merma, la respuesta trae `formulario`: se deja en
 `stores/borradorAsistente.ts` (`ponerFormulario`), se abre Fiados, Gastos o Inventario y esa pantalla lo toma una vez

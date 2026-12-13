@@ -410,3 +410,14 @@
   4. **Menú plegable**: `useNavegacion.plegarMenu()` / `desplegarMenu()`; plegado, el menú fijo deja su lugar y se abre encima con «Menú». Lo llama el Asistente al abrirse con poco espacio; al cerrarlo vuelve solo. `.contenido` lleva `overflow-x: clip`: nada del armazón se sale hacia la ventana del Asistente.
   5. Decisiones del armazón sobre la ventana entera con `useConsultaVentana` (`frontend/src/ui/useConsultaVentana.ts`, `matchMedia` en em).
 - **Consecuencias**: la preferencia sobrevive a cerrar la app y es de cada persona en la tablet compartida. Lo vigilan `stores/preferencias.test.ts`, `selector-letra/SelectorLetra.test.tsx`, `menu-lateral/MenuLateral.test.tsx` y `stores/navegacion.test.ts`. Medir alturas reales («Salir» visible, barra en una fila) queda para la Auditora con navegador.
+
+
+## ADR-073 · El Asistente responde en voz (Piper aparte + respaldo del navegador) y conversación fluida — Aceptada (owner)
+
+- **Fecha**: 2026-12-12.
+- **Contexto**: la usuaria clave opera principalmente por voz. Al tocar «Hablar», dictar un turno y recibir la respuesta, tenía que volver a tocar «Hablar» en cada frase y leer el texto en pantalla. El proyecto ya acordó usar Piper como motor de voz local sin mezclar su licencia GPL-3.0 en el código MIT.
+- **Decisión**:
+  1. **Piper aislado como proceso aparte (`backend/ia/voz.py`)**: si el ejecutable de Piper (`MI_PUESTITO_PIPER_BIN` o `piper` en `PATH`) y su modelo ONNX (`MI_PUESTITO_PIPER_MODELO`) existen en la laptop del puesto, `GET /api/asistente/estado` reporta `voz_local: true` y `POST /api/asistente/hablar` devuelve audio `audio/wav` generado por subproceso (sin importar ni empaquetar código GPL-3.0). Si Piper no está configurado o falla, devuelve `503` con mensaje claro; la app sigue funcionando igual.
+  2. **Respaldo inmediato en el navegador (`frontend/src/componentes/asistente/voz.ts`)**: si `voz_local` es `false` o la petición a Piper falla, lee exactamente el mismo texto visible en pantalla usando `speechSynthesis` en `es-PE` (privacidad: con Piper el audio no sale del puesto; con `speechSynthesis` lo sintetiza el dispositivo).
+  3. **Conversación fluida por voz (`Asistente.tsx` + `dictado.ts`)**: tras tocar «Hablar», al terminar de leer la respuesta en voz vuelve a abrir el micrófono automáticamente hasta que el operador toque «Terminar conversación», «Callar», escriba o corrija, achique/cierre la hoja, entre a la confirmación de guardar («¿Guardo la venta…?»), o haya silencio prolongado (`no-speech`). Botón por usuario **«Voz: sí» / «Voz: no»** (`localStorage`), botón **«Escuchar»** en cada respuesta, y **«Hablar ahora» / «Callar»** para interrumpir.
+- **Consecuencias**: conversación continua manos libres manteniendo la regla de que el Asistente nunca guarda solo (ADR-049/ADR-070). Lo vigilan `test_asistente.py` (`/hablar` 503 y 200 WAV) y `voz.test.ts` / `dictado.test.ts`.

@@ -181,10 +181,18 @@ _ENVASE = r"(?:kilos?|kg|unidades?|bolsas?|paquetes?|latas?|botellas?|sobres?|ca
 _PREGUNTA = re.compile(
     r"\?|^\s*(?:cu[aá]nt[oa]s?|cu[aá]l|qu[eé]|d[oó]nde|c[oó]mo|por\s+qu[eé])\b", re.IGNORECASE
 )
+_NO_ES_NOMBRE = r"(?!que\b|con\b|el\b|la\b|un\b|una\b|por\b|de\b|para\b|sin\b|del\b|al\b)"
+_PALABRA_NOMBRE = rf"{_NO_ES_NOMBRE}[A-ZÁÉÍÓÚÑa-záéíóúñ][a-záéíóúñ]+"
 _CLIENTE_DICHO = re.compile(
-    r"\bpara\s+(?:el|la)\s+(?P<nombre>(?:se[ñn]or(?:a|ita)?|sr|sra|srta|don|do[ñn]a)\.?\s+"
-    r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)",
+    rf"\bpara\s+(?:el|la)\s+(?P<nombre>(?:se[ñn]or(?:a|ita)?|sr|sra|srta|don|do[ñn]a)\.?\s+"
+    rf"{_PALABRA_NOMBRE}(?:\s+{_PALABRA_NOMBRE})?)",
+    re.IGNORECASE,
 )
+
+
+def es_pregunta(texto: str) -> bool:
+    """True si el operador está preguntando algo (no dictando productos para llenar)."""
+    return bool(_PREGUNTA.search(texto))
 
 
 def _plano(texto: str) -> str:
@@ -303,5 +311,15 @@ def afirma_que_guardo(texto: str) -> bool:
     return False
 
 
-# "Va a llevar medio kilo de arroz", "se lleva 2 leches", "lleva un aceite": describe una venta
-LLEVA = re.compile(r"\b(?:va\s+a\s+llevar|se\s+lleva|lleva|llevar[aá]|me\s+compra|quiere)\b", re.IGNORECASE)
+# El Asistente pidió explícitamente los productos en el turno anterior ("Dime qué productos lleva…")
+ASISTENTE_PIDIO_PRODUCTOS = re.compile(
+    r"qu[eé]\s+productos?\s+lleva|cu[aá]ntos?\s+de\s+cada\s+uno",
+    re.IGNORECASE,
+)
+
+# "Va a llevar medio kilo de arroz", "se lleva 2 leches", "orden para la señora Carmen": describe una venta
+LLEVA = re.compile(
+    r"\b(?:va\s+a\s+llevar|se\s+lleva|lleva|llevar[aá]|me\s+compra|quiere)\b"
+    r"|\b(?:orden|venta|pedido)\s+(?:de|para)\b",
+    re.IGNORECASE,
+)

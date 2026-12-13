@@ -618,6 +618,7 @@ export interface EstadoAsistenteCable {
   listo: boolean
   puede_guardar_llave: boolean
   llave_guardada: boolean
+  voz_local: boolean
 }
 
 /** Esquema del backend (nombre en openapi.json) → campos que el frontend espera. */
@@ -882,7 +883,12 @@ export const CAMPOS_DEL_CONTRATO = {
     'items',
   ]),
   ResultadoOrden: camposDe<ResultadoOrdenCable>()(['orden', 'avisos']),
-  EstadoAsistente: camposDe<EstadoAsistenteCable>()(['listo', 'puede_guardar_llave', 'llave_guardada']),
+  EstadoAsistente: camposDe<EstadoAsistenteCable>()([
+    'listo',
+    'puede_guardar_llave',
+    'llave_guardada',
+    'voz_local',
+  ]),
   ProductoConEstado: camposDe<ProductoCable>()([
     'uuid',
     'nombre',

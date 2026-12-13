@@ -45,6 +45,7 @@ CUALQUIER_ROL = {
     ("POST", "/api/avisos/{uuid}/leido"): "marcar un aviso como visto",
     ("POST", "/api/perifericos/tickets/{venta_uuid}"): "imprimir el ticket de una venta",
     ("POST", "/api/asistente/preguntar"): "hablar con el Asistente",
+    ("POST", "/api/asistente/hablar"): "escuchar la respuesta del Asistente en voz",
     ("POST", "/api/asistente/valoracion"): "decir si una respuesta le sirvió",
     ("DELETE", "/api/asistente/memoria/{uuid}"): "pedirle al Asistente que olvide algo",
     ("DELETE", "/api/asistente/memoria"): "pedirle al Asistente que olvide todo lo del negocio",

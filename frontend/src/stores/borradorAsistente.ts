@@ -23,6 +23,7 @@ export interface OrdenGuardadaDesdeAsistente {
   proyecto: string
   resumen: string
   version: number
+  anunciadaEnChat: boolean
 }
 
 /** Pago de fiado, gasto o merma llenado (D-28): la pantalla de destino lo abre y lo quita */
@@ -42,6 +43,7 @@ interface EstadoBorrador {
   poner: (proyecto: string, items: ItemBorradorCable[], para?: string | null) => void
   descartar: () => void
   marcarGuardada: (proyecto: string, resumen: string) => void
+  marcarAnunciadaEnChat: () => void
   limpiarGuardada: () => void
   /**
    * El operador pidió guardarla (Orden 7): cambia en cada pedido y la tarjeta de Ventas abre
@@ -77,8 +79,19 @@ export const useBorradorAsistente = create<EstadoBorrador>()((set, get) => ({
   marcarGuardada: (proyecto, resumen) =>
     set({
       borrador: null,
-      ultimaGuardada: { proyecto, resumen, version: (get().ultimaGuardada?.version ?? 0) + 1 },
+      ultimaGuardada: {
+        proyecto,
+        resumen,
+        version: (get().ultimaGuardada?.version ?? 0) + 1,
+        anunciadaEnChat: false,
+      },
     }),
+  marcarAnunciadaEnChat: () => {
+    const actual = get().ultimaGuardada
+    if (actual && !actual.anunciadaEnChat) {
+      set({ ultimaGuardada: { ...actual, anunciadaEnChat: true } })
+    }
+  },
   limpiarGuardada: () => set({ ultimaGuardada: null }),
   pedidoDeConfirmacion: 0,
   confirmacionPorVoz: false,

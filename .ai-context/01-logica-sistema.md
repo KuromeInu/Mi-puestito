@@ -209,9 +209,16 @@ pliega y vuelve al cerrarla (ADR-072). Al dictar, el Asistente muestra un aviso 
 micrófono abierto y "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`), más lo que va
 entendiendo. Quieto con `prefers-reduced-motion`. Lo dictado se envía solo al terminar de hablar (decisión del owner,
 2026-12-12, en lugar de revisarlo antes); si salió mal, «Corregir» en el último mensaje lo retira junto con la respuesta
-Al tocar «Hablar» se pide el micrófono primero (getUserMedia), así el navegador muestra su permiso; si lo niega,
-no hay https o el micrófono no responde en 6 s, se avisa junto al botón en vez de quedarse callado. En el teléfono la
-hoja del Asistente se achica al tocar la pantalla de atrás; las preguntas sugeridas van en una fila que se desliza y
+Al tocar «Hablar» se pide el micrófono primero (`getUserMedia`, y se recuerda en la conversación para los turnos
+siguientes), así el navegador muestra su permiso; si lo niega,
+no hay https o el micrófono no responde en 6 s, se avisa junto al botón en vez de quedarse callado. Al responder, el
+Asistente lee el texto en voz alta (Piper local vía `POST /api/asistente/hablar` si `voz_local` está activo, o
+`speechSynthesis` en `es-PE`; se controla con **«Voz: sí/no»**, **«Escuchar»**, **«Hablar ahora»**, **«Callar»** y
+**«Terminar conversación»**) y reabre el micrófono en modo fluido hasta que se detenga, haya silencio (`no-speech`),
+se escriba/corrija o se abra «¿Guardo la venta…?». En el teléfono la
+hoja del Asistente se achica al tocar la pantalla de atrás (y también al tocar **«Revisar la orden por guardar»**,
+anunciando en el chat al volver a abrirla si la orden se guardó mientras estaba achicada); las preguntas sugeridas van
+en una fila que se desliza y
 «Lo que recuerda de tu negocio» está arriba, junto a «Usar en ventana» y «Limpiar conversación».
 (y la orden que haya llenado) y lo devuelve a la caja. «Limpiar» se puede deshacer durante 10 s.
 
@@ -245,9 +252,11 @@ guardado hasta tocar **«Guardar orden»**. Invariantes, ninguna depende del mod
     vaya tras "por" ("por medio kilo de arroz"); solo "por/en medio de…" no es cantidad. Con una orden ya
     llenada esperando, la fracción sale solo del mensaje actual;
   - un tratamiento solo ("señor", "la clienta", "doña") no es nombre de orden: queda sin nombre (`nombre_de_orden`);
-  - red de seguridad: si pidió o describió una venta ("va a llevar…", `LLEVA`), nombró UN producto del inventario
-    sin dudas EN EL MENSAJE ACTUAL y ningún modelo escribió `VENTA`, la app arma la orden con lo dicho, sin precio
-    (lo pone el inventario) (`desde_lo_dicho`). De los mensajes anteriores solo toma para quién es: así nunca
+  - red de seguridad: si pidió o describió una venta ("va a llevar…", "orden/venta/pedido de/para…", `LLEVA`), o si
+    está respondiendo a "Dime qué productos lleva…" (`ASISTENTE_PIDIO_PRODUCTOS`) sin hacer una pregunta, nombró UN
+    producto del inventario sin dudas EN EL MENSAJE ACTUAL y ningún modelo escribió `VENTA`, la app arma la orden con lo
+    dicho, sin precio (lo pone el inventario) (`desde_lo_dicho`). De los mensajes anteriores solo toma para quién es
+    (`_CLIENTE_DICHO`, con o sin mayúscula en el nombre): así nunca
     rehace la orden anterior ante un "hola, ¿me escuchas?". Con dos
     candidatos, una pregunta o nada reconocible no se llena nada.
 - "Genera", "véndele", "haz", "nueva venta/orden" cuentan como pedido de hacer (`acciones.pide_ir_o_hacer`); el

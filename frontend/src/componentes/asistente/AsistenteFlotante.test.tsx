@@ -1,12 +1,20 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useBorradorAsistente } from '../../stores/borradorAsistente'
+import { useConversacion } from '../../stores/conversacion'
 import { useNavegacion } from '../../stores/navegacion'
+import { useSesion } from '../../stores/sesion'
 import { AsistenteFlotante } from './Asistente'
 import type * as Cliente from '../../api/cliente'
 
 vi.mock('../../api/cliente', async (original) => ({
   ...(await original<typeof Cliente>()),
-  pedir: vi.fn(() => new Promise(() => {})),
+  pedir: vi.fn(async (_metodo: string, ruta: string) => {
+    if (ruta === '/api/asistente/estado') {
+      return { listo: true, puede_guardar_llave: false, llave_guardada: false, voz_local: false }
+    }
+    return new Promise(() => {})
+  }),
 }))
 
 /** Simula el ancho de la ventana para el corte de la hoja (62.5em) */
@@ -47,5 +55,37 @@ describe('la hoja del Asistente se achica al tocar afuera (owner, 2026-12-12)', 
     )
     fireEvent.pointerDown(screen.getByText('Atrás'))
     expect(useNavegacion.getState().asistenteAchicado).toBe(false)
+  })
+
+  it('si se guarda la orden con la hoja achicada, confirma en el chat al agrandar y «Revisar» achica en móvil', () => {
+    ventana(true)
+    useSesion.setState({ proyecto: 'demo' } as never)
+    useBorradorAsistente.setState({
+      borrador: {
+        proyecto: 'demo',
+        items: [{ nombre: 'Arroz Costeño', cantidad: '0.5', precio: '4.20' }],
+        para: 'Sra. Martha',
+        version: 1,
+      },
+      ultimaGuardada: null,
+    })
+    useConversacion.setState({
+      proyecto: 'demo',
+      mensajes: [
+        { quienHabla: 'asistente', texto: 'Hola.' },
+        { quienHabla: 'operador', texto: 'medio kilo de arroz' },
+        { quienHabla: 'asistente', texto: 'Te dejé la orden.', conBorrador: true },
+      ],
+    })
+    render(<AsistenteFlotante />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar la orden por guardar' }))
+    expect(useNavegacion.getState().asistenteAchicado).toBe(true)
+
+    act(() => {
+      useBorradorAsistente.getState().marcarGuardada('demo', 'Sra. Martha · S/ 2.10')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Agrandar' }))
+    expect(screen.getByText(/se guardó tu orden \(Sra\. Martha · S\/ 2\.10\)/)).toBeTruthy()
   })
 })

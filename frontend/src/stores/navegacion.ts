@@ -154,6 +154,7 @@ interface EstadoNavegacion {
    */
   llevarConAsistente: (pantalla: Pantalla) => void
   alternarAchicado: () => void
+  achicarAsistente: () => void
   ventaRapidaAtendida: () => void
 }
 
@@ -201,6 +202,7 @@ export const useNavegacion = create<EstadoNavegacion>()((set, get) => ({
     set({ asistenteFlotante: true, asistenteAchicado: false })
   },
   alternarAchicado: () => set((estado) => ({ asistenteAchicado: !estado.asistenteAchicado })),
+  achicarAsistente: () => set({ asistenteAchicado: true }),
   ventaRapidaAtendida: () => set({ abrirVentaRapida: false }),
 }))
 

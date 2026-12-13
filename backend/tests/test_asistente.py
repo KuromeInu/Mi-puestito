@@ -1358,3 +1358,68 @@ def test_servicio_descarta_modelo_que_afirma_haber_guardado(monkeypatch):
     assert llamadas_todos == ["a", "b"]
     assert respaldo.modelo == servicio.MODELO_VERIFICADOR
     assert respaldo.texto == borrador.NO_GUARDO_YO
+
+
+def test_orden_para_cliente_con_pedido_de_medio_kilo_llena_borrador(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): dictado "género de doma orden para la señora Carmen con un pedido de medio kilo de arroz"
+    modelo["respuesta"] = "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."
+    datos = preguntar(
+        cliente,
+        cabeceras_demo,
+        "género de doma orden para la señora Carmen con un pedido de medio kilo de arroz",
+    ).json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+    assert "arroz" in datos["borrador"]["items"][0]["nombre"].lower()
+    assert datos["borrador"]["para"] == "señora Carmen"
+
+
+def test_respuesta_con_producto_tras_pedido_del_asistente_llena_borrador(cliente, cabeceras_demo, modelo):
+    # Caso real (2026-12-12): turno 1 pidió productos; turno 2 "medio kilo de arroz costeño" sin verbo
+    historial = [
+        {"rol": "operador", "texto": "género de doma orden para la señora Carmen"},
+        {"rol": "asistente", "texto": "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."},
+    ]
+    modelo["respuesta"] = "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."
+    datos = preguntar(cliente, cabeceras_demo, "medio kilo de arroz costeño", historial=historial).json()
+    assert datos["borrador"]["items"][0]["cantidad"] == "0.5"
+    assert "arroz" in datos["borrador"]["items"][0]["nombre"].lower()
+    assert datos["borrador"]["para"] == "señora Carmen"
+
+    # Y cuando el modelo SÍ escribe VENTA en el turno 2, no se descarta por falta de verbo
+    modelo["respuesta"] = "Te la dejé lista.\nVENTA: 1 x Arroz Costeño\nPARA: Sra. Carmen"
+    datos_con_venta = preguntar(
+        cliente, cabeceras_demo, "medio kilo de arroz costeño", historial=historial
+    ).json()
+    assert datos_con_venta["borrador"]["items"][0]["cantidad"] == "0.5"
+
+
+def test_pregunta_tras_pedir_productos_no_inventa_borrador(cliente, cabeceras_demo, modelo):
+    historial = [
+        {"rol": "operador", "texto": "quiero una orden"},
+        {"rol": "asistente", "texto": "Dime qué productos lleva y cuántos de cada uno, y te lleno la orden en Ventas."},
+    ]
+    modelo["respuesta"] = "Hoy vendiste S/ 100.00."
+    datos = preguntar(cliente, cabeceras_demo, "¿cuánto vendí hoy?", historial=historial).json()
+    assert datos["borrador"] is None
+
+
+def test_hablar_sin_piper_devuelve_503_y_con_piper_devuelve_wav(cliente, cabeceras_demo, monkeypatch):
+    monkeypatch.delenv("MI_PUESTITO_PIPER_BIN", raising=False)
+    monkeypatch.delenv("MI_PUESTITO_PIPER_MODELO", raising=False)
+    monkeypatch.setattr("ia.voz.shutil.which", lambda _: None)
+
+    estado = cliente.get("/api/asistente/estado", headers=cabeceras_demo)
+    assert estado.status_code == 200
+    assert estado.json()["voz_local"] is False
+
+    sin_piper = cliente.post("/api/asistente/hablar", json={"texto": "Hola"}, headers=cabeceras_demo)
+    assert sin_piper.status_code == 503
+    assert "piper" in sin_piper.json()["detail"].lower()
+
+    monkeypatch.setattr("ia.voz.disponible", lambda: True)
+    monkeypatch.setattr("ia.voz.sintetizar", lambda texto: b"RIFFdemoWAV")
+    assert cliente.get("/api/asistente/estado", headers=cabeceras_demo).json()["voz_local"] is True
+    ok = cliente.post("/api/asistente/hablar", json={"texto": "Hola"}, headers=cabeceras_demo)
+    assert ok.status_code == 200
+    assert ok.headers["content-type"].startswith("audio/wav")
+    assert ok.content == b"RIFFdemoWAV"
