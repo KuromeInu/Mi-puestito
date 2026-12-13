@@ -470,3 +470,60 @@
     transform: scaleY(1);
   }
 }
+
+/* Apartado a pantalla completa en el teléfono (Auditora O9-4b): la conversación empezaba a
+   514 px (920 con Muy grande). Las tres acciones van en UNA fila de botones bajos y la caja
+   de escribir se achica: la etiqueta queda para los lectores de pantalla (a la vista, el
+   ejemplo dentro de la caja) y «Hablar» y «Enviar» van juntos en una fila de lado a lado. */
+@container pantalla (max-width: 28rem) {
+  .accionesApartado {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--esp-1);
+  }
+
+  .accionesApartado > button,
+  .accionesApartado > :not(section) > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--tactil-barra);
+    padding: var(--esp-1);
+    font-size: var(--tam-nota);
+    line-height: 1.15;
+  }
+
+  /* Lo que recuerda, abierto, sí ocupa su propia fila debajo */
+  .accionesApartado:has(> section) {
+    flex-wrap: wrap;
+  }
+
+  .formulario {
+    gap: var(--esp-1);
+    padding: var(--esp-1) 0 var(--esp-2);
+  }
+
+  .formulario label {
+    position: absolute;
+    width: 0.0625rem;
+    height: 0.0625rem;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .formulario > div {
+    flex-basis: 100%;
+  }
+
+  .formulario > .botonesPregunta {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    gap: var(--esp-1);
+  }
+
+  .formulario > .botonesPregunta > button {
+    flex: 1 1 0;
+    min-height: var(--tactil-barra);
+    padding-inline: var(--esp-1);
+  }
+}
