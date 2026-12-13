@@ -124,7 +124,7 @@ function TarjetaPuesto({
 
   const papeles = [puesto.vende && 'vende', puesto.almacena && 'almacena'].filter(Boolean).join(' y ')
   return (
-    <Tarjeta aiId={`puestos.puesto-${puesto.corto}`}>
+    <Tarjeta aiId={`puestos.puesto-${puesto.corto}`} className={estilos.grupo}>
       <div className={estilos.fila}>
         <span>
           <strong>
@@ -181,13 +181,15 @@ function TarjetaPuesto({
         (nuevoEstante ? (
           <NuevoLugar nivel="estante" padre={puesto} alTerminar={() => setNuevoEstante(false)} />
         ) : (
-          <Boton
-            aiId={`puestos.agregar-estante-${puesto.corto}`}
-            variante="secundario"
-            onClick={() => setNuevoEstante(true)}
-          >
-            Agregar estante
-          </Boton>
+          <div className={estilos.acciones}>
+            <Boton
+              aiId={`puestos.agregar-estante-${puesto.corto}`}
+              variante="secundario"
+              onClick={() => setNuevoEstante(true)}
+            >
+              Agregar estante
+            </Boton>
+          </div>
         ))}
     </Tarjeta>
   )

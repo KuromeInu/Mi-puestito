@@ -62,7 +62,10 @@
   .desplegadas {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(19rem, calc(100vw - var(--esp-3)));
     max-width: calc(100vw - var(--esp-3));
+    right: 0;
+    left: auto;
   }
   .desplegadas .opcion {
     min-width: 0;

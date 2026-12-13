@@ -24,7 +24,8 @@
 }
 
 /* Controles de barra: 2.9rem (Design-System §3), más bajos que un botón de acción */
-.izquierda > button {
+.izquierda > button,
+.izquierda > span > button {
   min-height: var(--tactil-barra);
   padding-inline: var(--esp-3);
   font-size: var(--tam-nota);

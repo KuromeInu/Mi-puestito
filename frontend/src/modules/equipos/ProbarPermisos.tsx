@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Aviso, Boton, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
+import estilos from './EquiposTicket.module.css'
 
 type Que = 'microfono' | 'camara'
 
@@ -104,7 +105,7 @@ export function ProbarPermisos() {
   }
 
   return (
-    <Tarjeta aiId="equipos.permisos">
+    <Tarjeta aiId="equipos.permisos" className={estilos.permisos}>
       <TituloSeccion>Micrófono y cámara de este equipo</TituloSeccion>
       <Nota>
         Sirven para hablarle al Asistente y para escanear códigos. Toca para probar: si el navegador pregunta,
@@ -112,7 +113,7 @@ export function ProbarPermisos() {
       </Nota>
       <Nota>Conexión segura: {seguro ? 'sí' : 'no (el navegador no deja usarlos)'}</Nota>
       {(['microfono', 'camara'] as const).map((que) => (
-        <div key={que}>
+        <div key={que} className={estilos.permisoItem}>
           <Boton
             aiId={`equipos.probar-${que}`}
             variante="secundario"

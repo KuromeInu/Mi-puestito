@@ -52,6 +52,7 @@ describe('SelectorLetra (Orden 13, A6/A7)', () => {
     const css = readFileSync(join(__dirname, 'SelectorLetra.module.css'), 'utf8')
     const angosta = css.slice(css.indexOf('@media (width <= 47.5em)'))
     expect(angosta).toMatch(/\.desplegadas\s*\{[^}]*grid-template-columns:\s*repeat\(2/)
+    expect(angosta).toMatch(/\.desplegadas\s*\{[^}]*width:\s*min\(19rem,\s*calc\(100vw/)
     expect(angosta).toMatch(/\.desplegadas\s*\{[^}]*max-width:\s*calc\(100vw/)
   })
 })
