@@ -14,7 +14,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from . import borrador, configuracion, formularios, memoria
+from . import borrador, cifras, configuracion, formularios, memoria
 from .acciones import APARTADOS, PANTALLAS, extraer, texto_si_solo_hubo_accion
 from .cifras import cifras_no_respaldadas
 from .compatible_openai import ProveedorCompatibleOpenAI, es_transitorio, motivo_error
@@ -42,9 +42,19 @@ nuevo. Cuando llega, "Llegó este pedido" abre la lista para marcar cada product
 con Yape" lo termina y lo descuenta de la caja.
 - Gastos: lo que sale de la caja, del puesto (alquiler, transporte, luz) o de la casa (comida, \
 colegio). "Anotar un gasto" pide cuánto, si salió de la gaveta o del Yape y para qué fue.
-- Inventario: cuánto hay de cada producto. "Contar lo que hay" corrige el stock y "Registrar merma" \
-anota lo que se perdió o venció. Tú NO ves el stock: si preguntan cuánto queda, di que no lo \
-sabes y ofrece ir a Inventario.
+- Inventario (en el menú se llama "Productos"): cuánto hay de cada producto. "Contar lo que hay" \
+corrige el stock y "Registrar merma" anota lo que se perdió o venció. Tú NO ves el stock: si \
+preguntan cuánto queda, di que no lo sabes y ofrece ir a Inventario. Para CREAR un producto: \
+"Nuevo producto" pide el nombre, si se vende por unidad, kilo o litro, el precio de venta, cuánto \
+hay ahora, desde cuánto avisar que se acaba y, si tiene, el código de barras (se puede escanear). \
+Tú no llenas esa ficha: explica los pasos y ofrece ir a Inventario.
+- Ingresos (menú Gestionar mercadería): mercadería que entra sin comprarla, como una yapa del \
+proveedor, una devolución o lo que ya tenías. Lo comprado a un proveedor va en Compras.
+- Salidas sin venta: lo que sale sin venderse (vencido, dañado, regalado, para la casa, perdido).
+- Traslados: mover mercadería de un puesto o estante a otro; el total no cambia, solo dónde está. \
+Si hablan de "mover", "pasar" o "llevar" mercadería entre almacenes o puestos, es aquí.
+- Puestos y estantes: dónde está cada cosa. Estas cuatro pantallas están en el menú; no tienes \
+botón para llevar a ellas: di su nombre y que está en "Gestionar mercadería".
 - ¿Cómo me va? (analisis): cuánto vendió, pagó a proveedores y gastó en el puesto y en la casa en la \
 semana o el mes, y cuánto le quedó libre. También qué productos le dejan más ganancia.
 Hay cifras de HOY, de ESTA SEMANA (semana) y de ESTE MES (mes). De otros períodos no: dilo y ofrece \
@@ -137,6 +147,10 @@ donde <apartado> es uno de estos (la app lleva a su pantalla y lo marca):
 
 MAX_TURNOS_PREVIOS = 6
 SIN_CIFRA_SEGURA = "No tengo esa cifra y prefiero no darte un monto dudoso. Revísala en la Caja de hoy."
+# Cuando no preguntó por dinero pero la respuesta solo traía montos dudosos
+SIN_RESPUESTA_SEGURA = "No te entendí bien. ¿Me lo dices con otras palabras?"
+# Lo que queda tras quitar las frases con montos dudosos tiene que decir algo
+MIN_RESCATE = 25
 MODELO_VERIFICADOR = "verificador-de-cifras"  # no es un modelo: el registro de fine-tuning lo descarta
 
 
@@ -202,6 +216,7 @@ async def preguntar(
 
     ultimo_error: Exception | None = None
     alguna_cifra_rechazada = False
+    rescate: RespuestaIA | None = None
     afirmo_guardar = False
     orden_sin_productos: RespuestaIA | None = None
     for modelo in config.modelos:
@@ -227,9 +242,18 @@ async def preguntar(
         sin_recuerdos, recuerdos = memoria.separar(sin_formulario)
         limpio, acciones = extraer(sin_recuerdos)
         # Un monto inventado nunca llega al operador (ADR-042)
-        if cifras_no_respaldadas(limpio, contexto_json, dicho_por_el_operador):
+        rechazadas = cifras_no_respaldadas(limpio, contexto_json, dicho_por_el_operador)
+        if rechazadas:
             alguna_cifra_rechazada = True
             registro.warning("Respuesta de %s descartada: monto sin respaldo en los datos", modelo)
+            # Si no preguntó por dinero («cómo creo un producto»), lo demás de la respuesta sirve:
+            # se quitan solo las frases con el monto dudoso (antes respondía «No tengo esa cifra»)
+            if rescate is None and not cifras.pide_una_cifra(mensaje):
+                resto = cifras.sin_frases_con(limpio, rechazadas)
+                if len(resto) >= MIN_RESCATE and not cifras_no_respaldadas(
+                    resto, contexto_json, dicho_por_el_operador
+                ):
+                    rescate = RespuestaIA(texto=resto, modelo=modelo, acciones=acciones)
             continue
         # "Te dejé la orden llenada" sin una sola línea VENTA es falso: responde el siguiente modelo
         if not items and not formulario and borrador.DICE_QUE_LLENO_UNA_ORDEN.search(limpio):
@@ -264,12 +288,19 @@ async def preguntar(
         # Ningún modelo trajo los productos: el router le pide al operador que los diga (PEDIR_PRODUCTOS)
         return orden_sin_productos
 
+    if rescate is not None:
+        return rescate
+
     if alguna_cifra_rechazada:
         # Mejor admitirlo que dar un monto dudoso: la pantalla sí tiene la cifra exacta
         return RespuestaIA(
-            texto=SIN_CIFRA_SEGURA,
+            texto=SIN_CIFRA_SEGURA if cifras.pide_una_cifra(mensaje) else SIN_RESPUESTA_SEGURA,
             modelo=MODELO_VERIFICADOR,
-            acciones=[{"tipo": "ir_a", "pantalla": "caja", "etiqueta": PANTALLAS["caja"]}],
+            acciones=(
+                [{"tipo": "ir_a", "pantalla": "caja", "etiqueta": PANTALLAS["caja"]}]
+                if cifras.pide_una_cifra(mensaje)
+                else []
+            ),
         )
 
     if afirmo_guardar:

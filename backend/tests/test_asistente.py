@@ -285,7 +285,9 @@ def test_todo_apartado_existe_en_el_frontend():
 def test_el_modelo_sabe_en_que_pantalla_esta_el_operador(cliente, cabeceras_demo, modelo):
     preguntar(cliente, cabeceras_demo, "¿Qué toco?", pantalla_actual="compras")
     assert '"pantalla_actual": "compras"' in modelo["llamadas"][0]["contexto"]
-    assert preguntar(cliente, cabeceras_demo, "hola", pantalla_actual="configuracion").status_code == 422
+    # Una pantalla nueva de la app no rompe la pregunta (antes: «Revisa estos datos: pantalla_actual»)
+    assert preguntar(cliente, cabeceras_demo, "hola", pantalla_actual="traslados").status_code == 200
+    assert preguntar(cliente, cabeceras_demo, "hola", pantalla_actual="<script>").status_code == 422
 
 
 @pytest.mark.parametrize(
@@ -826,6 +828,35 @@ def test_si_todos_inventan_lo_dice_y_ofrece_la_caja(monkeypatch):
     assert "130" not in respuesta.texto and "131" not in respuesta.texto
     assert respuesta.modelo == servicio.MODELO_VERIFICADOR
     assert respuesta.acciones[0]["pantalla"] == "caja"
+
+
+def test_sin_preguntar_por_dinero_quita_solo_la_frase_dudosa(monkeypatch):
+    # Owner 2026-12-12: «vamos a probar con la creación de queso» → «No tengo esa cifra» y a la Caja
+    import asyncio
+
+    from ia import servicio
+
+    _falsear_modelos(
+        monkeypatch,
+        {
+            "uno": "Ve a Inventario y toca «Nuevo producto». Pon el nombre, por ejemplo queso a S/ 18.00 el kilo.",
+            "otro": "Por ejemplo, queso a S/ 20.00. Toca Nuevo producto.",
+        },
+    )
+    respuesta = asyncio.run(servicio.preguntar("vamos a probar con la creación de queso", "{}"))
+    assert respuesta.texto == "Ve a Inventario y toca «Nuevo producto»."
+    assert respuesta.acciones == [] or all(a["pantalla"] != "caja" for a in respuesta.acciones)
+
+
+def test_sin_preguntar_por_dinero_y_sin_nada_util_no_lleva_a_la_caja(monkeypatch):
+    import asyncio
+
+    from ia import servicio
+
+    _falsear_modelos(monkeypatch, {"uno": "Son S/ 18.00.", "otro": "Unos S/ 20.00."})
+    respuesta = asyncio.run(servicio.preguntar("me estaba refiriendo a un producto", "{}"))
+    assert respuesta.texto == servicio.SIN_RESPUESTA_SEGURA
+    assert respuesta.acciones == []
 
 
 def test_dice_que_lleno_la_orden_sin_productos_y_responde_el_siguiente(monkeypatch):
@@ -1423,3 +1454,31 @@ def test_hablar_sin_piper_devuelve_503_y_con_piper_devuelve_wav(cliente, cabecer
     assert ok.status_code == 200
     assert ok.headers["content-type"].startswith("audio/wav")
     assert ok.content == b"RIFFdemoWAV"
+
+
+def test_la_voz_usa_la_que_eligio_el_owner(monkeypatch, tmp_path):
+    # Owner 2026-12-12: es_MX-claude-high, opción C (más pausada y expresiva); no la del navegador
+    import subprocess
+
+    from ia import voz
+
+    modelo_onnx = tmp_path / f"{voz.VOZ_ELEGIDA}.onnx"
+    modelo_onnx.write_bytes(b"x")
+    binario = tmp_path / "piper.exe"
+    binario.write_bytes(b"x")
+    monkeypatch.setenv("MI_PUESTITO_PIPER_BIN", str(binario))
+    monkeypatch.setenv("MI_PUESTITO_PIPER_MODELO", str(modelo_onnx))
+    llamadas = []
+
+    def correr(argumentos, **_):
+        llamadas.append(argumentos)
+        salida = argumentos[argumentos.index("--output_file") + 1]
+        open(salida, "wb").write(b"RIFF")  # noqa: SIM115
+        return subprocess.CompletedProcess(argumentos, 0)
+
+    monkeypatch.setattr(voz.subprocess, "run", correr)
+    assert voz.sintetizar("Hola") == b"RIFF"
+    argumentos = llamadas[0]
+    assert argumentos[argumentos.index("--length-scale") + 1] == "1.12"
+    assert argumentos[argumentos.index("--noise-scale") + 1] == "0.8"
+    assert argumentos[argumentos.index("--noise-w-scale") + 1] == "0.9"

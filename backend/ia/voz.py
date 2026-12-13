@@ -11,6 +11,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+# La voz que eligió el owner (2026-12-12, opción C): es_MX-claude-high, más pausada y expresiva.
+# Flags de piper-tts 1.x (el binario de Python, `piper`); el modelo va en MI_PUESTITO_PIPER_MODELO.
+VOZ_ELEGIDA = "es_MX-claude-high"
+AJUSTES_VOZ = [
+    "--length-scale", "1.12",  # ritmo: un poco más pausado que el normal (1.0)
+    "--noise-scale", "0.8",  # variación de la voz: más expresiva (0.667 por defecto)
+    "--noise-w-scale", "0.9",  # variación del ritmo entre sílabas
+    "--sentence-silence", "0.25",  # respiro entre frases
+]
+
 
 class VozNoDisponible(Exception):
     """No hay Piper configurado en esta computadora o no pudo generar el audio."""
@@ -48,7 +58,7 @@ def sintetizar(texto: str) -> bytes:
     try:
         try:
             resultado = subprocess.run(
-                [binario, "--model", str(modelo), "--output_file", str(ruta)],
+                [binario, "--model", str(modelo), "--output_file", str(ruta), *AJUSTES_VOZ],
                 input=texto.encode("utf-8"),
                 capture_output=True,
                 timeout=15,

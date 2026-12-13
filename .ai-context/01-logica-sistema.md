@@ -236,6 +236,10 @@ hoja del Asistente se achica al tocar la pantalla de atrás (y también al tocar
 anunciando en el chat al volver a abrirla si la orden se guardó mientras estaba achicada); las preguntas sugeridas van
 en una fila que se desliza y
 «Lo que recuerda de tu negocio» está arriba, junto a «Usar en ventana» y «Limpiar conversación».
+  Si el modelo da un monto sin respaldo y el operador NO preguntó por dinero («¿cómo creo un producto?»), se
+  quitan solo esas frases y llega el resto; si no queda nada útil, «No te entendí bien…» sin llevar a la Caja.
+  «No tengo esa cifra» y el botón a la Caja quedan para cuando sí preguntó una cifra. La guía del modelo
+  describe Productos (cómo crear uno), Ingresos, Salidas sin venta, Traslados y Puestos y estantes.
 (y la orden que haya llenado) y lo devuelve a la caja. «Limpiar» se puede deshacer durante 10 s.
 
 La regla que decide qué hace sola la app reconoce **toda forma del verbo** ("registrar", "anota", "regístrala por mí",

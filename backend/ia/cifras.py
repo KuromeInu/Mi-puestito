@@ -55,3 +55,22 @@ def cifras_no_respaldadas(respuesta: str, contexto: str, dicho_por_el_operador: 
             # El producto es cantidad × precio ("2 fideos a 4.80" → 9.60), lo más común al vender
             permitidos |= {a + b, abs(a - b), (a * b).quantize(Decimal("0.01"))}
     return montos_en(respuesta) - permitidos
+
+
+# Pide una cifra de dinero: solo entonces "no tengo esa cifra" es la respuesta correcta
+_PIDE_CIFRA = re.compile(
+    r"\b(cu[aá]nt[oa]s?|monto|total|vend[ií]|gan[eéoó]|deb[eo]n?|caja|precio|cuesta|cobr[eéoó]|pagu[eé]|gast[eéoó])\b|s/",
+    re.IGNORECASE,
+)
+
+_FRASE = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+def pide_una_cifra(mensaje: str) -> bool:
+    return bool(_PIDE_CIFRA.search(mensaje))
+
+
+def sin_frases_con(respuesta: str, montos: set[Decimal]) -> str:
+    """La respuesta sin las frases que mencionan esos montos (el resto sigue siendo útil)."""
+    frases = [f.strip() for f in _FRASE.split(respuesta) if f.strip()]
+    return " ".join(f for f in frases if not (montos_en(f) & montos))

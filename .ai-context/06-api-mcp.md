@@ -150,7 +150,7 @@ publica `compra.pagada` y Gastos anota el pago.
 
 | Método | Ruta | Entrada | Respuesta | Notas |
 |---|---|---|---|---|
-| POST | `/api/asistente/preguntar` | `PreguntaEntrada {mensaje (1–500), historial? [{rol: operador\|asistente, texto}] (≤ 12), pantalla_actual? (caja\|ventas\|fiados\|compras\|gastos\|inventario\|asistente), orden_llenada_pendiente? (bool)}` | `RespuestaSalida {respuesta, acciones [{tipo: ir_a\|resaltar, pantalla, etiqueta, automatica, apartado}], borrador? {items [{nombre, cantidad, precio?}], para?}, formulario?, recordado [{uuid?, texto}], pedir_confirmacion (bool, solo por regla fija: ADR-070), id_respuesta, modelo}` | Responde con el mismo resumen que ve el operador y con lo que recuerda del negocio (`lo_que_recuerdas`, ADR-052). Seudonimiza resumen, recuerdos, pregunta e historial antes de salir al proveedor (alias para todos los clientes y proveedores) y restituye los nombres en la respuesta (ADR-034). `acciones` solo trae pantallas que el rol ve (`ROL_DE_PANTALLA`). `acciones` solo trae pantallas de la lista blanca (ADR-037). `recordado`: lo que anotó si el operador pidió recordar; `uuid` null si al repensar quedó unido a otro. `503` si no hay proveedor configurado |
+| POST | `/api/asistente/preguntar` | `PreguntaEntrada {mensaje (1–500), historial? [{rol: operador\|asistente, texto}] (≤ 12), pantalla_actual? (id de pantalla de la app, `^[a-z_-]+$`, ≤ 30: una pantalla nueva no rompe la pregunta), orden_llenada_pendiente? (bool)}` | `RespuestaSalida {respuesta, acciones [{tipo: ir_a\|resaltar, pantalla, etiqueta, automatica, apartado}], borrador? {items [{nombre, cantidad, precio?}], para?}, formulario?, recordado [{uuid?, texto}], pedir_confirmacion (bool, solo por regla fija: ADR-070), id_respuesta, modelo}` | Responde con el mismo resumen que ve el operador y con lo que recuerda del negocio (`lo_que_recuerdas`, ADR-052). Seudonimiza resumen, recuerdos, pregunta e historial antes de salir al proveedor (alias para todos los clientes y proveedores) y restituye los nombres en la respuesta (ADR-034). `acciones` solo trae pantallas que el rol ve (`ROL_DE_PANTALLA`). `acciones` solo trae pantallas de la lista blanca (ADR-037). `recordado`: lo que anotó si el operador pidió recordar; `uuid` null si al repensar quedó unido a otro. `503` si no hay proveedor configurado |
 | POST | `/api/asistente/valoracion` | `ValoracionEntrada {id_respuesta, util}` | `204` | "Me sirvió" / "No me sirvió". Se guarda solo si el registro está activo (ADR-038) |
 | GET | `/api/asistente/estado` | — | `EstadoAsistente {listo, puede_guardar_llave, llave_guardada, voz_local}` | Nunca incluye la llave; `voz_local` indica si Piper está listo |
 | POST | `/api/asistente/hablar` | `HablarEntrada {texto (1–1000)}` | Bytes `audio/wav` | Sintetiza la respuesta con Piper por subproceso (ADR-073); `503` si no está configurado |
@@ -209,7 +209,7 @@ Fiados, Gastos o Inventario sin guardarlo.
 |---|---|---|---|
 | GET | `/api/analisis?periodo=semana\|mes\|mes_pasado` | `AnalisisDelPeriodo {periodo, desde, hasta, vendido, ventas, pagado_a_proveedores, gastos_del_puesto, gastos_de_la_casa, resultado_del_negocio, libre, fiados_por_cobrar, por_dia [{dia, vendido, gastado}], mejores_productos [{nombre, vendido, ganancia_estimada}], no_disponibles}` | Solo lectura; un período desconocido da `422` |
 
-El contexto del Asistente suma `semana` y `mes` con esas cifras; `pantalla_actual` acepta `analisis`.
+El contexto del Asistente suma `semana` y `mes` con esas cifras.
 
 ### Usuarios y roles (token, ADR-059)
 

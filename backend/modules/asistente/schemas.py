@@ -23,9 +23,9 @@ class PreguntaEntrada(BaseModel):
     mensaje: Texto
     historial: list[TurnoPrevio] = Field(default_factory=list, max_length=12)
     # Qué pantalla tiene abierta el operador: para decirle "toca este botón" donde está (ADR-047)
-    pantalla_actual: (
-        Literal["caja", "ventas", "fiados", "compras", "gastos", "analisis", "inventario", "asistente"] | None
-    ) = None
+    # Texto corto y no una lista cerrada: una pantalla nueva en la app no debe romper la pregunta
+    # (antes daba «Revisa estos datos: pantalla_actual» en Traslados, Ingresos, Equipos…)
+    pantalla_actual: str | None = Field(None, max_length=30, pattern=r"^[a-z_-]+$")
     # Hay una orden que el Asistente llenó y espera «Guardar orden» (Orden 6): "guárdala" no pide productos
     orden_llenada_pendiente: bool = False
 
