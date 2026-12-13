@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VentaCable } from '../../api/contrato'
 import { Pantalla } from '../../ui/Pantalla'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
@@ -91,5 +91,21 @@ describe('DetalleOrden: cobrar siempre a la vista (Orden 5, P1)', () => {
       expect(telefono).toContain(`:global(html[data-letra='${letra}']) .zonaCobro`)
     }
     expect(telefono).toMatch(/\.zonaCobro\s*\{\s*position:\s*static/)
+  })
+
+  it('con la zona no fija (Muy grande / Extra grande en el teléfono) hay un atajo de un toque al cobro (O11-2)', () => {
+    const bajar = vi.fn()
+    Element.prototype.scrollIntoView = bajar
+    render(<DetalleOrden cable={ORDEN} posicion={1} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Cobrar S\/\s12\.00 a Mesa 1$/ }))
+    expect(bajar).toHaveBeenCalled()
+
+    const css = readFileSync(join(__dirname, 'Ventas.module.css'), 'utf8')
+    const telefono = css.slice(css.lastIndexOf('@container pantalla (max-width: 28rem)'))
+    for (const letra of ['muygrande', 'extragrande']) {
+      expect(telefono).toContain(`:global(html[data-letra='${letra}']) .atajoCobro`)
+    }
+    expect(telefono).toMatch(/\.atajoCobro\s*\{\s*display:\s*block;\s*position:\s*sticky/)
+    expect(/\.atajoCobro\s*\{\s*display:\s*none/.test(css)).toBe(true)
   })
 })

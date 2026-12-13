@@ -230,6 +230,11 @@
   padding: var(--esp-2);
 }
 
+/* Atajo al cobro (O11-2): escondido salvo cuando la zona de cobro no es fija (ver abajo) */
+.atajoCobro {
+  display: none;
+}
+
 /* Con un borrador del Asistente arriba no se cobra esta orden: solo se dice por qué */
 .cobroEnEspera {
   padding: var(--esp-2) var(--esp-3);
@@ -414,5 +419,26 @@
   :global(html[data-letra='muygrande']) .zonaCobro,
   :global(html[data-letra='extragrande']) .zonaCobro {
     position: static;
+  }
+
+  /* …y en su lugar, una barra fija de una línea que lleva al cobro de un toque */
+  :global(html[data-letra='muygrande']) .atajoCobro,
+  :global(html[data-letra='extragrande']) .atajoCobro {
+    display: block;
+    position: sticky;
+    bottom: var(--hueco-inferior);
+    z-index: 1;
+  }
+
+  /* Una sola línea: el monto va primero y, si no cabe, solo el nombre termina en «…» */
+  .atajoCobro button {
+    display: block;
+    min-height: var(--tactil-barra);
+    padding: var(--esp-1) var(--esp-2);
+    font-size: var(--tam-nota);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: var(--sombra-barra);
   }
 }

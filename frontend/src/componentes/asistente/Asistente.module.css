@@ -577,3 +577,23 @@
     display: block;
   }
 }
+
+/* Teléfono con letra Muy grande o Extra grande (Auditora O11-4b): la caja de escribir y sus
+   botones a alto de barra y en letra de nota, para que la conversación se vea en la primera
+   pantalla (a 375x667 la zona de la pregunta medía 226/269 px). La letra de lo que se lee,
+   la conversación, no cambia. */
+@container pantalla (max-width: 28rem) {
+  :global(html[data-letra='muygrande']) .formulario input,
+  :global(html[data-letra='extragrande']) .formulario input,
+  :global(html[data-letra='muygrande']) .formulario button,
+  :global(html[data-letra='extragrande']) .formulario button {
+    min-height: var(--tactil-barra);
+    padding-block: var(--esp-1);
+    font-size: var(--tam-nota);
+  }
+
+  :global(html[data-letra='muygrande']) .accionesApartado,
+  :global(html[data-letra='extragrande']) .accionesApartado {
+    margin-block: calc(var(--esp-2) * -1) 0;
+  }
+}

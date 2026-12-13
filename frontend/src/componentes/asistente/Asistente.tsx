@@ -746,6 +746,7 @@ function Conversacion({
             aiId={`${prefijo}.enviar`}
             variante="ia"
             deshabilitado={enviando || dictado.escuchando || !pregunta.trim()}
+            corto="Enviar"
           >
             Enviar pregunta
           </Boton>

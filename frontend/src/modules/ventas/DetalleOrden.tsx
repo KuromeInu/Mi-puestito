@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react'
-import { leerVenta, type VentaCable } from '../../api/contrato'
+import { useEffect, useState, useRef } from 'react'
+import { formatearCentimos, leerVenta, type VentaCable } from '../../api/contrato'
 import { Boton, Monto, Nota, Tarjeta } from '../../ui/componentes'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useSesion } from '../../stores/sesion'
@@ -26,6 +26,17 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
   const hayBorrador = useBorradorAsistente(
     (estado) => estado.borrador !== null && estado.borrador.proyecto === proyecto,
   )
+  // Atajo al cobro cuando la zona no es fija (teléfono con letra Muy grande o Extra grande, O11-2):
+  // se esconde mientras la zona de cobro ya está a la vista
+  const zonaCobro = useRef<HTMLDivElement>(null)
+  const [cobroALaVista, setCobroALaVista] = useState(false)
+  useEffect(() => {
+    const zona = zonaCobro.current
+    if (!zona || typeof IntersectionObserver === 'undefined') return
+    const observador = new IntersectionObserver(([entrada]) => setCobroALaVista(entrada.isIntersecting))
+    observador.observe(zona)
+    return () => observador.disconnect()
+  }, [hayBorrador, eligiendoCliente])
   // Confirmación grande de cobro (Orden 11, paso 3)
   const umbral = useAjustes((estado) => estado.umbralConfirmacionCobro)
   const [confirmandoCobro, setConfirmandoCobro] = useState<{
@@ -144,64 +155,79 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
           />
         </div>
       ) : (
-        <div
-          className={estilos.zonaCobro}
-          data-ai-id={`${id}.zona-cobro`}
-          role="region"
-          aria-label={`Cobrar ${nombre}`}
-        >
-          <Tarjeta className={estilos.cobro}>
-            <div className={estilos.otrosCobros}>
+        <>
+          {/* Solo se ve cuando la zona de cobro deja de ser fija (CSS): un toque y baja al cobro */}
+          {!cobroALaVista && (
+            <div className={estilos.atajoCobro}>
               <Boton
-                referencia={botonCobrarYapeRef}
-                aiId={`${id}.cobrar-yape`}
-                variante="secundario"
+                aiId={`${id}.ir-a-cobrar`}
                 anchoCompleto
-                deshabilitado={vacia}
-                onClick={() => intentarCobrar('yape_plin')}
+                onClick={() => zonaCobro.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })}
               >
-                Cobrar con Yape o Plin
+                {`Cobrar ${formatearCentimos(venta.montoTotal)} a ${nombre}`}
               </Boton>
-              <Boton
-                aiId={`${id}.fiar`}
-                variante="secundario"
-                anchoCompleto
-                deshabilitado={vacia}
-                onClick={() => (esFiado ? void fiar(venta.uuid) : setEligiendoCliente(true))}
-              >
-                {esFiado ? `Fiar a ${venta.clienteNombre ?? 'este cliente'}` : 'Fiar a un cliente'}
-              </Boton>
-              {vacia && (
-                <Boton
-                  aiId={`${id}.anular`}
-                  variante="peligro"
-                  anchoCompleto
-                  onClick={() => void anular(venta.uuid)}
-                >
-                  Anular esta orden
-                </Boton>
-              )}
             </div>
-            <div className={estilos.cobroPrincipal}>
-              {/* De quién es el total, siempre junto a él: con letra grande la pestaña queda tapada (O10-1b) */}
-              <span className={estilos.totalCobro} data-ai-id={`${id}.total-cobro`}>
-                <span className={estilos.aQuienCobrar}>{`Cobrar a ${nombre}`}</span>
-                <Monto centimos={venta.montoTotal} tamano="grande" tono={esFiado ? 'deuda' : 'pendiente'} />
-              </span>
-              <span className={estilos.botonPrincipal}>
+          )}
+          <div
+            ref={zonaCobro}
+            className={estilos.zonaCobro}
+            data-ai-id={`${id}.zona-cobro`}
+            role="region"
+            aria-label={`Cobrar ${nombre}`}
+          >
+            <Tarjeta className={estilos.cobro}>
+              <div className={estilos.otrosCobros}>
                 <Boton
-                  referencia={botonCobrarEfectivoRef}
-                  aiId={`${id}.cobrar-efectivo`}
+                  referencia={botonCobrarYapeRef}
+                  aiId={`${id}.cobrar-yape`}
+                  variante="secundario"
                   anchoCompleto
                   deshabilitado={vacia}
-                  onClick={() => intentarCobrar('efectivo')}
+                  onClick={() => intentarCobrar('yape_plin')}
                 >
-                  Cobrar en efectivo
+                  Cobrar con Yape o Plin
                 </Boton>
-              </span>
-            </div>
-          </Tarjeta>
-        </div>
+                <Boton
+                  aiId={`${id}.fiar`}
+                  variante="secundario"
+                  anchoCompleto
+                  deshabilitado={vacia}
+                  onClick={() => (esFiado ? void fiar(venta.uuid) : setEligiendoCliente(true))}
+                >
+                  {esFiado ? `Fiar a ${venta.clienteNombre ?? 'este cliente'}` : 'Fiar a un cliente'}
+                </Boton>
+                {vacia && (
+                  <Boton
+                    aiId={`${id}.anular`}
+                    variante="peligro"
+                    anchoCompleto
+                    onClick={() => void anular(venta.uuid)}
+                  >
+                    Anular esta orden
+                  </Boton>
+                )}
+              </div>
+              <div className={estilos.cobroPrincipal}>
+                {/* De quién es el total, siempre junto a él: con letra grande la pestaña queda tapada (O10-1b) */}
+                <span className={estilos.totalCobro} data-ai-id={`${id}.total-cobro`}>
+                  <span className={estilos.aQuienCobrar}>{`Cobrar a ${nombre}`}</span>
+                  <Monto centimos={venta.montoTotal} tamano="grande" tono={esFiado ? 'deuda' : 'pendiente'} />
+                </span>
+                <span className={estilos.botonPrincipal}>
+                  <Boton
+                    referencia={botonCobrarEfectivoRef}
+                    aiId={`${id}.cobrar-efectivo`}
+                    anchoCompleto
+                    deshabilitado={vacia}
+                    onClick={() => intentarCobrar('efectivo')}
+                  >
+                    Cobrar en efectivo
+                  </Boton>
+                </span>
+              </div>
+            </Tarjeta>
+          </div>
+        </>
       )}
     </>
   )
