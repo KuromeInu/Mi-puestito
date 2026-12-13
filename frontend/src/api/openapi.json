@@ -219,6 +219,7 @@
       "deuda",
       "limite_credito",
       "nombre",
+      "saldo_a_favor",
       "telefono",
       "uuid"
     ]

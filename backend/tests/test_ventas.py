@@ -335,6 +335,29 @@ def test_lista_de_fiados_del_que_mas_debe_al_que_menos(api):
     ]
 
 
+def test_la_lista_de_fiados_muestra_con_saldo_a_favor_al_final(api):
+    flora = crear_cliente(api, nombre="Sra. Flora")
+    rosa = crear_cliente(api, nombre="Rosa")
+    # Flora pagó sin deber nada: queda con saldo a favor
+    api.post("/api/ventas/abonos", json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "8.00", "a_favor": True})
+    uuid = api.post("/api/ventas/", json={"uuid": nuevo(), "tipo": "fiado", "cliente_uuid": rosa}).json()["venta"]["uuid"]
+    agregar(api, uuid, "Abarrotes", "9.00")
+    api.post(f"/api/ventas/{uuid}/fiar", json={})
+    lista = api.get("/api/ventas/fiados").json()
+    assert [(c["nombre"], c["deuda"], c["saldo_a_favor"]) for c in lista] == [
+        ("Rosa", "9.00", "0.00"), ("Sra. Flora", "-8.00", "8.00"),
+    ]
+
+
+def test_quien_pago_todo_no_aparece_en_fiados(api):
+    flora = crear_cliente(api)
+    uuid = api.post("/api/ventas/", json={"uuid": nuevo(), "tipo": "fiado", "cliente_uuid": flora}).json()["venta"]["uuid"]
+    agregar(api, uuid, "Abarrotes", "7.00")
+    api.post(f"/api/ventas/{uuid}/fiar", json={})
+    api.post("/api/ventas/abonos", json={"uuid": nuevo(), "cliente_uuid": flora, "monto": "7.00"})
+    assert api.get("/api/ventas/fiados").json() == []
+
+
 def test_buscar_clientes_por_nombre(api):
     crear_cliente(api, nombre="Sra. Flora")
     crear_cliente(api, nombre="Don Julio")

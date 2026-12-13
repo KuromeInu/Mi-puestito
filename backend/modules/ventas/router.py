@@ -101,8 +101,10 @@ def listar_clientes(
 
 @router.get("/fiados", response_model=list[ClienteConDeuda])
 def clientes_que_deben(sesion: Session = Depends(obtener_sesion)):
-    """Clientes con deuda pendiente, del que más debe al que menos."""
-    deudas = {cid: d for cid, d in servicio.deudas_por_cliente(sesion).items() if d > 0}
+    """Clientes con cuenta movida: los que deben arriba, y los que tienen
+    saldo a favor al final (el saldo a favor se descuenta del siguiente fiado)."""
+    # Cero se queda fuera: nunca ha fiado o ya pagó todo
+    deudas = {cid: d for cid, d in servicio.deudas_por_cliente(sesion).items() if d != 0}
     if not deudas:
         return []
     clientes = sesion.scalars(select(Cliente).where(Cliente.id.in_(deudas))).all()

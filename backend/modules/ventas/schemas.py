@@ -9,7 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, model_validator
 
 from .models import EstadoVenta, MetodoPago, TipoVenta
 
@@ -56,7 +56,20 @@ class ClienteSalida(BaseModel):
 
 
 class ClienteConDeuda(ClienteSalida):
+    # Negativo = saldo a favor: el cliente pagó de más y se le descuenta del
+    # siguiente fiado (la deuda nunca se guarda, se deriva de ventas − abonos)
     deuda: Decimal
+    # Siempre ≥ 0; el signo de la deuda se conserva en `deuda`
+    saldo_a_favor: Decimal = Decimal(0)
+
+    @model_validator(mode="after")
+    def derivar_saldo(self) -> "ClienteConDeuda":
+        self.saldo_a_favor = -self.deuda if self.deuda < 0 else Decimal(0)
+        return self
+
+    @field_serializer("saldo_a_favor")
+    def _saldo_con_dos_decimales(self, valor: Decimal) -> str:
+        return f"{abs(valor):.2f}"
 
 
 # ---- Ventas ----

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { SinConexion, pedir } from '../../api/cliente'
-import { aSoles, leerClienteConDeuda, leerMontoEscrito, type ClienteConDeudaCable } from '../../api/contrato'
+import {
+  aSoles,
+  formatearCentimos,
+  leerClienteConDeuda,
+  leerMontoEscrito,
+  leerSaldoAFavor,
+  type ClienteConDeudaCable,
+} from '../../api/contrato'
 import { OperacionesRetenidas } from '../../componentes/sincronizacion/EstadoSincronizacion'
 import { alAplicarOperacion, encolar } from '../../sincronizacion/cola'
 import { senalar } from '../../componentes/asistente/senalar'
@@ -72,6 +79,69 @@ export function Fiados() {
     const centimos = leerMontoEscrito(monto)
     if (!centimos) return setError('Escribe cuánto pagó, por ejemplo 10')
     if (!proyecto) return
+
+    const deuda = leerClienteConDeuda(cliente).deuda
+    const montoExacto = deuda
+
+    // Si el monto supera la deuda y no es un pago "a favor" explícito, bloquear y mostrar opciones
+    if (centimos > deuda) {
+      if (!proyecto) return
+      setError(null)
+      // Se muestra el diálogo de confirmación (paso 2 de la Orden 11)
+      setAbonando(null)
+      setMonto('')
+      setMedio('efectivo')
+      setLlenadoPorAsistente(false)
+      // Disparar el flujo del diálogo: se delega al componente o se muestra un aviso con botones
+      // Por ahora mostramos un aviso con las opciones; la implementación completa
+      // del diálogo modal se hará en un componente dedicado
+      const mensaje = `${cliente.nombre} debe ${formatearCentimos(deuda)}. ¿Pagó todo?`
+      // Por simplicidad, usamos confirm() nativo para el paso "Pagó todo"
+      const pagoTodo = window.confirm(
+        `${mensaje}\n\nPulsa "Aceptar" para pagar exactamente ${formatearCentimos(deuda)} (sin dejar a favor).\nPulsa "Cancelar" para dejar un saldo a favor.`,
+      )
+      if (pagoTodo) {
+        // Pagó todo exactamente: abono por el monto de la deuda
+        void encolar(proyecto, {
+          metodo: 'POST',
+          ruta: '/api/ventas/abonos',
+          descripcion: `Abono de ${cliente.nombre}`,
+          cuerpo: {
+            uuid: crypto.randomUUID(),
+            cliente_uuid: cliente.uuid,
+            monto: aSoles(montoExacto),
+            metodo_pago: medio,
+          },
+        })
+        setClientes((actuales) =>
+          actuales.map((c) =>
+            c.uuid === cliente.uuid ? { ...c, deuda: aSoles(leerClienteConDeuda(c).deuda - montoExacto) } : c,
+          ),
+        )
+      } else {
+        // Dejar a favor: abono por el monto que el usuario escribió (mayor que la deuda) con a_favor: true
+        void encolar(proyecto, {
+          metodo: 'POST',
+          ruta: '/api/ventas/abonos',
+          descripcion: `Abono de ${cliente.nombre}`,
+          cuerpo: {
+            uuid: crypto.randomUUID(),
+            cliente_uuid: cliente.uuid,
+            monto: aSoles(centimos),
+            metodo_pago: medio,
+            a_favor: true,
+          },
+        })
+        setClientes((actuales) =>
+          actuales.map((c) =>
+            c.uuid === cliente.uuid ? { ...c, deuda: aSoles(leerClienteConDeuda(c).deuda - centimos) } : c,
+          ),
+        )
+      }
+      return
+    }
+
+    // Monto ≤ deuda: abono normal
     void encolar(proyecto, {
       metodo: 'POST',
       ruta: '/api/ventas/abonos',
@@ -126,14 +196,24 @@ export function Fiados() {
       <ul className={estilos.lista}>
         {clientes.map((cable) => {
           const cliente = leerClienteConDeuda(cable)
+          const saldoAFavor = leerSaldoAFavor(cable)
           const id = `fiados.cliente-${cliente.uuid}`
+          const tieneSaldoAFavor = saldoAFavor > 0
           return (
             <li key={cliente.uuid}>
               <Tarjeta aiId={id} className={estilos.cliente}>
                 <div className={estilos.fila}>
                   <span className={estilos.nombre}>{cliente.nombre}</span>
                   <span>
-                    debe <Monto centimos={cliente.deuda} tamano="orden" tono="deuda" />
+                    {tieneSaldoAFavor ? (
+                      <>
+                        tiene <Monto centimos={saldoAFavor} tamano="orden" tono="ingreso" /> a favor
+                      </>
+                    ) : (
+                      <>
+                        debe <Monto centimos={cliente.deuda} tamano="orden" tono="deuda" />
+                      </>
+                    )}
                   </span>
                 </div>
                 {cliente.limiteCredito !== null && (

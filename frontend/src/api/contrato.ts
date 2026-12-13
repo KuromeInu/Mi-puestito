@@ -267,7 +267,10 @@ export interface ClienteCable {
 }
 
 export interface ClienteConDeudaCable extends ClienteCable {
+  /** Negativa = el cliente pagó de más; el exceso se descuenta del siguiente fiado */
   deuda: string
+  /** Siempre ≥ 0: lo que el cliente tiene a favor */
+  saldo_a_favor: string
 }
 
 export interface Cliente {
@@ -291,6 +294,11 @@ export function leerCliente(cable: ClienteCable | ClienteConDeudaCable): Cliente
 /** Cliente de la lista de fiados: su deuda siempre viene calculada. */
 export function leerClienteConDeuda(cable: ClienteConDeudaCable): Cliente & { deuda: number } {
   return { ...leerCliente(cable), deuda: aCentimos(cable.deuda) }
+}
+
+/** Lo que el cliente tiene a favor (pagó de más): se descuenta del siguiente fiado. */
+export function leerSaldoAFavor(cable: ClienteConDeudaCable): number {
+  return aCentimos(cable.saldo_a_favor)
 }
 
 export interface AbonoCable {
@@ -904,6 +912,7 @@ export const CAMPOS_DEL_CONTRATO = {
     'limite_credito',
     'creado_en',
     'deuda',
+    'saldo_a_favor',
   ]),
   RespuestaSalida: camposDe<RespuestaAsistenteCable>()([
     'respuesta',
