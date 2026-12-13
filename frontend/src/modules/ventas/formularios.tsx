@@ -12,6 +12,7 @@ import { ConfirmacionCobro, useAjustes } from '../ajustes'
 import { useDictado } from '../../componentes/asistente/dictado'
 import { useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota, Tarjeta } from '../../ui/componentes'
+import { useConsultaVentana } from '../../ui/useConsultaVentana'
 import {
   aMilesimas,
   formatearCantidad,
@@ -29,6 +30,13 @@ import estilos from './Ventas.module.css'
  */
 
 const MAX_SUGERENCIAS = 4
+
+/**
+ * Con mouse y teclado (laptop) el foco salta solo al campo «Producto». En tablet o
+ * teléfono no: enfocar un campo sin que la persona lo toque abre el teclado de la
+ * pantalla y tapa la orden (Orden 15, N6).
+ */
+export const CON_TECLADO = '(pointer: fine)'
 const MAX_MAS_VENDIDOS = 6
 
 /** Botón «Hablar» reutilizando el dictado del navegador (solo aparece si el navegador lo soporta). */
@@ -78,9 +86,12 @@ function BotonDictado({
 export function FormularioProducto({
   prefijo,
   alAgregar,
+  enfocarAlAbrir = false,
 }: {
   /** Distingue los ids cuando hay más de un formulario en pantalla */
   prefijo: string
+  /** Al aparecer (abrir o cambiar de orden) el foco cae en «Producto» */
+  enfocarAlAbrir?: boolean
   alAgregar: (datos: {
     nombre: string
     cantidad: string
@@ -100,6 +111,19 @@ export function FormularioProducto({
   const [monto, setMonto] = useState('')
   const [montoEscrito, setMontoEscrito] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const conTeclado = useConsultaVentana(CON_TECLADO)
+  const campoProducto = useRef<HTMLInputElement>(null)
+  // El campo vuelve a montarse al soltar un producto: se enfoca después de dibujarlo
+  const [pedidosDeFoco, setPedidosDeFoco] = useState(0)
+  const enfocarProducto = (aunqueSeaTactil = false) => {
+    if (aunqueSeaTactil || conTeclado) setPedidosDeFoco((n) => n + 1)
+  }
+  useEffect(() => {
+    if (pedidosDeFoco > 0) campoProducto.current?.focus()
+  }, [pedidosDeFoco])
+  useEffect(() => {
+    if (enfocarAlAbrir && conTeclado) campoProducto.current?.focus()
+  }, [enfocarAlAbrir, conTeclado])
   // Balanza del puesto (ADR-057): el peso llega como sugerencia y se puede corregir
   const hayBalanza = usePerifericos((estado) => estado.estado?.balanza.conectada ?? false)
   const leerPeso = usePerifericos((estado) => estado.leerPeso)
@@ -182,6 +206,7 @@ export function FormularioProducto({
     setNombre('')
     soltar()
     setError(null)
+    enfocarProducto()
   }
 
   return (
@@ -192,7 +217,15 @@ export function FormularioProducto({
             <strong>{elegido.nombre}</strong>
             {` · quedan ${formatearCantidad(aMilesimas(elegido.stock_actual), elegido.unidad)}`}
           </span>
-          <Boton aiId={`${prefijo}.soltar-producto`} variante="discreto" onClick={soltar}>
+          <Boton
+            aiId={`${prefijo}.soltar-producto`}
+            variante="discreto"
+            onClick={() => {
+              soltar()
+              // Lo pidió la persona: el campo recibe el foco también en tablet
+              enfocarProducto(true)
+            }}
+          >
             Escribir otro producto
           </Boton>
         </div>
@@ -206,6 +239,7 @@ export function FormularioProducto({
             alCambiar={setNombre}
             autoComplete="off"
             maxLength={120}
+            referencia={campoProducto}
           />
           <BotonDictado aiId={`${prefijo}.producto.hablar`} alEscuchar={setNombre} alTerminar={setNombre} />
         </div>

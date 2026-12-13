@@ -100,6 +100,7 @@ export function DetalleOrden({ cable, posicion }: { cable: VentaCable; posicion:
             <Tarjeta>
               <FormularioProducto
                 prefijo={`ventas-orden-${venta.uuid}`}
+                enfocarAlAbrir
                 alAgregar={(item) => void agregarItem(venta.uuid, item)}
               />
             </Tarjeta>

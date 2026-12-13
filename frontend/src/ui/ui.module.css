@@ -22,8 +22,8 @@
   cursor: not-allowed;
 }
 .boton:focus-visible {
-  outline: 3px solid var(--color-info);
-  outline-offset: 2px;
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
 }
 .anchoCompleto {
   width: 100%;
@@ -101,8 +101,12 @@
   min-height: var(--tactil-min);
 }
 .control:focus {
-  outline: none;
   border-color: var(--color-accion);
+}
+/* Con teclado el campo se ve igual de claro que un botón: el marco grueso, no solo el borde */
+.control:focus-visible {
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
 }
 .controlConError {
   border-color: var(--color-peligro);

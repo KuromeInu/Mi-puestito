@@ -157,8 +157,8 @@
 .cerrar:focus-visible,
 .tamano:focus-visible,
 .salir:focus-visible {
-  outline: 3px solid var(--color-info);
-  outline-offset: 2px;
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
 }
 
 .icono {

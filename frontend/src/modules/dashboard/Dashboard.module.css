@@ -61,8 +61,8 @@
 }
 
 .orden:focus-visible {
-  outline: 3px solid var(--color-info);
-  outline-offset: 2px;
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
 }
 
 .nombre {
@@ -183,8 +183,8 @@
 }
 
 .acceso:focus-visible {
-  outline: 3px solid var(--color-info);
-  outline-offset: 2px;
+  outline: var(--contorno-foco);
+  outline-offset: var(--separacion-foco);
 }
 
 /* El primero es lo que más se hace: relleno, para encontrarlo sin pensar */

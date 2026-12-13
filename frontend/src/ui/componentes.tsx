@@ -86,6 +86,8 @@ interface PropsCampo extends Omit<
   ayuda?: string
   error?: string | null
   deshabilitado?: boolean
+  /** Para llevar el foco al campo (p. ej. «Producto» al abrir una orden) */
+  referencia?: Ref<HTMLInputElement>
 }
 
 export function Campo({
@@ -97,6 +99,7 @@ export function Campo({
   ayuda,
   error,
   deshabilitado,
+  referencia,
   ...resto
 }: PropsCampo) {
   const idAyuda = ayuda ? `${id}-ayuda` : undefined
@@ -113,6 +116,7 @@ export function Campo({
       )}
       <input
         {...resto}
+        ref={referencia}
         id={id}
         data-ai-id={aiId}
         className={unir(estilos.control, error ? estilos.controlConError : undefined)}

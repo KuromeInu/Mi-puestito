@@ -44,6 +44,9 @@
   /* ---- Control táctil ---- */
   --tactil-min: 3.2rem;   /* >= 56px en Normal */
   --tactil-barra: 2.9rem; /* controles de la barra superior */
+  /* Marco de foco del teclado: el mismo en botones y campos (Orden 15, N6) */
+  --contorno-foco: 3px solid var(--color-info);
+  --separacion-foco: 2px;
 
   /* ---- Anchos de página y de layout (ADR-069, enmienda del owner) ----
      En % del espacio de contenido: la página llena la pantalla en cualquier monitor y

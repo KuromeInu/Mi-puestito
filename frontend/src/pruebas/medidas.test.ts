@@ -201,6 +201,24 @@ describe('medidas desde el código (ADR-069)', () => {
     ).toEqual([])
   })
 
+  it('el marco de foco es uno solo: outline con var(--contorno-foco) o none', () => {
+    // El Asistente es del arquitecto: lo pasa al token cuando toque esa hoja (Orden 15)
+    const ajenos = new Set(['componentes/asistente/Asistente.module.css'])
+    const sueltos = ARCHIVOS.filter(({ nombre }) => !ajenos.has(nombre)).flatMap(({ nombre, texto }) =>
+      declaraciones(texto)
+        .filter(({ propiedad, valor }) =>
+          propiedad === 'outline'
+            ? !/^(?:none|var\(--contorno-foco\))$/.test(valor.trim())
+            : propiedad === 'outline-offset' && !valor.includes('var('),
+        )
+        .map(({ propiedad, valor }) => `${nombre}: ${propiedad}: ${valor.trim()}`),
+    )
+    expect(
+      sueltos,
+      'Usa outline: var(--contorno-foco) y outline-offset: var(--separacion-foco) (tokens-producto.css)',
+    ).toEqual([])
+  })
+
   it('la lista de pendientes del arquitecto no guarda archivos ya migrados', () => {
     const yaLimpios = ARCHIVOS.filter(({ nombre }) => PENDIENTES_DEL_ARQUITECTO.has(nombre))
       .filter(({ texto }) => !/\.pantalla\b/.test(texto) && !/@media[^{]*\dpx/.test(texto))

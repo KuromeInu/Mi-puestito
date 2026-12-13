@@ -203,3 +203,56 @@ describe('Dictado («Hablar») en Ventas (Orden 15.3)', () => {
     expect((screen.getByLabelText('¿A quién le fías?') as HTMLInputElement).value).toBe('Sra. Flora')
   })
 })
+
+describe('FormularioProducto: foco con teclado (Orden 15, N6)', () => {
+  /** matchMedia de mentira: `fino` = mouse y teclado (laptop); si no, pantalla táctil */
+  function puntero(fino: boolean) {
+    vi.stubGlobal(
+      'matchMedia',
+      (consulta: string) =>
+        ({
+          matches: fino && consulta === '(pointer: fine)',
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+  }
+
+  beforeEach(() => {
+    useInventario.setState({ proyecto: 'demo', productos: CATALOGO, desdeDispositivo: true })
+    useVentas.setState({ proyecto: 'demo', usoProductos: {} })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('con teclado, al abrir la orden el foco cae en «Producto» y vuelve ahí después de agregar', () => {
+    puntero(true)
+    const alAgregar = vi.fn()
+    render(<FormularioProducto prefijo="orden-1" alAgregar={alAgregar} enfocarAlAbrir />)
+    const campo = screen.getByLabelText('Producto')
+    expect(document.activeElement).toBe(campo)
+
+    fireEvent.change(campo, { target: { value: 'Pan' } })
+    fireEvent.change(screen.getByLabelText(/Monto/), { target: { value: '2' } })
+    fireEvent.submit(campo.closest('form') as HTMLFormElement)
+    expect(alAgregar).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(screen.getByLabelText('Producto'))
+  })
+
+  it('en pantalla táctil no enfoca solo (no abre el teclado de la pantalla)', () => {
+    puntero(false)
+    render(<FormularioProducto prefijo="orden-1" alAgregar={vi.fn()} enfocarAlAbrir />)
+    expect(document.activeElement).not.toBe(screen.getByLabelText('Producto'))
+  })
+
+  it('«Escribir otro producto» deja el foco en «Producto» también en tablet', () => {
+    puntero(false)
+    render(<FormularioProducto prefijo="orden-1" alAgregar={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Arroz Costeño' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Escribir otro producto' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Producto'))
+  })
+})
