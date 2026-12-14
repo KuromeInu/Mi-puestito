@@ -86,9 +86,10 @@ export function App() {
 
   const conVentana = asistenteFlotante && pantalla !== 'asistente'
   const claseVentana = conVentana ? (asistenteAchicado ? estilos.conHojaAchicada : estilos.conHoja) : ''
+  const claseFija = pantalla === 'asistente' ? estilos.pantallaFija : ''
 
   return (
-    <div className={`${estilos.marco} ${claseVentana}`}>
+    <div className={`${estilos.marco} ${claseVentana} ${claseFija}`.trim()}>
       <MenuLateral />
       <div className={estilos.contenido}>
         <BarraSuperior />

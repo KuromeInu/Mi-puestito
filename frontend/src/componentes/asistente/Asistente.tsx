@@ -13,7 +13,7 @@ import { useBorradorAsistente } from '../../stores/borradorAsistente'
 import { useConversacion } from '../../stores/conversacion'
 import { PANTALLAS, rolDePantalla, useNavegacion, type Pantalla } from '../../stores/navegacion'
 import { rolAlcanza, useSesion } from '../../stores/sesion'
-import { Aviso, Boton, Campo, Nota, TituloPagina } from '../../ui/componentes'
+import { Aviso, Boton, Campo, Nota } from '../../ui/componentes'
 import { Modal } from '../../ui/Modal'
 import { Pantalla as PaginaDelModulo } from '../../ui/Pantalla'
 import estilos from './Asistente.module.css'
@@ -1080,8 +1080,7 @@ export function Asistente() {
   }
 
   return (
-    <PaginaDelModulo aiId="asistente" etiqueta="Asistente">
-      <TituloPagina>Asistente</TituloPagina>
+    <PaginaDelModulo ancho="amplio" llena aiId="asistente" etiqueta="Asistente">
       <Modal
         abierto={comoFuncionaAbierto}
         alCerrar={() => setComoFuncionaAbierto(false)}
@@ -1094,11 +1093,17 @@ export function Asistente() {
       </Modal>
 
       {estado && !estado.listo && estado.puede_guardar_llave ? (
-        <PedirLlave alGuardar={setEstado} />
+        <div className={estilos.contenedorSimple}>
+          <header className={estilos.cabeceraSimple}>
+            <h1 className={estilos.tituloApartado}>Asistente</h1>
+          </header>
+          <PedirLlave alGuardar={setEstado} />
+        </div>
       ) : (
-        <>
-          <div className={estilos.panelApartado} data-ai-id="asistente.panel">
-            {/* Barra fija arriba del chat: siempre visible aunque la conversación sea larga */}
+        <div className={estilos.panelApartado} data-ai-id="asistente.panel">
+          {/* Cabecera y opciones fijas arriba del chat: ocupan todo el ancho sin encuadre */}
+          <header className={estilos.cabeceraApartado}>
+            <h1 className={estilos.tituloApartado}>Asistente</h1>
             <div className={estilos.accionesApartado} data-ai-id="asistente.barra-opciones">
               <Boton
                 aiId="asistente.a-ventana"
@@ -1128,9 +1133,9 @@ export function Asistente() {
                 ¿Cómo funciona?
               </Boton>
             </div>
-            <div className={estilos.cuerpoApartado}>
-              <Conversacion prefijo="asistente" vozLocal={estado?.voz_local ?? false} />
-            </div>
+          </header>
+          <div className={estilos.cuerpoApartado}>
+            <Conversacion prefijo="asistente" vozLocal={estado?.voz_local ?? false} />
           </div>
           {estado?.llave_guardada && estado.puede_guardar_llave && (
             <div className={estilos.pie}>
@@ -1140,7 +1145,7 @@ export function Asistente() {
               </Boton>
             </div>
           )}
-        </>
+        </div>
       )}
     </PaginaDelModulo>
   )

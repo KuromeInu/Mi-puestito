@@ -15,3 +15,12 @@
 .amplio {
   max-width: var(--ancho-pantalla-amplia);
 }
+
+.llena {
+  max-width: none;
+  padding: 0;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}

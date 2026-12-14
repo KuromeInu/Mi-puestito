@@ -15,6 +15,18 @@
   flex-direction: column;
 }
 
+/* Pantallas tipo chat (Asistente): ocupan exactamente el alto visible sin scroll externo */
+.pantallaFija {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pantallaFija .contenido {
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* Con el Asistente en hoja abajo (teléfono y tablet de pie), el contenido gana espacio al final:
    todo campo se puede subir por encima de la hoja y llenar mientras se conversa (ADR-047).
    --hueco-inferior avisa a lo que va fijo abajo (el cobro de Ventas) que se apoye encima de la hoja.

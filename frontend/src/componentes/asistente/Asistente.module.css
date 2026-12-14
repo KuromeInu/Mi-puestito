@@ -92,16 +92,30 @@
   border-radius: var(--radio-l);
 }
 
-/* Panel del apartado: barra fija de opciones arriba, mensajes con scroll acotado y formulario fijo */
+/* Panel del apartado: ocupa todo el ancho y alto disponibles, sin bordes de encuadre */
 .panelApartado {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  height: clamp(24rem, 74dvh, 48rem);
-  min-height: 22rem;
   background: var(--color-fondo);
-  border: 1px solid var(--color-linea);
-  border-radius: var(--radio-m);
   overflow: hidden;
+}
+
+.contenedorSimple {
+  flex: 1;
+  min-height: 0;
+  padding: var(--esp-3);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.cabeceraSimple {
+  display: flex;
+  align-items: center;
 }
 
 .cuerpoApartado {
@@ -120,16 +134,37 @@
   padding: var(--esp-3);
 }
 
-/* Las acciones del apartado: ventana, limpiar, recuerdos y ayuda fijas arriba del chat */
-.accionesApartado {
+.cabeceraApartado {
   flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--esp-2);
   padding: var(--esp-2) var(--esp-3);
   background: var(--color-superficie);
   border-bottom: 1px solid var(--color-linea);
+}
+
+.tituloApartado {
+  margin: 0;
+  font-size: var(--tam-titulo);
+  line-height: 1.2;
+  color: var(--color-texto);
+}
+
+/* Las acciones del apartado: ventana, limpiar, recuerdos y ayuda fijas arriba del chat */
+.accionesApartado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.accionesApartado button {
+  min-height: var(--tactil-barra);
+  padding: var(--esp-1) var(--esp-2);
+  font-size: var(--tam-nota);
 }
 
 .accionesApartado > section {
@@ -225,11 +260,14 @@
 }
 
 .pie {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-2);
-  padding-bottom: var(--esp-4);
+  padding: var(--esp-1) var(--esp-3);
+  background: var(--color-superficie);
+  border-top: 1px solid var(--color-linea);
 }
 
 /* ---- Lo que el Asistente recuerda (D-26, ADR-052) ---- */
@@ -632,18 +670,19 @@
   }
 }
 
-/* Apartado a pantalla completa en el teléfono: opciones en barra compacta fija y panel ajustado */
+/* Apartado a pantalla completa en el teléfono: opciones en barra compacta fija ocupando todo el ancho */
 @container pantalla (max-width: 28rem) {
-  .panelApartado {
-    height: clamp(22rem, 76dvh, 42rem);
+  .cabeceraApartado {
+    padding: var(--esp-1) var(--esp-2);
+    gap: var(--esp-1);
   }
 
   .accionesApartado {
+    width: 100%;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
     align-items: stretch;
     gap: var(--esp-1);
-    padding: var(--esp-1) var(--esp-2);
   }
 
   .accionesApartado > button,

@@ -219,7 +219,7 @@ como en la conversación del Asistente. Con orden
 pendiente no se reemplaza "revisa la orden" por el pedido de productos, y la red de seguridad `desde_lo_dicho` solo mira
 el mensaje actual (no rehace la orden anterior).
 
-La ventana del Asistente tiene «Limpiar» (y la pantalla completa «Limpiar conversación», fija junto a «Usar en ventana», «Lo que recuerda de tu negocio» y «¿Cómo funciona?» en `asistente.barra-opciones` sobre el área con scroll interno del chat, acotada en memoria y disco a `MAX_GUARDADOS = 40`): borra el hilo
+La ventana del Asistente tiene «Limpiar» (y la pantalla completa «Limpiar conversación», fija junto al título, «Usar en ventana», «Lo que recuerda de tu negocio» y «¿Cómo funciona?» en `asistente.barra-opciones`, ocupando todo el ancho y alto disponibles sin encuadre mediante `<Pantalla llena>` sobre el área con scroll interno del chat, acotada en memoria y disco a `MAX_GUARDADOS = 40`): borra el hilo
 también del dispositivo. Al abrir la ventana en columna con letra grande o menos de 85em, el menú lateral se
 pliega y vuelve al cerrarla (ADR-072). Al dictar, el texto reconocido aparece directamente dentro del mismo cuadro «Escribe tu pregunta» y una mini-franja compacta sobre la caja (`<prefijo>.escuchando`, `role=status`) muestra "Escuchando… habla ahora" / "Te oigo…" con barras en movimiento cuando el navegador detecta voz (`onspeechstart`). Quieto con `prefers-reduced-motion`. Lo dictado se envía solo al terminar de hablar (decisión del owner,
 2026-12-12, en lugar de revisarlo antes); si salió mal, «Corregir» en el último mensaje lo retira junto con la respuesta.

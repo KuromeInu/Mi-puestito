@@ -17,14 +17,18 @@ export type AnchoPantalla = 'normal' | 'amplio'
 
 interface PropsPantalla {
   ancho?: AnchoPantalla
+  /** Pantallas tipo chat (Asistente): ocupan todo el ancho y alto disponibles sin encuadre */
+  llena?: boolean
   aiId: string
   /** Nombre para lectores de pantalla, si el título visible no basta */
   etiqueta?: string
   children: ReactNode
 }
 
-export function Pantalla({ ancho = 'normal', aiId, etiqueta, children }: PropsPantalla) {
-  const clase = ancho === 'amplio' ? `${estilos.pantalla} ${estilos.amplio}` : estilos.pantalla
+export function Pantalla({ ancho = 'normal', llena = false, aiId, etiqueta, children }: PropsPantalla) {
+  const clase = [estilos.pantalla, ancho === 'amplio' ? estilos.amplio : '', llena ? estilos.llena : '']
+    .filter(Boolean)
+    .join(' ')
   return (
     <main className={clase} data-ai-id={aiId} data-ancho={ancho} aria-label={etiqueta}>
       {children}

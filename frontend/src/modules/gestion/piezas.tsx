@@ -46,16 +46,13 @@ export function ElegirLugar({
   return (
     <fieldset className={estilos.grupo} data-ai-id={`${id}.lugares`}>
       <legend className={estilos.pregunta}>{pregunta}</legend>
-      <div className={estilos.acciones}>
+      <div className={estilos.opciones}>
         <EscanearCodigo
           aiId={`${id}.escanear-lugar`}
           etiqueta="Escanear el QR del lugar"
           tipoEsperado="stand"
           alEncontrar={escaneado}
         />
-      </div>
-      {noEs && <Nota>{noEs}</Nota>}
-      <div className={estilos.opciones}>
         {opciones.map((lugar) => (
           <Boton
             key={lugar.uuid}
@@ -68,6 +65,7 @@ export function ElegirLugar({
           </Boton>
         ))}
       </div>
+      {noEs && <Nota>{noEs}</Nota>}
       {opciones.length === 0 && (
         <>
           <Nota>Aún no hay lugares: créalos en «Puestos y estantes».</Nota>
@@ -120,16 +118,16 @@ export function ElegirProducto({
   }
   return (
     <div className={estilos.grupo}>
-      <Campo
-        id={`${id}-buscar`}
-        aiId={`${id}.buscar-producto`}
-        etiqueta="¿Qué producto?"
-        ayuda="Escribe parte del nombre, escanea o pasa el código de barras"
-        valor={buscar}
-        alCambiar={setBuscar}
-        autoComplete="off"
-      />
-      <div className={estilos.acciones}>
+      <div className={estilos.filaBuscar}>
+        <Campo
+          id={`${id}-buscar`}
+          aiId={`${id}.buscar-producto`}
+          etiqueta="¿Qué producto?"
+          ayuda="Escribe parte del nombre, escanea o pasa el código de barras"
+          valor={buscar}
+          alCambiar={setBuscar}
+          autoComplete="off"
+        />
         <EscanearCodigo
           aiId={`${id}.escanear-producto`}
           etiqueta="Escanear el código"
