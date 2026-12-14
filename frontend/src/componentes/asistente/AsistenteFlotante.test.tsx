@@ -1,19 +1,30 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
-import { AsistenteFlotante } from './Asistente'
+import { Asistente, AsistenteFlotante } from './Asistente'
 import { useConversacion } from '../../stores/conversacion'
 
 const abortarMock = vi.fn()
 const detenerMock = vi.fn()
 const iniciarMock = vi.fn()
+let emitirResultado:
+  | ((evento: {
+      resultIndex: number
+      results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>
+    }) => void)
+  | null = null
 
 class ReconocimientoFalso {
   lang = ''
   interimResults = true
   continuous = false
-  onresult: null = null
+  set onresult(cb: typeof emitirResultado) {
+    emitirResultado = cb
+  }
+  get onresult() {
+    return emitirResultado
+  }
   onerror: null = null
   onend: null = null
   onstart: (() => void) | null = null
@@ -50,6 +61,7 @@ describe('AsistenteFlotante (chat en paralelo y barra viva achicada)', () => {
 
   afterEach(() => {
     cleanup()
+    emitirResultado = null
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition
     Object.defineProperty(window, 'speechSynthesis', { value: originalSynth, configurable: true })
     HTMLMediaElement.prototype.play = originalPlay
@@ -68,13 +80,45 @@ describe('AsistenteFlotante (chat en paralelo y barra viva achicada)', () => {
     expect(document.querySelector('[data-ai-id="asistente-ventana.hablar"]')).toBeNull()
   })
 
-  it('«Opciones» abre Voz y Pantalla completa en una barra aparte', () => {
+  it('«Opciones» abre Voz, ¿Cómo funciona? y Pantalla completa en una barra fija', () => {
     render(<AsistenteFlotante />)
     expect(document.querySelector('[data-ai-id="asistente-ventana.barra-opciones"]')).toBeNull()
     fireEvent.click(document.querySelector('[data-ai-id="asistente-ventana.opciones"]') as HTMLElement)
     expect(document.querySelector('[data-ai-id="asistente-ventana.barra-opciones"]')).not.toBeNull()
     expect(document.querySelector('[data-ai-id="asistente-ventana.voz"]')).not.toBeNull()
+    expect(document.querySelector('[data-ai-id="asistente-ventana.como-funciona-abrir"]')).not.toBeNull()
     expect(document.querySelector('[data-ai-id="asistente-ventana.ampliar"]')).not.toBeNull()
+  })
+
+  it('en el apartado mantiene fijas las opciones arriba y escribe lo dictado en el cuadro de pregunta', () => {
+    useConversacion.getState().agregar({ quienHabla: 'operador', texto: 'hola' })
+    render(<Asistente />)
+
+    const barra = document.querySelector('[data-ai-id="asistente.barra-opciones"]') as HTMLElement
+    const mensajes = document.querySelector('[data-ai-id="asistente.conversacion"]') as HTMLElement
+    expect(barra).not.toBeNull()
+    expect(mensajes.contains(barra)).toBe(false)
+    expect(barra.querySelector('[data-ai-id="asistente.a-ventana"]')).not.toBeNull()
+    expect(barra.querySelector('[data-ai-id="asistente.limpiar"]')).not.toBeNull()
+    expect(barra.querySelector('[data-ai-id="asistente.ver-recuerdos"]')).not.toBeNull()
+    expect(barra.querySelector('[data-ai-id="asistente.como-funciona-abrir"]')).not.toBeNull()
+
+    fireEvent.click(barra.querySelector('[data-ai-id="asistente.como-funciona-abrir"]') as HTMLElement)
+    expect(document.querySelector('[data-ai-id="asistente.como-funciona"]')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+
+    fireEvent.click(document.querySelector('[data-ai-id="asistente.hablar"]') as HTMLElement)
+    act(() => {
+      emitirResultado?.({
+        resultIndex: 0,
+        results: [{ isFinal: false, 0: { transcript: 'cuánto vendí hoy' } }],
+      })
+    })
+    const input = screen.getByLabelText('Escribe tu pregunta') as HTMLInputElement
+    expect(input.value).toBe('cuánto vendí hoy')
+    const bloqueEscucha = document.querySelector('[data-ai-id="asistente.escuchando"]') as HTMLElement
+    expect(bloqueEscucha).not.toBeNull()
+    expect(bloqueEscucha.textContent).not.toContain('cuánto vendí hoy')
   })
 
   it('en el saludo inicial de la ventana no muestra «Escuchar» ni valoración', () => {

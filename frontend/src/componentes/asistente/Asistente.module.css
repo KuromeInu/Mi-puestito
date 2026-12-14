@@ -92,12 +92,44 @@
   border-radius: var(--radio-l);
 }
 
-/* Las acciones del apartado: ventana, limpiar y lo que recuerda, juntas arriba */
+/* Panel del apartado: barra fija de opciones arriba, mensajes con scroll acotado y formulario fijo */
+.panelApartado {
+  display: flex;
+  flex-direction: column;
+  height: clamp(24rem, 74dvh, 48rem);
+  min-height: 22rem;
+  background: var(--color-fondo);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-m);
+  overflow: hidden;
+}
+
+.cuerpoApartado {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cuerpoApartado .mensajes {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--esp-3);
+}
+
+/* Las acciones del apartado: ventana, limpiar, recuerdos y ayuda fijas arriba del chat */
 .accionesApartado {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-2);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--color-superficie);
+  border-bottom: 1px solid var(--color-linea);
 }
 
 .accionesApartado > section {
@@ -117,9 +149,45 @@
   border-top: 1px solid var(--color-linea);
 }
 
-.formulario > div {
+.cuerpoApartado .formulario {
+  position: static;
+  flex-shrink: 0;
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--color-superficie);
+  border-top: 1px solid var(--color-linea);
+}
+
+.campoPregunta {
   flex: 1;
   min-width: min(14rem, 100%);
+}
+
+.campoEscuchando input {
+  border-color: var(--color-info);
+  background: var(--tinte-info);
+}
+
+.estadoEscuchaInline {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  font-size: var(--tam-nota);
+  color: var(--color-texto);
+}
+
+.ondasEtiqueta {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+
+.estadoEscuchaInline button {
+  min-height: var(--tactil-barra);
+  padding: var(--esp-1) var(--esp-2);
+  font-size: var(--tam-nota);
 }
 
 /* "Hablar" y "Enviar pregunta" van juntos; si no caben al lado de la caja, bajan a su fila */
@@ -326,7 +394,7 @@
 .cuerpoVentana {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: var(--esp-1);
@@ -334,8 +402,8 @@
 }
 
 .cuerpoVentana .mensajes {
-  flex: 1 1 8rem;
-  min-height: 7rem;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: var(--esp-1);
@@ -355,7 +423,8 @@
 }
 
 .cuerpoVentana .formulario:has([data-ai-id$='.aviso-voz']),
-.cuerpoVentana .formulario:has([data-ai-id$='.aviso-fluido']) {
+.cuerpoVentana .formulario:has([data-ai-id$='.aviso-fluido']),
+.cuerpoVentana .formulario:has([data-ai-id$='.escuchando']) {
   flex-wrap: wrap;
 }
 
@@ -373,7 +442,7 @@
   white-space: nowrap;
 }
 
-.cuerpoVentana .formulario > div {
+.cuerpoVentana .campoPregunta {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -392,16 +461,14 @@
   font-size: var(--tam-nota);
 }
 
-.cuerpoVentana .estadoVoz,
-.cuerpoVentana .escucha {
+.cuerpoVentana .estadoVoz {
   padding: var(--esp-1) var(--esp-2);
   gap: var(--esp-1);
 }
 
 .cuerpoVentana .valoracion button,
 .cuerpoVentana .turno > button,
-.cuerpoVentana .estadoVoz button,
-.cuerpoVentana .escucha button {
+.cuerpoVentana .estadoVoz button {
   min-height: var(--tactil-barra);
   padding: var(--esp-1) var(--esp-2);
   font-size: var(--tam-rotulo);
@@ -492,34 +559,16 @@
   }
 }
 
-/* Mientras dicta (Orden 6): se nota que escucha y, con las barras en movimiento, que oye su voz */
-.escucha {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-2);
-  padding: var(--esp-2) var(--esp-3);
-  border: 2px solid var(--color-info);
-  border-radius: var(--radio-m);
-  background: var(--color-superficie);
-  color: var(--color-tinta);
-}
-
-.textoEscucha {
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-1);
-  min-width: 0;
-}
-
+/* Estado mientras habla el Asistente (sin desplazar las opciones fijas de arriba) */
 .estadoVoz {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--esp-2);
   padding: var(--esp-2) var(--esp-3);
-  border: 1px solid var(--color-info);
-  border-radius: var(--radio-m);
+  border-top: 1px solid var(--color-info);
   background: var(--tinte-info);
   color: var(--color-tinta);
 }
@@ -528,11 +577,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--esp-2);
-}
-
-.entendido {
-  font-size: var(--tam-nombre);
-  overflow-wrap: anywhere;
 }
 
 .ondas {
@@ -588,16 +632,18 @@
   }
 }
 
-/* Apartado a pantalla completa en el teléfono (Auditora O9-4b): la conversación empezaba a
-   514 px (920 con Muy grande). Las tres acciones van en UNA fila de botones bajos y la caja
-   de escribir se achica: la etiqueta queda para los lectores de pantalla (a la vista, el
-   ejemplo dentro de la caja) y «Hablar» y «Enviar» van juntos en una fila de lado a lado. */
+/* Apartado a pantalla completa en el teléfono: opciones en barra compacta fija y panel ajustado */
 @container pantalla (max-width: 28rem) {
+  .panelApartado {
+    height: clamp(22rem, 76dvh, 42rem);
+  }
+
   .accionesApartado {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
     align-items: stretch;
     gap: var(--esp-1);
+    padding: var(--esp-1) var(--esp-2);
   }
 
   .accionesApartado > button,
@@ -610,15 +656,15 @@
     line-height: 1.15;
   }
 
-  /* Lo que recuerda, abierto, ocupa todo el ancho debajo */
-  .accionesApartado > section {
-    grid-column: 1 / -1;
+  .cuerpoApartado .mensajes {
+    padding: var(--esp-2);
   }
 
-  .formulario {
+  .formulario,
+  .cuerpoApartado .formulario {
     position: static;
     gap: var(--esp-1);
-    padding: var(--esp-1) 0 var(--esp-2);
+    padding: var(--esp-1) var(--esp-2);
   }
 
   .formulario label {
@@ -630,7 +676,7 @@
     white-space: nowrap;
   }
 
-  .formulario > div {
+  .campoPregunta {
     flex-basis: 100%;
   }
 
@@ -662,50 +708,13 @@
   line-height: 1.35;
 }
 
-/* La ayuda del apartado: completa en pantallas anchas; en el teléfono, plegada en «¿Cómo funciona?» */
-.ayudaApartado {
-  font-size: var(--tam-subtitulo);
-  color: var(--color-texto-suave);
-  line-height: 1.45;
-  max-width: 60ch;
-}
-
-.comoFunciona {
-  display: none;
-  font-size: var(--tam-nota);
-  color: var(--color-texto-suave);
-}
-
-.comoFunciona > summary {
-  min-height: var(--tactil-barra);
-  display: flex;
-  align-items: center;
-  font-weight: 600;
-  color: var(--color-texto);
-  cursor: pointer;
-}
-
-.comoFunciona > p + p {
-  margin-top: var(--esp-1);
-}
-
-@container pantalla (max-width: 28rem) {
-  .noEnApartadoAngosto {
-    display: none;
-  }
-
-  .comoFunciona.soloEnApartadoAngosto {
-    display: block;
-  }
-}
-
 /* Con letra Muy grande o Extra grande en cualquier pantalla, la caja de escribir deja de
    flotar encima de la conversación y se compacta para que el chat inicial siempre se vea (O11-4b) */
 :global(html[data-letra='muygrande']) .formulario,
 :global(html[data-letra='extragrande']) .formulario {
   position: static;
   gap: var(--esp-1);
-  padding: var(--esp-1) 0 var(--esp-2);
+  padding: var(--esp-1) var(--esp-2);
 }
 
 :global(html[data-letra='muygrande']) .formulario input,
@@ -715,11 +724,4 @@
   min-height: var(--tactil-barra);
   padding: var(--esp-1) var(--esp-2);
   font-size: var(--tam-nota);
-}
-
-@container pantalla (max-width: 28rem) {
-  :global(html[data-letra='muygrande']) .accionesApartado,
-  :global(html[data-letra='extragrande']) .accionesApartado {
-    margin-block: calc(var(--esp-2) * -1) 0;
-  }
 }

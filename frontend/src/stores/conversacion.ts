@@ -110,7 +110,10 @@ export const useConversacion = create<EstadoConversacion>()((set, get) => {
     },
     agregar: (mensaje) => {
       set({ borrada: null })
-      cambiar((mensajes) => [...mensajes, mensaje])
+      cambiar((mensajes) => {
+        const reales = [...mensajes.slice(1), mensaje].slice(-MAX_GUARDADOS)
+        return [mensajes[0] ?? saludo(), ...reales]
+      })
     },
     marcarValorada: (indice) =>
       cambiar((mensajes) => mensajes.map((m, i) => (i === indice ? { ...m, valorada: true } : m))),

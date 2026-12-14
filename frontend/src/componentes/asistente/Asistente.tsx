@@ -306,7 +306,6 @@ function Conversacion({
 }) {
   const esVentana = prefijo === 'asistente-ventana'
   const proyecto = useSesion((estado) => estado.proyecto)
-  const esReal = useSesion((estado) => estado.esReal)
   const {
     mensajes,
     enviando,
@@ -874,6 +873,49 @@ function Conversacion({
         <div ref={final} />
       </div>
 
+      {voz.hablando && (
+        <div
+          className={estilos.estadoVoz}
+          data-ai-id={`${prefijo}.hablando`}
+          role="status"
+          aria-live="polite"
+        >
+          <strong>{esVentana ? 'Leyendo…' : 'Respondiendo en voz…'}</strong>
+          {!esVentana && fraseQueSuena && (
+            <p className={estilos.subtitulo} data-ai-id={`${prefijo}.subtitulo`}>
+              {fraseQueSuena}
+            </p>
+          )}
+          <div className={estilos.botonesVoz}>
+            {dictado.soportado && (
+              <Boton aiId={`${prefijo}.interrumpir`} variante="secundario" onClick={empezarHablar}>
+                {esVentana ? 'Hablar' : 'Hablar ahora'}
+              </Boton>
+            )}
+            <Boton
+              aiId={`${prefijo}.callar`}
+              variante="discreto"
+              onClick={() => {
+                limpiarReapertura()
+                ponerConversacionVoz(false)
+                voz.callar()
+              }}
+            >
+              Callar
+            </Boton>
+          </div>
+        </div>
+      )}
+      {conversacionVoz && !voz.hablando && !dictado.escuchando && (
+        <div className={estilos.estadoVoz} data-ai-id={`${prefijo}.modo-voz`}>
+          <span>{esVentana ? 'Voz activa' : 'Conversación por voz activa.'}</span>
+          <Boton aiId={`${prefijo}.terminar-voz`} variante="discreto" onClick={terminarVoz}>
+            {esVentana ? 'Terminar' : 'Terminar conversación'}
+          </Boton>
+        </div>
+      )}
+      {avisoMemoria && <Aviso tipo="error">{avisoMemoria}</Aviso>}
+
       <form
         className={estilos.formulario}
         onSubmit={(evento) => {
@@ -881,23 +923,55 @@ function Conversacion({
           void preguntar(pregunta.trim())
         }}
       >
-        <Campo
-          id={`${prefijo}-pregunta`}
-          aiId={`${prefijo}.pregunta`}
-          etiqueta="Escribe tu pregunta"
-          placeholder="Por ejemplo: ¿cuánto vendí hoy?"
-          valor={pregunta}
-          alCambiar={(valor) => {
-            if (conversacionVozRef.current || voz.hablando) {
-              limpiarReapertura()
-              ponerConversacionVoz(false)
-              voz.callar()
+        {dictado.escuchando && (
+          <div
+            className={`${estilos.estadoEscuchaInline} ${dictado.oyendo ? estilos.oyendo : ''}`}
+            data-ai-id={`${prefijo}.escuchando`}
+            data-oyendo={dictado.oyendo}
+            role="status"
+            aria-live="polite"
+          >
+            <span className={estilos.ondasEtiqueta}>
+              <span className={estilos.ondas} aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <strong>{dictado.oyendo ? 'Te oigo…' : 'Escuchando… habla ahora'}</strong>
+            </span>
+            {conversacionVoz && (
+              <Boton aiId={`${prefijo}.terminar-voz`} variante="discreto" onClick={terminarVoz}>
+                Terminar
+              </Boton>
+            )}
+          </div>
+        )}
+        <div className={`${estilos.campoPregunta} ${dictado.escuchando ? estilos.campoEscuchando : ''}`}>
+          <Campo
+            id={`${prefijo}-pregunta`}
+            aiId={`${prefijo}.pregunta`}
+            etiqueta="Escribe tu pregunta"
+            placeholder={
+              dictado.escuchando
+                ? dictado.oyendo
+                  ? 'Te oigo… habla ahora'
+                  : 'Escuchando… habla ahora'
+                : 'Por ejemplo: ¿cuánto vendí hoy?'
             }
-            setPregunta(valor)
-          }}
-          maxLength={500}
-          autoComplete="off"
-        />
+            valor={dictado.escuchando ? dictado.entendido || pregunta : pregunta}
+            alCambiar={(valor) => {
+              if (dictado.escuchando) dictado.cancelar()
+              if (conversacionVozRef.current || voz.hablando) {
+                limpiarReapertura()
+                ponerConversacionVoz(false)
+                voz.callar()
+              }
+              setPregunta(valor)
+            }}
+            maxLength={500}
+            autoComplete="off"
+          />
+        </div>
         <div className={estilos.botonesPregunta}>
           {esVentana ? (
             dictado.escuchando ? (
@@ -978,110 +1052,7 @@ function Conversacion({
           </Aviso>
         )}
       </form>
-      {voz.hablando && (
-        <div
-          className={estilos.estadoVoz}
-          data-ai-id={`${prefijo}.hablando`}
-          role="status"
-          aria-live="polite"
-        >
-          <strong>{esVentana ? 'Leyendo…' : 'Respondiendo en voz…'}</strong>
-          {!esVentana && fraseQueSuena && (
-            <p className={estilos.subtitulo} data-ai-id={`${prefijo}.subtitulo`}>
-              {fraseQueSuena}
-            </p>
-          )}
-          <div className={estilos.botonesVoz}>
-            {dictado.soportado && (
-              <Boton aiId={`${prefijo}.interrumpir`} variante="secundario" onClick={empezarHablar}>
-                {esVentana ? 'Hablar' : 'Hablar ahora'}
-              </Boton>
-            )}
-            <Boton
-              aiId={`${prefijo}.callar`}
-              variante="discreto"
-              onClick={() => {
-                limpiarReapertura()
-                ponerConversacionVoz(false)
-                voz.callar()
-              }}
-            >
-              Callar
-            </Boton>
-          </div>
-        </div>
-      )}
-      {conversacionVoz && !voz.hablando && !dictado.escuchando && (
-        <div className={estilos.estadoVoz} data-ai-id={`${prefijo}.modo-voz`}>
-          <span>{esVentana ? 'Voz activa' : 'Conversación por voz activa.'}</span>
-          <Boton aiId={`${prefijo}.terminar-voz`} variante="discreto" onClick={terminarVoz}>
-            {esVentana ? 'Terminar' : 'Terminar conversación'}
-          </Boton>
-        </div>
-      )}
-      {dictado.escuchando && (
-        <IndicadorEscucha
-          aiId={`${prefijo}.escuchando`}
-          oyendo={dictado.oyendo}
-          entendido={dictado.entendido}
-          compacto={esVentana}
-          alTerminar={conversacionVoz ? terminarVoz : undefined}
-        />
-      )}
-      {avisoMemoria && <Aviso tipo="error">{avisoMemoria}</Aviso>}
-      {/* La voz no se puede seudonimizar: en un negocio real se avisa a dónde va (ADR-049) */}
-      {dictado.soportado && esReal && (
-        <Nota>Si hablas, tu navegador envía tu voz a Google o Microsoft para pasarla a texto.</Nota>
-      )}
     </>
-  )
-}
-
-/**
- * Mientras dicta: se ve grande que la app escucha, cuándo de verdad oye su voz (las barras se
- * mueven) y lo que va entendiendo. Con texto siempre, nunca solo un ícono; quieto si el
- * sistema pide menos movimiento.
- */
-function IndicadorEscucha({
-  aiId,
-  oyendo,
-  entendido,
-  compacto = false,
-  alTerminar,
-}: {
-  aiId: string
-  oyendo: boolean
-  entendido: string
-  compacto?: boolean
-  alTerminar?: () => void
-}) {
-  return (
-    <div
-      className={`${estilos.escucha} ${oyendo ? estilos.oyendo : ''}`}
-      data-ai-id={aiId}
-      data-oyendo={oyendo}
-      role="status"
-      aria-live="polite"
-    >
-      <span className={estilos.ondas} aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </span>
-      <span className={estilos.textoEscucha}>
-        <strong>{oyendo ? 'Te oigo…' : compacto ? 'Escuchando…' : 'Te escucho… habla ahora'}</strong>
-        {entendido ? (
-          <span className={estilos.entendido}>«{entendido}»</span>
-        ) : compacto ? null : (
-          <span>Al terminar de hablar se envía solo. Si salió mal, toca «Corregir».</span>
-        )}
-      </span>
-      {compacto && alTerminar && (
-        <Boton aiId="asistente-ventana.terminar-voz" variante="discreto" onClick={alTerminar}>
-          Terminar
-        </Boton>
-      )}
-    </div>
   )
 }
 
@@ -1091,7 +1062,10 @@ const AYUDA_APARTADO =
 const AVISO_PRIVACIDAD =
   'Tus preguntas se responden con un servicio de inteligencia artificial por internet. Antes de enviarlas, los nombres de tus clientes y proveedores se cambian por códigos: ese servicio nunca los ve.'
 
-/** El apartado: pantalla de chat completa. */
+const AVISO_VOZ_NAVEGADOR =
+  'Si hablas por el micrófono, tu navegador envía tu voz a Google o Microsoft para pasarla a texto dentro del cuadro de pregunta.'
+
+/** El apartado: pantalla de chat completa con barra de opciones fija y scroll acotado. */
 export function Asistente() {
   const esReal = useSesion((estado) => estado.esReal)
   const asistenteAVentana = useNavegacion((estado) => estado.asistenteAVentana)
@@ -1108,18 +1082,6 @@ export function Asistente() {
   return (
     <PaginaDelModulo aiId="asistente" etiqueta="Asistente">
       <TituloPagina>Asistente</TituloPagina>
-      {/* En el teléfono la ayuda y el aviso de privacidad se pliegan: empujaban la conversación
-          media pantalla hacia abajo (Auditora O9-4b). En pantallas más anchas se ven como siempre */}
-      <p className={`${estilos.ayudaApartado} ${estilos.noEnApartadoAngosto}`}>{AYUDA_APARTADO}</p>
-      <div className={estilos.soloEnApartadoAngosto}>
-        <Boton
-          aiId="asistente.como-funciona-abrir"
-          variante="discreto"
-          onClick={() => setComoFuncionaAbierto(true)}
-        >
-          ¿Cómo funciona?
-        </Boton>
-      </div>
       <Modal
         abierto={comoFuncionaAbierto}
         alCerrar={() => setComoFuncionaAbierto(false)}
@@ -1128,43 +1090,48 @@ export function Asistente() {
       >
         <p>{AYUDA_APARTADO}</p>
         {esReal && <p>{AVISO_PRIVACIDAD}</p>}
+        {esReal && <p>{AVISO_VOZ_NAVEGADOR}</p>}
       </Modal>
 
       {estado && !estado.listo && estado.puede_guardar_llave ? (
         <PedirLlave alGuardar={setEstado} />
       ) : (
         <>
-          {/* Lo que se hace con la conversación, junto y arriba: abajo quedaba suelto y no se entendía */}
-          <div className={estilos.accionesApartado}>
-            <Boton
-              aiId="asistente.a-ventana"
-              variante="secundario"
-              corto="En ventana"
-              onClick={asistenteAVentana}
-            >
-              Usar en ventana mientras trabajo
-            </Boton>
-            {mensajes.length > 1 && (
+          <div className={estilos.panelApartado} data-ai-id="asistente.panel">
+            {/* Barra fija arriba del chat: siempre visible aunque la conversación sea larga */}
+            <div className={estilos.accionesApartado} data-ai-id="asistente.barra-opciones">
               <Boton
-                aiId="asistente.limpiar"
-                variante="discreto"
-                deshabilitado={enviando}
-                corto="Limpiar"
-                onClick={empezarDeNuevo}
+                aiId="asistente.a-ventana"
+                variante="secundario"
+                corto="En ventana"
+                onClick={asistenteAVentana}
               >
-                Limpiar conversación
+                Usar en ventana mientras trabajo
               </Boton>
-            )}
-            <Recuerdos />
-          </div>
-          {esReal && (
-            <div className={estilos.noEnApartadoAngosto}>
-              <Aviso tipo="info" aiId="asistente.privacidad">
-                {AVISO_PRIVACIDAD}
-              </Aviso>
+              {mensajes.length > 1 && (
+                <Boton
+                  aiId="asistente.limpiar"
+                  variante="discreto"
+                  deshabilitado={enviando}
+                  corto="Limpiar"
+                  onClick={empezarDeNuevo}
+                >
+                  Limpiar conversación
+                </Boton>
+              )}
+              <Recuerdos />
+              <Boton
+                aiId="asistente.como-funciona-abrir"
+                variante="discreto"
+                onClick={() => setComoFuncionaAbierto(true)}
+              >
+                ¿Cómo funciona?
+              </Boton>
             </div>
-          )}
-          <Conversacion prefijo="asistente" vozLocal={estado?.voz_local ?? false} />
+            <div className={estilos.cuerpoApartado}>
+              <Conversacion prefijo="asistente" vozLocal={estado?.voz_local ?? false} />
+            </div>
+          </div>
           {estado?.llave_guardada && estado.puede_guardar_llave && (
             <div className={estilos.pie}>
               <Nota>Usa la llave guardada en esta computadora.</Nota>
@@ -1186,12 +1153,14 @@ export function Asistente() {
  */
 export function AsistenteFlotante() {
   const irA = useNavegacion((estado) => estado.irA)
+  const esReal = useSesion((estado) => estado.esReal)
   const cerrar = useNavegacion((estado) => estado.cerrarAsistenteFlotante)
   const achicado = useNavegacion((estado) => estado.asistenteAchicado)
   const alternarAchicado = useNavegacion((estado) => estado.alternarAchicado)
   const { mensajes, enviando, empezarDeNuevo } = useConversacion()
   const [estado] = useEstadoAsistente()
   const [opcionesAbiertas, setOpcionesAbiertas] = useState(false)
+  const [comoFuncionaAbierto, setComoFuncionaAbierto] = useState(false)
   const [vozActiva, setVozActiva] = useState(leerVozActiva)
   const panel = useRef<HTMLElement>(null)
   const vozSoportada =
@@ -1305,11 +1274,28 @@ export function AsistenteFlotante() {
             </Boton>
           )}
           <Recuerdos />
+          <Boton
+            aiId="asistente-ventana.como-funciona-abrir"
+            variante="discreto"
+            onClick={() => setComoFuncionaAbierto(true)}
+          >
+            ¿Cómo funciona?
+          </Boton>
           <Boton aiId="asistente-ventana.ampliar" variante="discreto" onClick={() => irA('asistente')}>
             Pantalla completa
           </Boton>
         </div>
       )}
+      <Modal
+        abierto={comoFuncionaAbierto}
+        alCerrar={() => setComoFuncionaAbierto(false)}
+        titulo="¿Cómo funciona el Asistente?"
+        aiId="asistente-ventana.como-funciona"
+      >
+        <p>{AYUDA_APARTADO}</p>
+        {esReal && <p>{AVISO_PRIVACIDAD}</p>}
+        {esReal && <p>{AVISO_VOZ_NAVEGADOR}</p>}
+      </Modal>
       {sinLlave ? (
         achicado ? null : (
           <div className={estilos.cuerpoVentana}>

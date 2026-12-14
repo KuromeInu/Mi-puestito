@@ -58,6 +58,17 @@ describe('la conversación con el Asistente se guarda en el dispositivo (D-26)',
     expect(mensajes[1].texto).toBe('pregunta 5')
   })
 
+  it('acota también la lista en memoria para evitar que el chat crezca sin límite', () => {
+    useConversacion.setState({ proyecto: 'demo', mensajes: [{ quienHabla: 'asistente', texto: SALUDO }] })
+    for (let i = 0; i < MAX_GUARDADOS + 12; i++) {
+      useConversacion.getState().agregar({ quienHabla: 'operador', texto: `turno ${i}` })
+    }
+    const enMemoria = useConversacion.getState().mensajes
+    expect(enMemoria).toHaveLength(MAX_GUARDADOS + 1)
+    expect(enMemoria[0].texto).toBe(SALUDO)
+    expect(enMemoria[1].texto).toBe('turno 12')
+  })
+
   it('cada negocio tiene la suya', async () => {
     await recargar('demo')
     useConversacion.getState().agregar({ quienHabla: 'operador', texto: 'pregunta de práctica' })
