@@ -553,3 +553,97 @@ def test_codigo_interno_200_no_consulta_open_food_facts(api, monkeypatch):
         "foto": None,
         "fuente": None,
     }
+
+
+def test_buscar_codigo_web_consulta_catalogos_secundarios_y_upcitemdb(api, monkeypatch):
+    from modules.inventario import catalogo_web
+
+    class RespuestaFalsa:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def mock_open_beauty(url, **_k):
+        if "openbeautyfacts.org" in url:
+            return RespuestaFalsa(
+                200,
+                {
+                    "status": 1,
+                    "product": {
+                        "product_name": "Crema hidratante",
+                        "brands": "Nivea",
+                        "quantity": "200 ml",
+                        "image_front_small_url": "https://images.openbeautyfacts.org/crema.jpg",
+                    },
+                },
+            )
+        return RespuestaFalsa(200, {"status": 0})
+
+    monkeypatch.setattr(catalogo_web.httpx, "get", mock_open_beauty)
+    belleza = api.get("/api/inventario/codigo/4005808890590")
+    assert belleza.status_code == 200
+    assert belleza.json()["encontrado"] is True
+    assert belleza.json()["fuente"] == "Open Beauty Facts"
+    assert belleza.json()["nombre"] == "Crema hidratante Nivea 200 ml"
+
+    def mock_upcitemdb(url, **_k):
+        if "upcitemdb.com" in url:
+            return RespuestaFalsa(
+                200,
+                {
+                    "code": "OK",
+                    "items": [
+                        {
+                            "title": "Pulse Oximeter",
+                            "brand": "CONTEC",
+                            "images": ["https://img.example.com/oxi.jpg"],
+                        }
+                    ],
+                },
+            )
+        return RespuestaFalsa(200, {"status": 0})
+
+    monkeypatch.setattr(catalogo_web.httpx, "get", mock_upcitemdb)
+    upc = api.get("/api/inventario/codigo/6945040100188")
+    assert upc.status_code == 200
+    assert upc.json()["encontrado"] is True
+    assert upc.json()["fuente"] == "UPCitemdb"
+    assert upc.json()["nombre"] == "Pulse Oximeter CONTEC"
+    assert upc.json()["foto"] == "https://img.example.com/oxi.jpg"
+
+
+def test_buscar_codigo_web_rechaza_codigo_de_stand(api, monkeypatch):
+    from modules.inventario import catalogo_web
+
+    def fallo(*_a, **_k):
+        raise AssertionError("No debe consultar internet para códigos de stand")
+
+    monkeypatch.setattr(catalogo_web.httpx, "get", fallo)
+    for stand_code in ("MP-UB-0001", "P1-E01", "p2"):
+        r = api.get(f"/api/inventario/codigo/{stand_code}")
+        assert r.status_code == 200
+        assert r.json()["encontrado"] is False
+
+
+def test_no_permite_guardar_codigo_de_stand_como_codigo_de_producto(api):
+    for codigo_stand in ("MP-UB-0001", "P1", "P1-E02"):
+        malo = api.post(
+            "/api/inventario/productos",
+            json={"uuid": nuevo(), "nombre": f"Mal {codigo_stand}", "codigo_barras": codigo_stand},
+        )
+        assert malo.status_code == 422
+
+    prod_uuid = nuevo()
+    ok = api.post(
+        "/api/inventario/productos",
+        json={"uuid": prod_uuid, "nombre": "Galleta Soda"},
+    )
+    assert ok.status_code == 201
+    edit_malo = api.patch(
+        f"/api/inventario/productos/{prod_uuid}",
+        json={"codigo_barras": "MP-UB-0003"},
+    )
+    assert edit_malo.status_code == 422

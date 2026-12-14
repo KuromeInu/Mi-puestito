@@ -133,6 +133,7 @@ export function ProbarPermisos() {
         <EscanearCodigo
           aiId="equipos.calibrar-escaner"
           etiqueta="Calibrar enfoque con código"
+          tipoEsperado="cualquiera"
           mostrarTexto
           alEncontrar={(codigo) => setCodigoCalibrado(codigo)}
         />

@@ -1,5 +1,6 @@
 """Esquemas del módulo Inventario. Cantidades con 3 decimales (kg), dinero como string."""
 
+import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -22,7 +23,19 @@ def _validar_foto(valor: str) -> str:
     return limpio
 
 
+def _es_codigo_stand(valor: str) -> bool:
+    limpio = valor.strip().upper()
+    return re.fullmatch(r"MP-UB-\d+|P\d+(?:-E\d+)?", limpio) is not None
+
+
+def _validar_codigo_barras(valor: str) -> str:
+    if _es_codigo_stand(valor):
+        raise ValueError("Ese código corresponde a un stand o puesto, no a un producto.")
+    return valor
+
+
 FotoTexto = Annotated[str, StringConstraints(max_length=200_000), AfterValidator(_validar_foto)]
+CodigoBarras = Annotated[str, StringConstraints(max_length=32), AfterValidator(_validar_codigo_barras)]
 
 
 class ProductoEntrada(BaseModel):
@@ -32,7 +45,7 @@ class ProductoEntrada(BaseModel):
     precio_venta: Precio | None = None
     stock_minimo: CantidadNoNegativa | None = None
     stock_inicial: CantidadNoNegativa | None = None
-    codigo_barras: Annotated[str, StringConstraints(max_length=32)] | None = None
+    codigo_barras: CodigoBarras | None = None
     tiene_vencimiento: bool = False
     foto: FotoTexto | None = None
     vence_el: date | None = None
@@ -45,7 +58,7 @@ class ProductoCambios(BaseModel):
     nombre: Texto | None = None
     precio_venta: Precio | None = None
     stock_minimo: CantidadNoNegativa | None = None
-    codigo_barras: Annotated[str, StringConstraints(max_length=32)] | None = None
+    codigo_barras: CodigoBarras | None = None
     tiene_vencimiento: bool | None = None
     foto: FotoTexto | None = None
     # Enviar `"vence_el": null` borra la fecha (ya no queda ese lote); omitirlo no la toca

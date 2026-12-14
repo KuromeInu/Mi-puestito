@@ -44,6 +44,7 @@ export function EscanearProducto<P extends ConCodigo>({
       <EscanearCodigo
         aiId={aiId}
         etiqueta={etiqueta}
+        tipoEsperado="producto"
         alEncontrar={(codigo) => {
           const producto = buscarPorCodigo(productos, codigo)
           setNoExiste(producto ? null : codigo)

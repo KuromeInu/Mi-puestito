@@ -106,7 +106,8 @@ export function KardexDiario() {
             />
             <EscanearCodigo
               aiId="inventario.kardex-escanear"
-              etiqueta="Escanear código de producto"
+              etiqueta="Escanear código de producto o stand"
+              tipoEsperado="cualquiera"
               alEncontrar={setBusqueda}
             />
           </div>

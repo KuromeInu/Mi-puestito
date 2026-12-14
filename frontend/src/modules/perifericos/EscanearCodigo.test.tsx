@@ -152,4 +152,48 @@ describe('escanear un código con la cámara (D-30)', () => {
       advanced: [{ focusMode: 'manual', focusDistance: expect.any(Number) }],
     })
   })
+
+  it('rechaza un QR de stand cuando espera código de producto y mantiene el visor abierto', async () => {
+    conCamara()
+    const alEncontrar = vi.fn()
+    render(<EscanearCodigo aiId="prueba.prod" tipoEsperado="producto" alEncontrar={alEncontrar} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Escanear con la cámara' }))
+
+    detectados = [{ rawValue: 'MP-UB-0001' }]
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(alEncontrar).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('stand o puesto')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    detectados = [{ rawValue: '7751271011693' }]
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 270))
+    })
+    expect(alEncontrar).toHaveBeenCalledWith('7751271011693')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('rechaza un código de barras de producto cuando espera QR de stand', async () => {
+    conCamara()
+    const alEncontrar = vi.fn()
+    render(<EscanearCodigo aiId="prueba.stand" tipoEsperado="stand" alEncontrar={alEncontrar} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Escanear con la cámara' }))
+
+    detectados = [{ rawValue: '7751271011693' }]
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(alEncontrar).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('producto')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    detectados = [{ rawValue: 'MP-UB-0002' }]
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 270))
+    })
+    expect(alEncontrar).toHaveBeenCalledWith('MP-UB-0002')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })

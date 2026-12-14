@@ -17,6 +17,7 @@ import { useSesion } from '../../stores/sesion'
 import { useInventario } from '../inventario/almacen'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
 import { EscanearProducto } from '../perifericos/EscanearProducto'
+import { esCodigoStand } from '../perifericos/validarCodigo'
 import { diaPeruano, useCompras, type EntradaRecepcion, type ItemNuevo } from './almacen'
 import estilos from './Compras.module.css'
 import { Pantalla } from '../../ui/Pantalla'
@@ -554,7 +555,12 @@ export function ChecklistRecepcion({
                 <EscanearCodigo
                   aiId="compras.recepcion-escanear-destino"
                   etiqueta="Escanear QR del stand destino"
+                  tipoEsperado="stand"
                   alEncontrar={(codigo) => {
+                    if (!esCodigoStand(codigo)) {
+                      setError('Ese código es de un producto, no el QR de un stand o puesto.')
+                      return
+                    }
                     const limpio = codigo.trim().toUpperCase()
                     const hallado = lugares.find(
                       (u) => u.codigo.toUpperCase() === limpio || u.corto.toUpperCase() === limpio,

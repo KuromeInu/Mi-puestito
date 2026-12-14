@@ -7,6 +7,7 @@ import {
   type ControlFlash,
   type ControlOptica,
 } from './linterna'
+import { validarCodigoParaTipo, type TipoCodigoEsperado } from './validarCodigo'
 import estilos from './EscanearCodigo.module.css'
 
 /**
@@ -48,6 +49,7 @@ export function EscanearCodigo({
   mantenerAbierto = false,
   resumenContinuo,
   mostrarTexto = false,
+  tipoEsperado = 'cualquiera',
 }: {
   aiId: string
   /** El código leído, sin espacios a los lados */
@@ -59,6 +61,8 @@ export function EscanearCodigo({
   resumenContinuo?: string
   /** True cuando el botón vive en una fila de acciones con texto visible junto al ícono */
   mostrarTexto?: boolean
+  /** Restringe si se espera código de barras de producto o QR de stand/puesto */
+  tipoEsperado?: TipoCodigoEsperado
 }) {
   const [abierto, setAbierto] = useState(false)
   if (!escanerSoportado()) return null
@@ -80,6 +84,7 @@ export function EscanearCodigo({
           aiId={`${aiId}-visor`}
           mantenerAbierto={mantenerAbierto}
           resumenContinuo={resumenContinuo}
+          tipoEsperado={tipoEsperado}
           alEncontrar={(codigo) => {
             if (!mantenerAbierto) setAbierto(false)
             alEncontrar(codigo)
@@ -97,25 +102,29 @@ function VisorCamara({
   aiId,
   mantenerAbierto = false,
   resumenContinuo,
+  tipoEsperado = 'cualquiera',
   alEncontrar,
   alCerrar,
 }: {
   aiId: string
   mantenerAbierto?: boolean
   resumenContinuo?: string
+  tipoEsperado?: TipoCodigoEsperado
   alEncontrar: (codigo: string) => void
   alCerrar: () => void
 }) {
   const video = useRef<HTMLVideoElement>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [avisoLectura, setAvisoLectura] = useState<string | null>(null)
   const [controlFlash, setControlFlash] = useState<ControlFlash | null>(null)
   const [flashActivo, setFlashActivo] = useState(false)
   const [controlOptica, setControlOptica] = useState<ControlOptica | null>(null)
   const [zoomActivo, setZoomActivo] = useState(false)
   const [enfoqueCerca, setEnfoqueCerca] = useState(false)
-  const llamadas = useRef({ alEncontrar })
-  llamadas.current = { alEncontrar }
+  const llamadas = useRef({ alEncontrar, tipoEsperado })
+  llamadas.current = { alEncontrar, tipoEsperado }
   const ultimoCodigo = useRef<{ codigo: string; instante: number }>({ codigo: '', instante: 0 })
+  const ultimoRechazo = useRef<{ codigo: string; instante: number }>({ codigo: '', instante: 0 })
 
   useEffect(() => {
     let flujo: MediaStream | null = null
@@ -127,23 +136,34 @@ function VisorCamara({
     const Detector = detectorDelNavegador()
     const detector = Detector ? new Detector({ formats: FORMATOS }) : null
 
-    const entregar = (codigo: string) => {
+    const entregar = (codigo: string): boolean => {
       const limpio = codigo.trim()
-      if (!activo || !limpio) return
+      if (!activo || !limpio) return false
+      const errorTipo = validarCodigoParaTipo(limpio, llamadas.current.tipoEsperado)
+      if (errorTipo) {
+        const ahora = Date.now()
+        if (ultimoRechazo.current.codigo !== limpio || ahora - ultimoRechazo.current.instante >= 1000) {
+          ultimoRechazo.current = { codigo: limpio, instante: ahora }
+          setAvisoLectura(errorTipo)
+        }
+        return false
+      }
+      setAvisoLectura(null)
       if (mantenerAbierto) {
         const ahora = Date.now()
         if (
           ultimoCodigo.current.codigo === limpio &&
           ahora - ultimoCodigo.current.instante < PAUSA_MISMO_CODIGO_MS
         ) {
-          return
+          return false
         }
         ultimoCodigo.current = { codigo: limpio, instante: ahora }
         llamadas.current.alEncontrar(limpio)
-        return
+        return true
       }
       activo = false
       llamadas.current.alEncontrar(limpio)
+      return true
     }
 
     const abrirCamara = async (): Promise<MediaStream> => {
@@ -204,8 +224,8 @@ function VisorCamara({
               cuadro += 1
               const [hallado] = await detector.detect(fuente as HTMLVideoElement)
               if (hallado?.rawValue.trim()) {
-                entregar(hallado.rawValue)
-                if (!mantenerAbierto) return
+                const aceptado = entregar(hallado.rawValue)
+                if (aceptado && !mantenerAbierto) return
               }
             } catch {
               // Un cuadro sin imagen todavía: se intenta con el siguiente
@@ -262,6 +282,13 @@ function VisorCamara({
     }
   }
 
+  const titulo =
+    tipoEsperado === 'producto'
+      ? 'Apunta al código de barras del producto'
+      : tipoEsperado === 'stand'
+        ? 'Apunta al QR del stand o puesto'
+        : 'Apunta la cámara al código'
+
   return (
     <div className={estilos.fondo}>
       <div
@@ -272,7 +299,7 @@ function VisorCamara({
         data-ai-id={aiId}
       >
         <h2 id={`${aiId}-titulo`} className={estilos.titulo}>
-          Apunta la cámara al código
+          {titulo}
         </h2>
         {aviso ? (
           <p className={estilos.aviso} role="alert">
@@ -283,6 +310,11 @@ function VisorCamara({
             <video ref={video} className={estilos.video} muted playsInline aria-label="Lo que ve la cámara" />
             <div className={estilos.guiaEscaneo} aria-hidden="true" />
           </div>
+        )}
+        {avisoLectura && !aviso && (
+          <p className={estilos.aviso} role="alert" data-ai-id={`${aiId}-rechazado`}>
+            {avisoLectura}
+          </p>
         )}
         {!aviso && (
           <Nota>

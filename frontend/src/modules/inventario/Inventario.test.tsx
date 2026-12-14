@@ -422,4 +422,35 @@ describe('Inventario: cámara junto al nombre y creación asistida', () => {
     const campoCodigo = screen.getByLabelText(/Código de barras/i) as HTMLInputElement
     expect(campoCodigo.value).toBe('2000000000022')
   })
+
+  it('consulta internet al presionar Enter en el código y bloquea códigos de stand en Nuevo producto', async () => {
+    const pedirSpy = vi.spyOn(cliente, 'pedir').mockResolvedValue({
+      encontrado: true,
+      codigo: '4005808890590',
+      nombre: 'Crema Nivea 200 ml',
+      unidad: 'unidad',
+      foto: null,
+      fuente: 'Open Beauty Facts',
+    })
+    const crearSpy = vi.fn(async () => {})
+    useInventario.setState({ crear: crearSpy } as never)
+
+    render(<Inventario />)
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    const campoCodigo = screen.getByLabelText(/Código de barras/i)
+    fireEvent.change(campoCodigo, { target: { value: '4005808890590' } })
+    fireEvent.keyDown(campoCodigo, { key: 'Enter', code: 'Enter' })
+
+    await waitFor(() => {
+      expect(pedirSpy).toHaveBeenCalledWith('GET', '/api/inventario/codigo/4005808890590')
+    })
+    expect(screen.getByText('Crema Nivea 200 ml')).toBeTruthy()
+    expect(crearSpy).not.toHaveBeenCalled()
+
+    fireEvent.change(campoCodigo, { target: { value: 'MP-UB-0001' } })
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Producto inválido' } })
+    expect(document.querySelector('[data-ai-id="inventario.codigo-es-stand"]')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }))
+    expect(crearSpy).not.toHaveBeenCalled()
+  })
 })

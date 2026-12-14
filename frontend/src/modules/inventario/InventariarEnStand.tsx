@@ -8,6 +8,7 @@ import type {
 } from '../../api/contrato'
 import { Aviso, Boton, Campo, Nota, Tarjeta, TituloSeccion } from '../../ui/componentes'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
+import { esCodigoStand } from '../perifericos/validarCodigo'
 import { aCantidad, formatearCantidad, leerCantidadEscrita, useInventario } from './almacen'
 import estilos from './Inventario.module.css'
 
@@ -78,6 +79,10 @@ export function InventariarEnStand({
 
   const escanearStand = (codigo: string) => {
     setError(null)
+    if (!esCodigoStand(codigo)) {
+      setError('Ese código es de un producto, no el QR de un stand o puesto.')
+      return
+    }
     const limpio = codigo.trim().toUpperCase()
     const hallado = lugares.find((u) => u.codigo.toUpperCase() === limpio || u.corto.toUpperCase() === limpio)
     if (!hallado) {
@@ -91,6 +96,10 @@ export function InventariarEnStand({
     setError(null)
     const limpio = codigo.trim()
     if (!producto.codigo_barras) return
+    if (esCodigoStand(limpio)) {
+      setAvisoCodigo('Escaneaste el QR de un stand; aquí escanea el código de barras del producto.')
+      return
+    }
     if (limpio !== producto.codigo_barras.trim()) {
       setAvisoCodigo(`El código leído (${limpio}) no coincide con «${producto.nombre}».`)
       return
@@ -179,6 +188,7 @@ export function InventariarEnStand({
           <EscanearCodigo
             aiId="inventario.inv-escanear-stand"
             etiqueta="Escanear QR del stand"
+            tipoEsperado="stand"
             alEncontrar={escanearStand}
           />
         </div>
@@ -209,6 +219,7 @@ export function InventariarEnStand({
             <EscanearCodigo
               aiId="inventario.inv-escanear-unidad"
               etiqueta="Escanear unidad del producto"
+              tipoEsperado="producto"
               mantenerAbierto
               resumenContinuo={`Escaneados ahora: ${escaneados} ${escaneados === 1 ? 'unidad' : 'unidades'}`}
               alEncontrar={escanearUnidad}

@@ -32,6 +32,7 @@ import estilos from './Inventario.module.css'
 import { Pantalla } from '../../ui/Pantalla'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
 import { TomarFoto } from '../perifericos/TomarFoto'
+import { esCodigoProductoInterno, esCodigoStand } from '../perifericos/validarCodigo'
 
 /**
  * Inventario: cuánto hay de cada producto (docs/03-modulos/Modulo-Inventario.md). El stock
@@ -110,6 +111,7 @@ function NuevoProducto({
   const [vence, setVence] = useState(llenado?.vence ?? false)
   const [foto, setFoto] = useState<string | null>(null)
   const [buscandoWeb, setBuscandoWeb] = useState(false)
+  const [errorRedWeb, setErrorRedWeb] = useState(false)
   const [sugerenciaWeb, setSugerenciaWeb] = useState<ProductoWebCable | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState(false)
@@ -117,6 +119,8 @@ function NuevoProducto({
   const yaPedido = useRef(pedidoConfirmacionProducto)
 
   const codigoLimpio = codigo.trim()
+  const codigoEsStand = Boolean(codigoLimpio) && esCodigoStand(codigoLimpio)
+  const codigoEsInterno = Boolean(codigoLimpio) && esCodigoProductoInterno(codigoLimpio)
   const existentePorCodigo = codigoLimpio
     ? productos.find((p) => p.codigo_barras?.trim() === codigoLimpio)
     : undefined
@@ -124,6 +128,21 @@ function NuevoProducto({
   const consultarWeb = async (valorCodigo: string) => {
     const limpio = valorCodigo.trim().slice(0, 32)
     if (!limpio) return
+    if (esCodigoStand(limpio)) {
+      setSugerenciaWeb(null)
+      setErrorRedWeb(false)
+      setError(
+        'Ese código es de un stand o puesto, no de un producto. Escribe o escanea el código de barras del producto.',
+      )
+      return
+    }
+    if (esCodigoProductoInterno(limpio)) {
+      setSugerenciaWeb(null)
+      setErrorRedWeb(false)
+      return
+    }
+    setError(null)
+    setErrorRedWeb(false)
     setBuscandoWeb(true)
     setSugerenciaWeb(null)
     try {
@@ -133,6 +152,7 @@ function NuevoProducto({
       )
       setSugerenciaWeb(resultado)
     } catch {
+      setErrorRedWeb(true)
       setSugerenciaWeb({
         encontrado: false,
         codigo: limpio,
@@ -169,6 +189,12 @@ function NuevoProducto({
 
   const ejecutarGuardado = () => {
     setError(null)
+    if (codigoEsStand) {
+      setConfirmando(false)
+      return setError(
+        'Ese código es de un stand o puesto, no de un producto. Escanea el código de barras del producto.',
+      )
+    }
     const limpio = nombre.trim()
     if (!limpio) {
       setConfirmando(false)
@@ -253,6 +279,13 @@ function NuevoProducto({
           alCambiar={(valor) => {
             setCodigo(valor)
             setSugerenciaWeb(null)
+            setErrorRedWeb(false)
+          }}
+          onKeyDown={(evento) => {
+            if (evento.key === 'Enter' && codigoLimpio && !nombre.trim()) {
+              evento.preventDefault()
+              void consultarWeb(codigoLimpio)
+            }
           }}
           maxLength={32}
           inputMode="numeric"
@@ -260,6 +293,7 @@ function NuevoProducto({
         <EscanearCodigo
           aiId="inventario.escanear-codigo"
           etiqueta="Escanear el código"
+          tipoEsperado="producto"
           alEncontrar={(leido) => {
             const limpio = leido.slice(0, 32)
             setCodigo(limpio)
@@ -269,7 +303,7 @@ function NuevoProducto({
         <Boton
           aiId="inventario.buscar-codigo-web"
           variante="secundario"
-          deshabilitado={!codigoLimpio || buscandoWeb}
+          deshabilitado={!codigoLimpio || buscandoWeb || codigoEsStand}
           onClick={() => void consultarWeb(codigo)}
         >
           {buscandoWeb ? 'Buscando…' : 'Buscar datos'}
@@ -280,12 +314,24 @@ function NuevoProducto({
           onClick={() => {
             setCodigo(siguienteCodigoInterno(productos.map((p) => p.codigo_barras)))
             setSugerenciaWeb(null)
+            setErrorRedWeb(false)
             setError(null)
           }}
         >
           Generar código interno
         </Boton>
       </div>
+      {buscandoWeb && (
+        <Nota data-ai-id="inventario.buscando-web">Buscando el código en catálogos de internet…</Nota>
+      )}
+      {codigoEsStand && (
+        <Aviso tipo="error" aiId="inventario.codigo-es-stand">
+          Ese código es de un stand o puesto, no de un producto. Escanea el código de barras del producto.
+        </Aviso>
+      )}
+      {codigoEsInterno && !codigoEsStand && (
+        <Nota data-ai-id="inventario.codigo-interno">Código interno propio: no se busca en internet.</Nota>
+      )}
       {existentePorCodigo && (
         <Aviso tipo="pendiente" aiId="inventario.codigo-duplicado">
           {`Ya tienes un producto con este código: «${existentePorCodigo.nombre}».`}
@@ -328,7 +374,11 @@ function NuevoProducto({
           </div>
         ) : (
           <div data-ai-id="inventario.web-no-encontrado">
-            <Nota>No encontré este código en internet. Escribe el nombre tú mismo.</Nota>
+            <Nota>
+              {errorRedWeb
+                ? 'No pude consultar internet ahora (sin conexión o sin respuesta). Escribe el nombre tú mismo.'
+                : `No encontré el código ${sugerenciaWeb.codigo} en catálogos públicos (Open Food/Beauty/Products Facts ni UPCitemdb). Muchos productos locales no figuran ahí: escribe el nombre una vez y quedará guardado.`}
+            </Nota>
           </div>
         ))}
       <div className={estilos.filaNombre} data-ai-id="inventario.fila-nombre">
@@ -537,6 +587,9 @@ function AccionProducto({
       const fechaCambio = venceEl !== (producto.vence_el ?? '')
       const fotoCambio = foto !== producto.foto
       const codigoLimpio = codigoBarras.trim()
+      if (codigoLimpio && esCodigoStand(codigoLimpio)) {
+        return setError('Ese código es de un stand o puesto, no de un producto.')
+      }
       const codigoCambio = codigoLimpio !== (producto.codigo_barras ?? '')
       if (!centimos && nuevoMinimo === null && !fechaCambio && !fotoCambio && !codigoCambio)
         return setError('No hay nada que cambiar.')
@@ -668,6 +721,7 @@ function AccionProducto({
             <EscanearCodigo
               aiId={`inventario.precio-escanear-${producto.uuid}`}
               etiqueta="Escanear el código"
+              tipoEsperado="producto"
               alEncontrar={(leido) => setCodigoBarras(leido.slice(0, 32))}
             />
             <Boton
@@ -1254,7 +1308,11 @@ export function Inventario() {
                     valor={busqueda}
                     alCambiar={setBusqueda}
                   />
-                  <EscanearCodigo aiId="inventario.escanear" alEncontrar={setBusqueda} />
+                  <EscanearCodigo
+                    aiId="inventario.escanear"
+                    tipoEsperado="producto"
+                    alEncontrar={setBusqueda}
+                  />
                 </div>
                 <div className={estilos.acciones}>
                   <Boton

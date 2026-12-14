@@ -50,8 +50,8 @@ Reglas clave:
 |---|---|
 | `GET /api/inventario/productos` | Listar (con `bajo_minimo`, `descuadre` y lotes FEFO por stand/vencimiento); filtros `buscar`, `solo_bajo_minimo` |
 | `GET /api/inventario/kardex` | Kardex diario cruzado con `productos` y `ubicaciones` (`fecha`, `hora`, stand/puesto, `usuario`, `vence_el`) |
-| `GET /api/inventario/codigo/{codigo}` | Consulta best-effort en Open Food Facts para prellenar un producto nuevo; tolera ausencia de red |
-| `POST /api/inventario/productos`, `PATCH …/{uuid}` | Registrar producto (con stock inicial y foto opcionales), editar datos maestros |
+| `GET /api/inventario/codigo/{codigo}` | Consulta best-effort en múltiples catálogos web (Open Food/Beauty/Products/Pet Food Facts y UPCitemdb) para prellenar productos; rechaza códigos internos (`200…`, `MP-…`) y de stand (`MP-UB-…`, `P1…`); tolera ausencia de red |
+| `POST /api/inventario/productos`, `PATCH …/{uuid}` | Registrar producto (con stock inicial y foto opcionales), editar datos maestros (rechaza códigos de stand como `codigo_barras`) |
 | `GET /api/inventario/productos/{uuid}/movimientos` | Por qué cambió el stock |
 | `POST /api/inventario/ajustes` | Conteo físico en un puesto (`ubicacion_uuid` opcional: el principal) |
 | `POST /api/inventario/mermas` | Salida sin venta con `causa`: vencido, danado, regalado, consumo_casa, perdida, otro |

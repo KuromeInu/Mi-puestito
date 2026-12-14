@@ -5,6 +5,7 @@ import { useNavegacion } from '../../stores/navegacion'
 import { Boton, Campo, Nota } from '../../ui/componentes'
 import { aMilesimas, formatearCantidad } from '../inventario/almacen'
 import { EscanearCodigo } from '../perifericos/EscanearCodigo'
+import { esCodigoStand } from '../perifericos/validarCodigo'
 import { nombreDeLugar } from './almacen'
 import estilos from './Gestion.module.css'
 
@@ -34,6 +35,10 @@ export function ElegirLugar({
   const [noEs, setNoEs] = useState<string | null>(null)
   // El QR de la etiqueta trae el código fijo ("MP-UB-0003"); también vale el corto escrito ("P1-E03")
   const escaneado = (codigo: string) => {
+    if (!esCodigoStand(codigo)) {
+      setNoEs('Ese código es de un producto, no de un stand o puesto.')
+      return
+    }
     const lugar = opciones.find((u) => u.codigo === codigo || u.corto.toLowerCase() === codigo.toLowerCase())
     setNoEs(lugar ? null : `El código «${codigo}» no es de ninguno de estos lugares.`)
     if (lugar) alElegir(lugar.uuid)
@@ -45,6 +50,7 @@ export function ElegirLugar({
         <EscanearCodigo
           aiId={`${id}.escanear-lugar`}
           etiqueta="Escanear el QR del lugar"
+          tipoEsperado="stand"
           alEncontrar={escaneado}
         />
       </div>
@@ -127,7 +133,9 @@ export function ElegirProducto({
         <EscanearCodigo
           aiId={`${id}.escanear-producto`}
           etiqueta="Escanear el código"
+          tipoEsperado="producto"
           alEncontrar={(codigo) => {
+            if (esCodigoStand(codigo)) return
             // Un solo producto con ese código: se elige de una vez; si no, queda buscado
             const conEseCodigo = productos.filter((p) => p.codigo_barras === codigo)
             if (conEseCodigo.length === 1) alElegir(conEseCodigo[0])
