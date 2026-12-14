@@ -15,8 +15,7 @@ Si el operador pide ir o hacer algo, abre la pantalla solo; si pregunta dónde e
   negocio tiene la suya (ADR-052).
 - Lo que el Asistente recuerda del negocio vive en el servidor (`/api/asistente/memoria`); el panel `Recuerdos.tsx` lo
   pide al abrirse.
-- Envía los últimos 6 turnos como historial, para que el Asistente recuerde de qué se habla, y la pantalla abierta
-  (`pantalla_actual`), para que diga "toca este botón" donde el operador está.
+- Envía los últimos 6 turnos válidos como historial (excluyendo avisos locales de error `esError` tanto en el cliente como en `backend/ia/servicio.py` para que el modelo no imite falsos errores de conexión), para que el Asistente recuerde de qué se habla, y la pantalla abierta (`pantalla_actual`), para que diga "toca este botón" donde el operador está.
 - En un negocio real muestra un aviso: los nombres de clientes y proveedores se cambian por códigos antes de salir.
 
 ## Qué acciones permite

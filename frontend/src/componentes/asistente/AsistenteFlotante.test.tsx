@@ -1,5 +1,6 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as cliente from '../../api/cliente'
 import { useNavegacion } from '../../stores/navegacion'
 import { useSesion } from '../../stores/sesion'
 import { Asistente, AsistenteFlotante } from './Asistente'
@@ -61,6 +62,7 @@ describe('AsistenteFlotante (chat en paralelo y barra viva achicada)', () => {
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     emitirResultado = null
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition
     Object.defineProperty(window, 'speechSynthesis', { value: originalSynth, configurable: true })
@@ -139,5 +141,46 @@ describe('AsistenteFlotante (chat en paralelo y barra viva achicada)', () => {
     const botonMin = document.querySelector('[data-ai-id="asistente-ventana.hablar"]') as HTMLElement
     expect(botonMin).not.toBeNull()
     expect(botonMin.textContent).toBe('Listo, enviar')
+  })
+
+  it('excluye del historial los avisos locales de fallo de conexión', async () => {
+    const pedirSpy = vi.spyOn(cliente, 'pedir').mockImplementation(async (metodo, ruta) => {
+      if (metodo === 'GET' && ruta === '/api/asistente/estado') {
+        return { listo: true, puede_guardar_llave: true, llave_guardada: false, voz_local: false }
+      }
+      return {
+        respuesta: 'Sí, aquí estoy.',
+        acciones: [],
+        borrador: null,
+        formulario: null,
+        recordado: [],
+        pedir_confirmacion: false,
+        id_respuesta: 'r-ok',
+        modelo: 'test',
+      }
+    })
+
+    useConversacion.getState().agregar({ quienHabla: 'operador', texto: 'Hola me escuchas' })
+    useConversacion.getState().agregar({
+      quienHabla: 'asistente',
+      texto: 'No pude conectarme. El Asistente necesita internet; lo demás de la app sigue funcionando.',
+      esError: true,
+    })
+
+    render(<Asistente />)
+    const campo = screen.getByLabelText('Escribe tu pregunta')
+    fireEvent.change(campo, { target: { value: 'me escuchas ahora' } })
+    fireEvent.click(document.querySelector('[data-ai-id="asistente.enviar"]') as HTMLElement)
+
+    await waitFor(() => {
+      expect(pedirSpy).toHaveBeenCalledWith(
+        'POST',
+        '/api/asistente/preguntar',
+        expect.objectContaining({
+          mensaje: 'me escuchas ahora',
+          historial: [],
+        }),
+      )
+    })
   })
 })

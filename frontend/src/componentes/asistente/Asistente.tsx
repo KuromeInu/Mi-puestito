@@ -10,7 +10,7 @@ import type {
 import { useInventario } from '../../modules/inventario/almacen'
 import { trozosConProductos } from '../../modules/inventario/nombres'
 import { useBorradorAsistente } from '../../stores/borradorAsistente'
-import { useConversacion } from '../../stores/conversacion'
+import { useConversacion, type MensajeAsistente } from '../../stores/conversacion'
 import { PANTALLAS, rolDePantalla, useNavegacion, type Pantalla } from '../../stores/navegacion'
 import { rolAlcanza, useSesion } from '../../stores/sesion'
 import { Aviso, Boton, Campo, Nota } from '../../ui/componentes'
@@ -43,6 +43,28 @@ import { frasesDe, useVozSalida } from './voz'
  */
 
 const TURNOS_DE_MEMORIA = 6
+
+function esMensajeErrorConexion(mensaje: MensajeAsistente): boolean {
+  if (mensaje.esError) return true
+  return (
+    mensaje.quienHabla === 'asistente' &&
+    /^(No pude conectarme\.|El Asistente no pudo responder ahora mismo)/i.test(mensaje.texto.trim())
+  )
+}
+
+function historialLimpio(mensajes: MensajeAsistente[]): { rol: 'operador' | 'asistente'; texto: string }[] {
+  const limpio: { rol: 'operador' | 'asistente'; texto: string }[] = []
+  for (const m of mensajes.slice(1)) {
+    if (esMensajeErrorConexion(m)) {
+      if (limpio.length > 0 && limpio[limpio.length - 1].rol === 'operador') {
+        limpio.pop()
+      }
+      continue
+    }
+    limpio.push({ rol: m.quienHabla, texto: m.texto })
+  }
+  return limpio.slice(-TURNOS_DE_MEMORIA)
+}
 
 /**
  * Solo pantallas que existen Y que el rol de quien pregunta puede abrir (ADR-059): lo que
@@ -426,11 +448,8 @@ function Conversacion({
     setAvisoFluido(null)
     limpiarReapertura()
     voz.callar()
-    // La memoria son los turnos reales (no el saludo), los más recientes
-    const historial = mensajes
-      .slice(1)
-      .slice(-TURNOS_DE_MEMORIA)
-      .map((m) => ({ rol: m.quienHabla, texto: m.texto }))
+    // La memoria son los turnos reales válidos (sin saludos ni avisos locales de error)
+    const historial = historialLimpio(mensajes)
     agregar({ quienHabla: 'operador', texto })
     setPregunta('')
     setEnviando(true)
@@ -513,7 +532,7 @@ function Conversacion({
           : error instanceof ErrorApi
             ? error.detalle
             : 'El Asistente no pudo responder ahora mismo.'
-      agregar({ quienHabla: 'asistente', texto: aviso })
+      agregar({ quienHabla: 'asistente', texto: aviso, esError: true })
       if (voz.soportado && (vozActiva || dicho)) {
         voz.hablar(aviso, () => {
           if (conversacionVozRef.current) reabrirMicrofono()

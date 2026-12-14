@@ -108,6 +108,8 @@ totales. Solo si el operador te da sus propias cifras puedes hacer esa cuenta.
 di que no lo tienes y sugiere dónde revisarlo.
 - Los clientes y proveedores aparecen con códigos ("Cliente 1", "Proveedor A"). Escríbelos sin \
 artículo: di "Cliente 1 debe", no "el Cliente 1 debe".
+- Si estás respondiendo este mensaje es porque SÍ tienes conexión: nunca digas que no pudiste \
+conectarte ni que no tienes internet para ayudar.
 - Tú no guardas ventas ni cobras: explicas, guías y LLENAS órdenes para que el operador las \
 confirme. Nunca digas que registraste, cobraste o guardaste algo.
 - Si el operador pide registrar una venta u orden y dice qué productos lleva (ahora o antes en la \
@@ -201,6 +203,24 @@ TEXTO_SI_SOLO_HUBO_PRODUCTO = (
 NO_LO_LLENE = "No logré llenarlo. Dime otra vez qué producto, pago, gasto o pérdida anoto, y lo intento."
 
 
+_ERROR_CONEXION_HISTORIAL = re.compile(
+    r"no pude conectarme|no pudo responder ahora mismo|el asistente necesita internet",
+    re.IGNORECASE,
+)
+
+
+def _limpiar_historial(historial: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Quita avisos locales de fallo de conexión del historial para que el modelo no los imite."""
+    limpio: list[tuple[str, str]] = []
+    for rol, texto in historial:
+        if rol == "asistente" and _ERROR_CONEXION_HISTORIAL.search(texto):
+            if limpio and limpio[-1][0] != "asistente":
+                limpio.pop()
+            continue
+        limpio.append((rol, texto))
+    return limpio
+
+
 def armar_mensajes(
     mensaje: str, contexto_json: str, historial: list[tuple[str, str]]
 ) -> list[dict[str, str]]:
@@ -211,7 +231,7 @@ def armar_mensajes(
         apartados="\n".join(f"{clave} = {nombre} ({donde})" for clave, (donde, nombre) in APARTADOS.items()),
     )
     mensajes = [{"role": "system", "content": sistema}]
-    for rol, texto in historial[-MAX_TURNOS_PREVIOS:]:
+    for rol, texto in _limpiar_historial(historial)[-MAX_TURNOS_PREVIOS:]:
         mensajes.append({"role": "assistant" if rol == "asistente" else "user", "content": texto})
     mensajes.append({"role": "user", "content": mensaje})
     return mensajes
@@ -228,9 +248,10 @@ async def preguntar(
         )
 
     proveedor = ProveedorCompatibleOpenAI(config.url_base, config.api_key)
-    mensajes = armar_mensajes(mensaje, contexto_json, historial or [])
+    historial_limpio = _limpiar_historial(historial or [])
+    mensajes = armar_mensajes(mensaje, contexto_json, historial_limpio)
     dicho_por_el_operador = " ".join(
-        [mensaje, *(texto for rol, texto in (historial or []) if rol != "asistente")]
+        [mensaje, *(texto for rol, texto in historial_limpio if rol != "asistente")]
     )
 
     ultimo_error: Exception | None = None

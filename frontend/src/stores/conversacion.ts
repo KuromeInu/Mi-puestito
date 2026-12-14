@@ -26,6 +26,8 @@ export interface MensajeAsistente {
   recordado?: RecuerdoAnotadoCable[]
   /** uuid de los recuerdos que el operador olvidó desde este mensaje */
   olvidados?: string[]
+  /** Aviso local de fallo de conexión/servicio: se muestra en pantalla pero nunca entra al historial del modelo */
+  esError?: boolean
 }
 
 export const SALUDO = 'Hola, soy tu Asistente. Pregúntame por tu caja de hoy o cómo hacer algo en la app.'

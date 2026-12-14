@@ -1775,3 +1775,25 @@ def test_separa_cliente_pegado_al_producto_sin_romper_productos_con_para(
         "items": [{"nombre": "Leche Gloria", "cantidad": "2", "precio": None}],
         "para": "Pepe",
     }
+
+
+def test_historial_descarta_errores_de_conexion_previos():
+    from ia.servicio import armar_mensajes
+
+    mensajes = armar_mensajes(
+        "me escuchas",
+        "{}",
+        [
+            ("operador", "¿cuánto vendí hoy?"),
+            ("asistente", "Vendiste S/ 120.00."),
+            ("operador", "hola"),
+            ("asistente", "No pude conectarme. El Asistente necesita internet; lo demás de la app sigue funcionando."),
+        ],
+    )
+    contenidos = [(m["role"], m["content"]) for m in mensajes[1:]]
+    assert contenidos == [
+        ("user", "¿cuánto vendí hoy?"),
+        ("assistant", "Vendiste S/ 120.00."),
+        ("user", "me escuchas"),
+    ]
+    assert "SÍ tienes conexión" in mensajes[0]["content"]
